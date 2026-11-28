@@ -1,0 +1,8 @@
+title: "ukn 的个人主页"
+description: "ukn 的个人主页和博客，记录技术笔记、学习心得和随想。"
+url: "https://uknownperson.github.io"
+lang: zh-CN
+timezone: Asia/Singapore
+permalink: /posts/:year/:month/:day/:title/
+exclude:
+  - README.md

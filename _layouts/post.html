@@ -1,0 +1,13 @@
+---
+layout: default
+---
+<article class="article-page">
+  <header class="article-header">
+    <a class="text-link" href="{{ '/posts/' | relative_url }}">返回文章</a>
+    <h1>{{ page.title | escape }}</h1>
+    <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%Y-%m-%d' }}</time>
+  </header>
+  <div class="prose">
+    {{ content }}
+  </div>
+</article>

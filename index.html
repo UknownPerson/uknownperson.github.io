@@ -1,0 +1,23 @@
+---
+layout: default
+---
+<section class="hero" aria-labelledby="intro-title">
+  <div class="hero-text">
+    <h1 id="intro-title">你好，我是 <span>ukn</span>。</h1>
+    <p>这里是我的个人主页和博客。我会在这里写技术笔记、学习心得，还有一些随想。</p>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <span class="orbit orbit-outer"></span>
+    <span class="orbit orbit-inner"></span>
+    <span class="orbit-center"></span>
+    <span class="orbit-point"></span>
+  </div>
+</section>
+<section class="recent" aria-labelledby="recent-title">
+  <div class="section-heading">
+    <h2 id="recent-title">近期文章</h2>
+    <a class="text-link" href="{{ '/posts/' | relative_url }}">全部文章</a>
+  </div>
+  {% assign recent_posts = site.posts | slice: 0, 5 %}
+  {% include post-list.html posts=recent_posts %}
+</section>
