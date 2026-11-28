@@ -74,44 +74,14 @@ a:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 
 main { flex: 1; padding-block: clamp(2rem, 6vw, 5rem) 4rem; }
 
-.wordmark-stage {
-  position: relative;
-  width: min(100%, 45rem);
-}
-
 .hero h1 {
-  font: 400 clamp(5rem, 21vw, 16rem)/0.9 var(--serif);
-  letter-spacing: -0.085em;
-}
-
-.wordmark-stage img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.wordmark-glint {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(110deg, transparent 44%, #fff2 48%, #fff8 50%, #fff3 52%, transparent 56%) 100% 50% / 270% 100% no-repeat;
-  mask: url("wordmark.png") center / 100% 100% no-repeat;
-  animation: wordmark-glint 1.15s 90ms ease-in-out both;
-}
-
-@keyframes wordmark-glint {
-  0% { background-position: 100% 50%; opacity: 0; }
-  22%, 78% { opacity: 1; }
-  100% { background-position: 0 50%; opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wordmark-glint { display: none; }
+  font: 400 clamp(5.5rem, 14vw, 9.5rem)/0.9 var(--serif);
+  letter-spacing: -0.065em;
 }
 
 .hero p {
   max-width: 25em;
-  margin-top: 0.5rem;
+  margin-top: 1.35rem;
   color: var(--muted);
   font-size: 1rem;
   line-height: 1.85;
@@ -180,7 +150,7 @@ main { flex: 1; padding-block: clamp(2rem, 6vw, 5rem) 4rem; }
 @media (max-width: 43rem) {
   .shell { width: calc(100% - 2.5rem); }
   .header-inner { min-height: 4rem; }
-  .hero p { margin-top: 0.75rem; }
+  .hero p { margin-top: 1rem; }
   .recent { margin-top: 2.5rem; }
 }
 
