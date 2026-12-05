@@ -101,6 +101,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .theme-vt::view-transition-old(root), .theme-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 .theme-vt::view-transition-old(root) { z-index: 1; }
 .theme-vt::view-transition-new(root) { z-index: 2; }
+/* 切到深色时：浅色画面收缩回按钮，露出下面的深色 */
+.theme-vt-shrink::view-transition-old(root) { z-index: 3; }
 
 /* ---------- 顶栏 ---------- */
 .header-inner {
@@ -113,7 +115,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 
 .wordmark {
   font: 850 1.75rem/1 var(--display);
-  letter-spacing: -0.09em;
+  letter-spacing: -0.03em;
   text-decoration: none;
 }
 
