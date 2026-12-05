@@ -4,5 +4,11 @@ url: "https://uknownperson.github.io"
 lang: zh-CN
 timezone: Asia/Singapore
 permalink: /posts/:year/:month/:day/:title/
+author:
+  name: ukn
+plugins:
+  - jekyll-feed
+  - jekyll-sitemap
+  - jekyll-seo-tag
 exclude:
   - README.md

@@ -5,5 +5,15 @@ description: ukn 发布的文章。
 ---
 <section class="archive" aria-labelledby="archive-title">
   <h1 id="archive-title">文章</h1>
-  {% include post-list.html posts=site.posts %}
+  {% if site.posts.size > 0 %}
+    {% assign years = site.posts | group_by_exp: "post", "post.date | date: '%Y'" %}
+    {% for year in years %}
+      <section class="year-group" aria-labelledby="year-{{ year.name }}">
+        <h2 id="year-{{ year.name }}">{{ year.name }}</h2>
+        {% include post-list.html posts=year.items %}
+      </section>
+    {% endfor %}
+  {% else %}
+    {% include post-list.html posts=site.posts %}
+  {% endif %}
 </section>
