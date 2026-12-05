@@ -22,4 +22,4 @@ description: "一句话摘要"
 
 ## 修改首页
 
-首页介绍在 `index.html`，全站样式在 `assets/site.css`。构建与部署进度可在仓库的 **Actions** 页面查看。
+首页介绍在 `index.html`，首页动效在 `assets/home-motion.*`，其余页面的样式在 `assets/site.css`（自动适配浅色和深色模式）。RSS 订阅地址是 `/feed.xml`。构建与部署进度可在仓库的 **Actions** 页面查看。

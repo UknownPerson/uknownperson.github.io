@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if page.title %}{{ page.title | escape }} · {% endif %}{{ site.title | escape }}</title>
-  <meta name="description" content="{{ page.description | default: site.description | strip_html | escape }}">
-  <link rel="canonical" href="{{ page.url | absolute_url }}">
+  <meta name="theme-color" content="#f2f2f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151515" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="{{ '/assets/favicon.svg' | relative_url }}" type="image/svg+xml">
+  <link rel="preload" href="{{ '/assets/inter-tight-ukn-850.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}?v={{ site.time | date: '%s' }}">
   {% if page.kinetic_home %}
-    <link rel="preload" href="{{ '/assets/inter-tight-ukn-850.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ '/assets/home-motion.css' | relative_url }}?v={{ site.time | date: '%s' }}">
     <script src="{{ '/assets/home-motion.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
   {% endif %}
+  {% seo %}
+  {% feed_meta %}
 </head>
 <body>
   <a class="skip-link" href="#main">跳到正文</a>
@@ -21,7 +23,7 @@
       <a class="wordmark" href="{{ '/' | relative_url }}" aria-label="ukn，返回首页">ukn</a>
       <nav class="site-nav" aria-label="主导航">
         <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>首页</a>
-        <a href="{{ '/posts/' | relative_url }}"{% if page.url == '/posts/' %} aria-current="page"{% endif %}>文章</a>
+        <a href="{{ '/posts/' | relative_url }}"{% if page.url == '/posts/' or page.layout == 'post' %} aria-current="page"{% endif %}>文章</a>
         <a href="https://github.com/UknownPerson">GitHub</a>
       </nav>
     </div>
@@ -32,7 +34,10 @@
   </main>
   {% unless page.kinetic_home %}
   <footer class="site-footer">
-    <div class="shell footer-inner">© {{ site.time | date: '%Y' }} ukn</div>
+    <div class="shell footer-inner">
+      <span>© {{ site.time | date: '%Y' }} ukn</span>
+      <a href="{{ '/feed.xml' | relative_url }}">RSS</a>
+    </div>
   </footer>
   {% endunless %}
 </body>
