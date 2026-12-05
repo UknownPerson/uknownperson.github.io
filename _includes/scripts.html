@@ -23,15 +23,20 @@
       var x = box.left + box.width / 2;
       var y = box.top + box.height / 2;
       var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      var shrink = next === 'dark';
       root.classList.add('theme-vt');
+      if (shrink) root.classList.add('theme-vt-shrink');
       var transition = document.startViewTransition(function () { apply(next, true); });
       transition.ready.then(function () {
+        var full = 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)';
+        var none = 'circle(0px at ' + x + 'px ' + y + 'px)';
         root.animate(
-          { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] },
-          { duration: 700, easing: 'cubic-bezier(.4, 0, .2, 1)', pseudoElement: '::view-transition-new(root)' }
+          { clipPath: shrink ? [full, none] : [none, full] },
+          { duration: 700, easing: 'cubic-bezier(.4, 0, .2, 1)', pseudoElement: shrink ? '::view-transition-old(root)' : '::view-transition-new(root)' }
         );
       }, function () {});
-      transition.finished.then(function () { root.classList.remove('theme-vt'); }, function () { root.classList.remove('theme-vt'); });
+      var done = function () { root.classList.remove('theme-vt', 'theme-vt-shrink'); };
+      transition.finished.then(done, done);
     });
 
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
