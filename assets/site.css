@@ -8,7 +8,7 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --paper: #f2f2f0;
   --ink: #151515;
   --muted: #575757;
@@ -24,8 +24,22 @@
   color: var(--ink);
 }
 
+/* 深色变量：用户手动选择 或 无脚本时跟随系统 */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #151515;
+  --ink: #f2f2f0;
+  --muted: #a9a9a6;
+  --line: #3a3a3a;
+  --surface: #202020;
+  --accent: #ff9e64;
+  --code-string: #7fd1a0;
+  --code-func: #7fb2ff;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
+    color-scheme: dark;
     --paper: #151515;
     --ink: #f2f2f0;
     --muted: #a9a9a6;
@@ -110,6 +124,22 @@ main { flex: 1; padding-block: clamp(2.5rem, 7vw, 5.5rem) 5rem; }
 }
 
 .text-link:hover { color: var(--ink); }
+
+.theme-toggle {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.theme-toggle:hover { color: var(--ink); border-color: var(--ink); }
+.theme-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
 /* 文章列表 */
 .archive h1 {
