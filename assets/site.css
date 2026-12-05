@@ -96,6 +96,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 @keyframes vt-out { to { opacity: 0; transform: translateY(-8px); } }
 @keyframes vt-in { from { opacity: 0; transform: translateY(18px); } }
 
+/* 过渡层不拦截点击，切换进行中按钮仍可再次点击 */
+::view-transition { pointer-events: none; }
+
 /* 明暗切换：从按钮处圆形扩散 */
 .theme-vt .site-header, .theme-vt .wordmark, .theme-vt .hero-word { view-transition-name: none; }
 .theme-vt::view-transition-old(root), .theme-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; }

@@ -16,6 +16,9 @@
     }
     apply(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
 
+    var running = null;
+
+    /* 过渡进行中也可以再次点击：新的切换会接替正在播放的 */
     button.addEventListener('click', function () {
       var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       if (reduce || !document.startViewTransition) { apply(next, true); return; }
@@ -25,8 +28,9 @@
       var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
       var shrink = next === 'dark';
       root.classList.add('theme-vt');
-      if (shrink) root.classList.add('theme-vt-shrink');
+      root.classList.toggle('theme-vt-shrink', shrink);
       var transition = document.startViewTransition(function () { apply(next, true); });
+      running = transition;
       transition.ready.then(function () {
         var full = 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)';
         var none = 'circle(0px at ' + x + 'px ' + y + 'px)';
@@ -40,7 +44,11 @@
           }
         );
       }, function () {});
-      var done = function () { root.classList.remove('theme-vt', 'theme-vt-shrink'); };
+      var done = function () {
+        if (running !== transition) return;
+        running = null;
+        root.classList.remove('theme-vt', 'theme-vt-shrink');
+      };
       transition.finished.then(done, done);
     });
 
