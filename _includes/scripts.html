@@ -16,6 +16,20 @@
     }
     apply(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
 
+    /* 切到深色收尾时，在按钮处闪一下 */
+    function flash(x, y) {
+      var layer = document.createElement('div');
+      layer.setAttribute('aria-hidden', 'true');
+      layer.style.cssText = 'position:fixed;inset:0;z-index:50;pointer-events:none;transform-origin:' + x + 'px ' + y + 'px;' +
+        'background:radial-gradient(circle at ' + x + 'px ' + y + 'px, rgba(255,244,226,.55), rgba(255,244,226,.14) 28%, transparent 60%)';
+      document.body.appendChild(layer);
+      var run = layer.animate(
+        [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1)', offset: 0.22 }, { opacity: 0, transform: 'scale(1.2)' }],
+        { duration: 560, easing: 'cubic-bezier(.2, .7, .3, 1)' }
+      );
+      run.onfinish = run.oncancel = function () { layer.remove(); };
+    }
+
     button.addEventListener('click', function () {
       var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       if (reduce || !document.startViewTransition) { apply(next, true); return; }
@@ -32,11 +46,11 @@
         var none = 'circle(0px at ' + x + 'px ' + y + 'px)';
         root.animate(
           { clipPath: shrink ? [full, none] : [none, full] },
-          { duration: 700, easing: 'cubic-bezier(.4, 0, .2, 1)', pseudoElement: shrink ? '::view-transition-old(root)' : '::view-transition-new(root)' }
+          { duration: shrink ? 820 : 650, easing: shrink ? 'cubic-bezier(.76, 0, .24, 1)' : 'cubic-bezier(.16, 1, .3, 1)', pseudoElement: shrink ? '::view-transition-old(root)' : '::view-transition-new(root)' }
         );
       }, function () {});
       var done = function () { root.classList.remove('theme-vt', 'theme-vt-shrink'); };
-      transition.finished.then(done, done);
+      transition.finished.then(function () { done(); if (shrink) flash(x, y); }, done);
     });
 
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
