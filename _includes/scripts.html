@@ -17,9 +17,25 @@
     apply(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
 
     var running = null;
+    var runningAnimation = null;
 
     /* 过渡进行中也可以再次点击：新的切换会接替正在播放的 */
-    button.addEventListener('click', function () {
+    function toggleTheme() {
+      /* 进行中再次点击：先让当前过渡直接收尾，下一帧再开始新的，避免两个过渡叠在一起 */
+      if (running) {
+        var previous = running;
+        var again = function () { requestAnimationFrame(startTheme); };
+        /* 必须先取消过渡伪元素上的动画，再结束过渡，否则新的过渡会让浏览器崩溃 */
+        if (runningAnimation) { runningAnimation.cancel(); runningAnimation = null; }
+        previous.skipTransition();
+        previous.finished.then(again, again);
+        return;
+      }
+      startTheme();
+    }
+
+    function startTheme() {
+      if (running) return;
       var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       if (reduce || !document.startViewTransition) { apply(next, true); return; }
       var box = button.getBoundingClientRect();
@@ -34,7 +50,7 @@
       transition.ready.then(function () {
         var full = 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)';
         var none = 'circle(0px at ' + x + 'px ' + y + 'px)';
-        root.animate(
+        runningAnimation = root.animate(
           { clipPath: shrink ? [full, none] : [none, full] },
           {
             duration: shrink ? 900 : 750,
@@ -47,10 +63,27 @@
       var done = function () {
         if (running !== transition) return;
         running = null;
+        runningAnimation = null;
         root.classList.remove('theme-vt', 'theme-vt-shrink');
       };
       transition.finished.then(done, done);
-    });
+    }
+
+    button.addEventListener('click', toggleTheme);
+
+    /* 兜底：过渡画面盖在页面上时，点击不会落到按钮上（Safari 不一定认 pointer-events），
+       所以在文档上监听，落点在按钮范围内就照样切换 */
+    document.addEventListener('pointerup', function (e) {
+      if (!running || button.contains(e.target)) return;
+      var box = button.getBoundingClientRect();
+      var pad = 6;
+      if (e.clientX >= box.left - pad && e.clientX <= box.right + pad &&
+          e.clientY >= box.top - pad && e.clientY <= box.bottom + pad) {
+        e.preventDefault();
+        /* 不能在过渡层的事件里直接开始新过渡（会销毁正在分发事件的元素），推迟到事件结束后 */
+        setTimeout(toggleTheme, 0);
+      }
+    }, true);
 
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
       var saved; try { saved = localStorage.getItem('theme'); } catch (x) {}
