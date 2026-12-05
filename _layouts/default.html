@@ -46,27 +46,6 @@
       </span>
     </div>
   </footer>
-  <script>
-    (function () {
-      var root = document.documentElement;
-      var button = document.getElementById('theme-toggle');
-      function apply(theme, save) {
-        root.setAttribute('data-theme', theme);
-        button.setAttribute('aria-label', '切换到' + (theme === 'dark' ? '浅色' : '深色') + '模式');
-        button.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', theme === 'dark' ? '#121211' : '#f3f1ea');
-        if (save) { try { localStorage.setItem('theme', theme); } catch (e) {} }
-      }
-      apply(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
-      button.addEventListener('click', function () {
-        apply(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
-      });
-      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
-        var saved; try { saved = localStorage.getItem('theme'); } catch (x) {}
-        if (!saved) apply(e.matches ? 'dark' : 'light', false);
-      });
-    })();
-  </script>
+  {% include scripts.html %}
 </body>
 </html>
