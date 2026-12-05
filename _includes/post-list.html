@@ -1,15 +1,18 @@
 {% if include.posts.size > 0 %}
   <ul class="post-list">
     {% for post in include.posts %}
-      <li class="post-row">
-        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%Y-%m-%d' }}</time>
-        <div>
-          <a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a>
-          {% if post.description %}<p>{{ post.description | strip_html | escape }}</p>{% endif %}
-        </div>
+      <li>
+        <a class="post-row" href="{{ post.url | relative_url }}">
+          <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%Y-%m-%d' }}</time>
+          <span class="post-main">
+            <span class="post-title">{{ post.title | escape }}</span>
+            {% if post.description %}<span class="post-desc">{{ post.description | strip_html | escape }}</span>{% endif %}
+          </span>
+          <span class="post-arrow" aria-hidden="true">→</span>
+        </a>
       </li>
     {% endfor %}
   </ul>
 {% else %}
-  <div class="empty-state"><p>还没有发布文章。</p></div>
+  <div class="empty-state"><p>第一篇文章还在写。</p></div>
 {% endif %}

@@ -1,54 +1,28 @@
 ---
 layout: default
-kinetic_home: true
+body_class: home
 ---
 {% assign recent_posts = site.posts | slice: 0, 5 %}
-<div id="ukn-kinetic-home" class="kinetic-stage">
-  <article class="kinetic-page kinetic-home-page" aria-labelledby="ukn-kinetic-title">
-    <nav class="kinetic-nav" aria-label="博客导航">
-      <div>
-        <span aria-current="page">首页</span>
-        <a href="{{ '/posts/' | relative_url }}" data-go="index">文章</a>
-      </div>
-      <a href="https://github.com/UknownPerson">GitHub <span aria-hidden="true">&nbsp;↗</span></a>
-    </nav>
+<section class="hero" aria-labelledby="hero-title">
+  <p class="eyebrow">个人博客</p>
+  <h1 id="hero-title" class="hero-name" aria-label="ukn">
+    <span aria-hidden="true" class="hero-slot"><span class="hero-letter">u</span></span><span aria-hidden="true" class="hero-slot"><span class="hero-letter">k</span></span><span aria-hidden="true" class="hero-slot"><span class="hero-letter">n</span></span><span aria-hidden="true" class="hero-dot"></span>
+  </h1>
+</section>
 
-    <div class="kinetic-cover">
-      <p class="kinetic-label" data-intro>个人博客</p>
-      <h1 class="kinetic-name" id="ukn-kinetic-title" aria-label="ukn" tabindex="-1">
-        <span aria-hidden="true" class="kinetic-slot"><span class="kinetic-letter">u</span></span>
-        <span aria-hidden="true" class="kinetic-slot"><span class="kinetic-letter">k</span></span>
-        <span aria-hidden="true" class="kinetic-slot"><span class="kinetic-letter">n</span></span>
-      </h1>
-    </div>
+<section class="intro">
+  <p class="intro-text">这里是我的个人主页和博客。我会在这里写技术笔记、学习心得，还有一些随想。</p>
+  <p class="intro-links">
+    <a href="{{ '/posts/' | relative_url }}">浏览文章 <span aria-hidden="true">→</span></a>
+    <a href="https://github.com/UknownPerson">GitHub <span aria-hidden="true">↗</span></a>
+    <a href="{{ '/feed.xml' | relative_url }}">RSS</a>
+  </p>
+</section>
 
-    <div class="kinetic-summary" data-intro>
-      <p>这里是我的个人主页和博客。我会在这里写技术笔记、学习心得，还有一些随想。</p>
-      <a href="{{ '/posts/' | relative_url }}" class="kinetic-link" data-go="index">
-        浏览文章 <span class="kinetic-arrow" aria-hidden="true">→</span>
-      </a>
-    </div>
-    <footer>© {{ site.time | date: '%Y' }} ukn</footer>
-  </article>
-
-  <section class="kinetic-page kinetic-index-page" aria-labelledby="ukn-kinetic-index-title" inert hidden>
-    <nav class="kinetic-nav" aria-label="博客导航">
-      <div>
-        <a href="{{ '/' | relative_url }}" data-go="home">首页</a>
-        <span aria-current="page">文章</span>
-      </div>
-      <a href="https://github.com/UknownPerson">GitHub <span aria-hidden="true">&nbsp;↗</span></a>
-    </nav>
-
-    <div class="kinetic-index-content">
-      <h1 id="ukn-kinetic-index-title" tabindex="-1">文章</h1>
-      <div class="kinetic-index-row">
-        {% include post-list.html posts=recent_posts %}
-        <a class="kinetic-link" href="{{ '/posts/' | relative_url }}">
-          全部文章 <span class="kinetic-arrow" aria-hidden="true">→</span>
-        </a>
-      </div>
-    </div>
-    <footer>© {{ site.time | date: '%Y' }} ukn</footer>
-  </section>
-</div>
+<section class="recent" aria-labelledby="recent-title">
+  <div class="section-head">
+    <h2 id="recent-title">最近文章</h2>
+    <a class="text-link" href="{{ '/posts/' | relative_url }}">全部 →</a>
+  </div>
+  {% include post-list.html posts=recent_posts %}
+</section>

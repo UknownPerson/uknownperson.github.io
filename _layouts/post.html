@@ -4,6 +4,7 @@ layout: default
 {% assign chars = content | strip_html | strip_newlines | remove: ' ' | size %}
 {% assign minutes = chars | divided_by: 400.0 | ceil %}
 {% if minutes < 1 %}{% assign minutes = 1 %}{% endif %}
+<div class="read-progress" aria-hidden="true"></div>
 <article class="article-page">
   <header class="article-header">
     <a class="text-link" href="{{ '/posts/' | relative_url }}">← 全部文章</a>
