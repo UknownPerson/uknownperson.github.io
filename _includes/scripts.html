@@ -1,0 +1,106 @@
+{% raw %}
+<script>
+  (function () {
+    var root = document.documentElement;
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /* ---------- 明暗模式 ---------- */
+    var button = document.getElementById('theme-toggle');
+    function apply(theme, save) {
+      root.setAttribute('data-theme', theme);
+      button.setAttribute('aria-label', '切换到' + (theme === 'dark' ? '浅色' : '深色') + '模式');
+      button.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', theme === 'dark' ? '#121211' : '#f3f1ea');
+      if (save) { try { localStorage.setItem('theme', theme); } catch (e) {} }
+    }
+    apply(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
+
+    button.addEventListener('click', function () {
+      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      if (reduce || !document.startViewTransition) { apply(next, true); return; }
+      var box = button.getBoundingClientRect();
+      var x = box.left + box.width / 2;
+      var y = box.top + box.height / 2;
+      var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      root.classList.add('theme-vt');
+      var transition = document.startViewTransition(function () { apply(next, true); });
+      transition.ready.then(function () {
+        root.animate(
+          { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] },
+          { duration: 700, easing: 'cubic-bezier(.4, 0, .2, 1)', pseudoElement: '::view-transition-new(root)' }
+        );
+      }, function () {});
+      transition.finished.then(function () { root.classList.remove('theme-vt'); }, function () { root.classList.remove('theme-vt'); });
+    });
+
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+      var saved; try { saved = localStorage.getItem('theme'); } catch (x) {}
+      if (!saved) apply(e.matches ? 'dark' : 'light', false);
+    });
+
+    if (reduce) return;
+
+    /* ---------- 滚动浮现 ---------- */
+    var revealed = [];
+    try {
+      if ('IntersectionObserver' in window) {
+        var selectors = ['.section-head', '.post-list li', '.empty-state', '.marquee', '.archive > h1',
+          '.year-group', '.article-header > *', '.article-pager', '.not-found > *'];
+        var seen = new Set();
+        selectors.forEach(function (selector) {
+          document.querySelectorAll(selector).forEach(function (el) {
+            if (seen.has(el)) return;
+            seen.add(el);
+            var index = Array.prototype.indexOf.call(el.parentNode.children, el);
+            el.style.setProperty('--i', Math.min(index, 8));
+            el.classList.add('reveal');
+            revealed.push(el);
+          });
+        });
+        var observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('in');
+            observer.unobserve(entry.target);
+          });
+        }, { rootMargin: '0px 0px -6% 0px', threshold: 0.05 });
+        revealed.forEach(function (el) { observer.observe(el); });
+      }
+    } catch (error) {
+      revealed.forEach(function (el) { el.classList.remove('reveal'); });
+    }
+
+    /* ---------- 首页字标：跟随指针、光斑、点击重播 ---------- */
+    var hero = document.querySelector('.hero');
+    if (hero) {
+      var frame = 0, pointer = null;
+      function paint() {
+        frame = 0;
+        hero.style.setProperty('--px', ((pointer.x / innerWidth) - 0.5) * 2);
+        hero.style.setProperty('--py', ((pointer.y / innerHeight) - 0.5) * 2);
+        hero.style.setProperty('--mx', pointer.x + 'px');
+        hero.style.setProperty('--my', pointer.y + 'px');
+      }
+      window.addEventListener('pointermove', function (e) {
+        pointer = { x: e.clientX, y: e.clientY };
+        hero.classList.add('active');
+        if (!frame) frame = requestAnimationFrame(paint);
+      }, { passive: true });
+      document.addEventListener('pointerleave', function () {
+        hero.classList.remove('active');
+        hero.style.setProperty('--px', 0);
+        hero.style.setProperty('--py', 0);
+      });
+
+      var name = hero.querySelector('.hero-name');
+      name.addEventListener('click', function () {
+        var parts = hero.querySelectorAll('.hero-letter, .hero-dot');
+        parts.forEach(function (part) { part.style.animation = 'none'; });
+        void name.offsetWidth;
+        parts.forEach(function (part) { part.style.animation = ''; });
+      });
+    }
+  })();
+</script>
+{% endraw %}
