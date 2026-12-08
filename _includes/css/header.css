@@ -104,17 +104,27 @@
   color: color-mix(in srgb, var(--light-ink) calc(var(--cover) * 100%), var(--dark-ink));
 }
 
-/* 两个图标叠在一起，点击瞬间就旋转切到目标主题的图标 */
-.theme-toggle svg {
-  grid-area: 1 / 1;
-  transition: transform 600ms var(--ease-out), opacity 300ms;
-}
-/* 脚本标好 data-mode 之前按页面主题显示，避免每次进页面图标都转一圈 */
-.theme-toggle .icon-moon,
-.theme-toggle[data-mode="dark"] .icon-sun,
-:root[data-theme="dark"] .theme-toggle:not([data-mode]) .icon-sun { opacity: 0; transform: rotate(-90deg) scale(.4); }
-.theme-toggle[data-mode="dark"] .icon-moon,
-:root[data-theme="dark"] .theme-toggle:not([data-mode]) .icon-moon { opacity: 1; transform: none; }
+/* ========== 太阳 / 月亮变形：像一次日食 ==========
+   太阳 → 月亮：光芒旋转着收起，圆略微变大，影子圆从右上方滑进来切出月牙；反过来就是倒放。
+   全部用 transform，手机上也流畅。图标状态看 data-mode（点击瞬间就切）；脚本标好之前按页面主题显示。 */
+.theme-icon { overflow: visible; }
+.theme-icon .sun-core,
+.theme-icon .sun-rays,
+.theme-icon .sun-cut { transform-box: fill-box; transform-origin: center; }
+.theme-icon .sun-core { transition: transform 600ms cubic-bezier(.34, 1.4, .64, 1); }
+.theme-icon .sun-rays { transition: transform 600ms var(--ease-out), opacity 350ms; }
+.theme-icon .sun-cut  { transform: translate(8px, -8px); transition: transform 600ms var(--ease-out); }
+
+/* 月亮 */
+.theme-toggle[data-mode="dark"] .sun-core,
+:root[data-theme="dark"] .theme-toggle:not([data-mode]) .sun-core { transform: scale(1.65); }
+.theme-toggle[data-mode="dark"] .sun-cut,
+:root[data-theme="dark"] .theme-toggle:not([data-mode]) .sun-cut { transform: none; transition-delay: 60ms; }
+.theme-toggle[data-mode="dark"] .sun-rays,
+:root[data-theme="dark"] .theme-toggle:not([data-mode]) .sun-rays { transform: rotate(-90deg) scale(.4); opacity: 0; }
+
+/* 切回太阳时光芒稍晚一点再展开，先看到影子滑开 */
+.theme-toggle[data-mode="light"] .sun-rays { transition-delay: 120ms; }
 
 @media (hover: hover) and (pointer: fine) {
   .wordmark:hover { letter-spacing: 0.02em; }
