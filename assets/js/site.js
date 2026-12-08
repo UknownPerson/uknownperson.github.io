@@ -4,6 +4,7 @@
  *   theme   明暗切换（墨滴动画，可中途倒回）
  *   header  顶栏滚动状态、回到顶部
  *   prose   文章正文：标题锚点、代码复制
+ *   progress 阅读进度条
  *   reveal  进场与滚动浮现
  *   fresh   发现页面是旧版本（浏览器缓存）时自动刷新
  */
@@ -276,6 +277,28 @@
       try { document.execCommand('copy'); } catch (e) {}
       area.remove();
     }
+  });
+
+  /* ============================== 阅读进度 ============================== */
+  run('progress', function () {
+    var bar = document.querySelector('.read-progress');
+    if (!bar) return;
+    var max = 1, last = -1, queued = false;
+    function measure() { max = Math.max(root.scrollHeight - root.clientHeight, 1); }
+    function draw() {
+      queued = false;
+      var ratio = Math.min(Math.max(scrollY / max, 0), 1);
+      ratio = Math.round(ratio * 1000) / 1000; // 只在变化时写，避免每帧都触发样式更新
+      if (ratio === last) return;
+      last = ratio;
+      bar.style.transform = 'scaleX(' + ratio + ')';
+    }
+    function schedule() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
+    measure(); draw();
+    addEventListener('scroll', schedule, { passive: true });
+    addEventListener('resize', function () { measure(); schedule(); });
+    // 图片加载、字体替换等会改变页面高度
+    if ('ResizeObserver' in window) new ResizeObserver(function () { measure(); schedule(); }).observe(document.body);
   });
 
   /* ============================== 进场浮现 ============================== */

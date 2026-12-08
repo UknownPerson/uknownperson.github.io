@@ -1,6 +1,8 @@
 /* ========== 文章详情 ========== */
 
-/* 顶部阅读进度条（浏览器支持滚动驱动动画时才显示） */
+/* 顶部阅读进度条：由脚本按滚动比例设置 scaleX。
+   不用 CSS 滚动驱动动画：Safari 在滚动中会让它闪烁，iOS 地址栏伸缩时进度也会跳。
+   常驻独立图层（will-change），避免滚动时反复提升、撤销图层造成闪烁。 */
 .read-progress {
   position: fixed;
   inset: 0 0 auto 0;
@@ -9,10 +11,8 @@
   background: var(--accent);
   transform: scaleX(0);
   transform-origin: left;
-}
-@supports (animation-timeline: scroll()) {
-  .read-progress { animation: progress linear both; animation-timeline: scroll(root); }
-  @keyframes progress { to { transform: scaleX(1); } }
+  will-change: transform;
+  pointer-events: none;
 }
 
 .article-page { max-width: 42rem; margin-inline: auto; }
