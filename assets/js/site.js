@@ -286,9 +286,15 @@
     if (navigator.deviceMemory && navigator.deviceMemory <= 2) root.classList.add('lite');
 
     // 正文拆成段落分别浮现：模糊整篇文章面积太大，拆开后每次只处理视口里的几段
+    // 拆开时先关掉过渡：段落原本是可见的，直接加 data-reveal 会先“淡出”再淡入，正文反而比标题先露出来
     Array.prototype.forEach.call(document.querySelectorAll('.prose[data-reveal]'), function (prose) {
+      var children = Array.prototype.slice.call(prose.children);
+      children.forEach(function (child) { child.style.transition = 'none'; child.setAttribute('data-reveal', ''); });
+      prose.style.transition = 'none';
       prose.removeAttribute('data-reveal');
-      Array.prototype.forEach.call(prose.children, function (child) { child.setAttribute('data-reveal', ''); });
+      void prose.offsetHeight;
+      prose.style.transition = '';
+      children.forEach(function (child) { child.style.transition = ''; });
     });
 
     var pending = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
