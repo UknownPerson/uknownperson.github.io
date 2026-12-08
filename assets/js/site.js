@@ -134,9 +134,8 @@
       if (!animation) { overlay.remove(); withoutTransitions(function () { apply(to, true); }); return; }
 
       var state = fx = { overlay: overlay, animation: animation, growing: growing, direction: 1 };
-      // 按钮在点击瞬间就换成目标主题的样子（配色和图标），墨滴从它这里晕开 / 收回
-      button.setAttribute('data-mode', to);
-      button.setAttribute('data-theme', to);
+      button.setAttribute('data-mode', to); // 图标在点击瞬间就切到目标主题，作为按下的反馈
+      followInk(state);
       if (!growing) apply('dark', true); // 浅 → 深：真实页面先切成深色，墨滴从上面收走
 
       animation.addEventListener('finish', function () {
@@ -152,6 +151,22 @@
       });
     }
 
+    /*
+     * 按钮配色跟着墨滴走：每帧读墨滴当前半径，判断它此刻有没有盖住按钮中心。
+     * 按钮就在墨滴圆心，羽化边缘过半（r > 羽化宽度的一半，即 0.9r > 14px）时算盖住。
+     */
+    function followInk(state) {
+      function frame() {
+        if (fx !== state) return;
+        var r = parseFloat(getComputedStyle(state.overlay).getPropertyValue('--r')) || 0;
+        var covered = 0.9 * r > 14;
+        var look = covered ? 'light' : 'dark';
+        if (button.getAttribute('data-theme') !== look) button.setAttribute('data-theme', look);
+        requestAnimationFrame(frame);
+      }
+      frame();
+    }
+
     function toggle() {
       if (!fx) { start(); return; }
       // 动画进行中：原路倒回。不用 reverse()，动画停在起点时它会先跳到终点再倒放
@@ -159,16 +174,9 @@
       fx.animation.updatePlaybackRate(fx.direction);
       var target = fx.growing === (fx.direction > 0) ? 'light' : 'dark'; // 倒回后会停在哪个主题
       button.setAttribute('data-mode', target);
-      button.setAttribute('data-theme', target);
     }
 
-    button.addEventListener('click', function () {
-      // 点击波纹：去掉类、强制重排、再加上，连续点击也能每次都播
-      button.classList.remove('is-pulsing');
-      void button.offsetWidth;
-      button.classList.add('is-pulsing');
-      toggle();
-    });
+    button.addEventListener('click', toggle);
 
     /* 没手动选过主题时跟随系统；后退回到缓存页面或别的标签页改过主题时同步 */
     function sync() {

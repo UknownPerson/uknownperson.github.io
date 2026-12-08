@@ -60,18 +60,23 @@
 
 /* ========== 明暗按钮 ==========
    单独一层固定在顶栏右侧，层级高于切换动画，墨滴从它下面晕开。
-   平时和页面同底色，细边框加图标；点击时脚本给它套上目标主题（data-theme），
-   切到浅色时它就是一颗浅色的点、浅色从这里晕开，切到深色时它先变深、浅色再收回到它这里。 */
+   平时和页面同底色，细边框加图标。切换过程中按钮的配色跟着墨滴走：
+   墨滴盖住按钮时是浅色，没盖住时是深色（脚本每帧判断后设置 data-theme）。 */
 .theme-dock {
+  /* 只包住按钮本身，不横跨屏幕顶部：iOS 的 Safari 会从页面顶部的固定元素取色给状态栏和地址栏，
+     一条透明的全宽固定层会让它取不到顶栏颜色，顶栏就不跟随深浅变化了 */
   position: fixed;
-  inset: 0 0 auto;
+  top: 0;
+  right: max(2rem, (100% - var(--shell)) / 2); /* 和 .shell 的右边缘对齐 */
   z-index: 45;
-  padding-top: env(safe-area-inset-top);
+  display: flex;
+  align-items: center;
+  height: 4.25rem;
+  margin-top: env(safe-area-inset-top);
   pointer-events: none;
 }
-.theme-dock-inner { display: flex; align-items: center; justify-content: flex-end; min-height: 4.25rem; }
 @media (max-width: 43rem) {
-  .theme-dock-inner { min-height: 3.75rem; }
+  .theme-dock { right: 1.25rem; height: 3.75rem; }
 }
 :root:not([data-theme]) .theme-dock { display: none; } /* 没有脚本时按钮没用，不显示 */
 
@@ -91,18 +96,6 @@
   transition: transform 450ms var(--ease-out), border-color 300ms, background-color 400ms, color 400ms;
 }
 .theme-toggle:active { transform: scale(.88); transition-duration: 120ms; }
-/* 点击时从按钮向外扩散一圈细波纹 */
-.theme-toggle::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: 50%;
-  border: 1px solid var(--ink);
-  opacity: 0;
-  pointer-events: none;
-}
-.theme-toggle.is-pulsing::after { animation: toggle-pulse 700ms var(--ease-out); }
-@keyframes toggle-pulse { from { opacity: .45; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
 
 /* 两个图标叠在一起，点击瞬间就旋转切到目标主题的图标 */
 .theme-toggle svg {
