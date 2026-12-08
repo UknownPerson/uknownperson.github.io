@@ -5,6 +5,7 @@
  *   header  顶栏滚动状态、回到顶部
  *   prose   文章正文：标题锚点、代码复制
  *   reveal  进场与滚动浮现
+ *   fresh   发现页面是旧版本（浏览器缓存）时自动刷新
  */
 (function () {
   'use strict';
@@ -29,6 +30,8 @@
     var button = document.getElementById('theme-toggle');
     if (!button) return;
 
+    var state = null; // 正在进行的切换过渡，说明见下方 begin()
+
     function saved() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
     function save(theme) { try { localStorage.setItem(KEY, theme); } catch (e) {} }
     function systemTheme() { return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
@@ -38,10 +41,14 @@
     function apply(theme, persist) {
       root.setAttribute('data-theme', theme);
       button.setAttribute('aria-label', '切换到' + (theme === 'dark' ? '浅色' : '深色') + '模式');
-      // 浏览器顶栏颜色跟随页面背景，颜色只在 CSS 里定义一次
+      if (!state) syncBrowserBar(); // 过渡进行中先不改，等画面切完再改，否则浏览器顶栏会先跳色
+      if (persist) save(theme);
+    }
+
+    /* 浏览器顶栏（iPhone 的状态栏、地址栏）颜色跟随页面背景；颜色只在 CSS 里定义一次 */
+    function syncBrowserBar() {
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim());
-      if (persist) save(theme);
     }
 
     /* 不播动画、直接切换（减少动态效果 / 浏览器不支持过渡时） */
@@ -52,15 +59,13 @@
     }
 
     /*
-     * 圆形过渡的状态。
+     * 切换过渡的状态（state）。
      *   transition  正在进行的 View Transition
-     *   circle      圆形动画（CSS 动画，transition 就绪后才拿得到）
+     *   circle      墨滴动画（CSS 动画，transition 就绪后才拿得到）
      *   direction   1 往前播，-1 倒回
-     *   keepAlive   倒回时用来撑住过渡的占位动画，否则圆形动画一结束过渡就消失
-     *   queued      暂时没法处理的一次点击（过渡还没就绪，或圆形动画刚好播完）
+     *   keepAlive   倒回时用来撑住过渡的占位动画，否则墨滴动画一结束过渡就消失
+     *   queued      暂时没法处理的一次点击（过渡还没就绪，或墨滴动画刚好播完）
      */
-    var state = null;
-
     function begin() {
       var from = current();
       var to = opposite(from);
@@ -100,6 +105,7 @@
         state = null;
         releaseKeepAlive(s);
         root.classList.remove('theme-vt', 'theme-vt-shrink');
+        syncBrowserBar();
         if (s.queued) nextFrame(toggle); // 动画刚播完时点的那一下，等过渡结束后补上
       }
     }
@@ -278,5 +284,24 @@
     }
     function onScroll() { if (!checking) { checking = true; requestAnimationFrame(sweep); } }
     addEventListener('scroll', onScroll, { passive: true });
+  });
+
+  /* ============================== 页面是否最新 ==============================
+     GitHub Pages 允许浏览器把页面缓存 10 分钟。点链接进入的页面可能是缓存里的旧版本，
+     引用的也是旧样式和旧脚本。这里跳过缓存读一次最新构建号，不一致就刷新一次。 */
+  run('fresh', function () {
+    var build = root.getAttribute('data-build');
+    if (!build || !window.fetch) return;
+    function check() {
+      fetch('/build.txt', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (latest) {
+        latest = latest.trim();
+        if (!/^\d+$/.test(latest) || latest === build) return;
+        var key = 'reloaded-for-' + latest;
+        try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) { return; }
+        location.reload();
+      }, function () {});
+    }
+    check();
+    addEventListener('pageshow', function (e) { if (e.persisted) check(); });
   });
 })();
