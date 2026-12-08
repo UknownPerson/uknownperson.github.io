@@ -7,6 +7,12 @@ timezone: Asia/Singapore
 permalink: /posts/:year/:month/:day/:title/
 author:
   name: ukn
+logo: /assets/icon-512.png
+
+# RSS 阅读器显示的图标（icon 为方形，logo 为 2:1 横幅）
+feed:
+  icon: /assets/icon-512.png
+  logo: /assets/feed-logo.png
 
 plugins:
   - jekyll-feed
