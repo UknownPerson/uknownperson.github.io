@@ -145,26 +145,32 @@
         fx = null;
         apply(full ? 'light' : 'dark', true);
         button.setAttribute('data-mode', full ? 'light' : 'dark');
-        button.removeAttribute('data-theme'); // 动画结束，按钮重新跟随页面
+        stopFollowing(); // 动画结束，按钮重新跟随页面（此刻颜色已与页面一致）
         overlay.remove();
         nextFrame(function () { if (!fx) root.classList.remove('theme-switching'); });
       });
     }
 
     /*
-     * 按钮配色跟着墨滴走：每帧读墨滴当前半径，判断它此刻有没有盖住按钮中心。
-     * 按钮就在墨滴圆心，羽化边缘过半（r > 羽化宽度的一半，即 0.9r > 14px）时算盖住。
+     * 按钮配色跟着墨滴走：每帧读墨滴当前半径，算出墨滴在按钮中心的覆盖程度。
+     * 按钮就在墨滴圆心，主圆遮罩从 (r - 羽化宽度) 处的不透明线性过渡到 r 处的透明，
+     * 圆心处的覆盖程度就是 r / 羽化宽度（羽化宽度 = 0.2r + 28px），夹在 0~1 之间。
      */
     function followInk(state) {
+      button.classList.add('is-following');
       function frame() {
         if (fx !== state) return;
         var r = parseFloat(getComputedStyle(state.overlay).getPropertyValue('--r')) || 0;
-        var covered = 0.9 * r > 14;
-        var look = covered ? 'light' : 'dark';
-        if (button.getAttribute('data-theme') !== look) button.setAttribute('data-theme', look);
+        var cover = Math.max(0, Math.min(1, r / (0.2 * r + 28)));
+        button.style.setProperty('--cover', cover.toFixed(3));
         requestAnimationFrame(frame);
       }
       frame();
+    }
+
+    function stopFollowing() {
+      button.classList.remove('is-following');
+      button.style.removeProperty('--cover');
     }
 
     function toggle() {

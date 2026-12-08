@@ -61,7 +61,7 @@
 /* ========== 明暗按钮 ==========
    单独一层固定在顶栏右侧，层级高于切换动画，墨滴从它下面晕开。
    平时和页面同底色，细边框加图标。切换过程中按钮的配色跟着墨滴走：
-   墨滴盖住按钮时是浅色，没盖住时是深色（脚本每帧判断后设置 data-theme）。 */
+   脚本每帧算出墨滴在按钮处的覆盖程度，按钮颜色随之在深浅之间连续过渡。 */
 .theme-dock {
   /* 只包住按钮本身，不横跨屏幕顶部：iOS 的 Safari 会从页面顶部的固定元素取色给状态栏和地址栏，
      一条透明的全宽固定层会让它取不到顶栏颜色，顶栏就不跟随深浅变化了 */
@@ -96,6 +96,13 @@
   transition: transform 450ms var(--ease-out), border-color 300ms, background-color 400ms, color 400ms;
 }
 .theme-toggle:active { transform: scale(.88); transition-duration: 120ms; }
+/* 切换中：按钮颜色按墨滴在按钮处的覆盖程度 --cover（0 深 → 1 浅）逐帧混合，不再额外渐变 */
+.theme-toggle.is-following {
+  transition: transform 450ms var(--ease-out);
+  background: color-mix(in srgb, var(--light-bg) calc(var(--cover) * 100%), var(--dark-bg));
+  border-color: color-mix(in srgb, var(--light-line) calc(var(--cover) * 100%), var(--dark-line));
+  color: color-mix(in srgb, var(--light-ink) calc(var(--cover) * 100%), var(--dark-ink));
+}
 
 /* 两个图标叠在一起，点击瞬间就旋转切到目标主题的图标 */
 .theme-toggle svg {

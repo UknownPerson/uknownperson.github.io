@@ -31,6 +31,14 @@
   --dur-theme: 700ms;
 
   --shell: 72rem;
+
+  /* 两套主题的原始色值：明暗切换时按钮按墨滴覆盖程度在两者之间混合 */
+  --light-bg: #f3f1ea;
+  --light-ink: #151513;
+  --light-line: #dcd9cd;
+  --dark-bg: #121211;
+  --dark-ink: #edebe3;
+  --dark-line: #2c2b28;
 }
 
 /* 主题写在 data-theme 上，任何元素都能单独套一个主题（明暗切换动画里的页面副本就是这样） */
