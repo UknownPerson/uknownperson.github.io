@@ -4,7 +4,6 @@
     window.__ukn = true;
     var root = document.documentElement;
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
     function safe(fn) { try { fn(); } catch (error) { root.classList.remove('motion'); } }
 
@@ -21,30 +20,45 @@
     }
     apply(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
 
-    var running = null;
+    /*
+      切换动画：圆形从按钮扩散（切到浅色）或收缩回按钮（切到深色），动画本身写在 CSS 里。
+      动画中途再点：圆从当前位置原路倒回去，倒回起点时页面恢复原主题，再点又会继续往前。
+    */
+    var vt = null;          // 正在进行的过渡
+    var clip = null;        // 圆形动画
+    var hold = null;        // 倒放时让过渡保持存在的占位动画
+    var fromTheme = null;   // 切换前的主题
+    var dir = 1;            // 圆形动画当前方向：1 往前，-1 倒回
+    var flipPending = false;
+    var startPending = false;
+
+    function instant(theme) {
+      root.classList.add('theme-instant');
+      apply(theme, true);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('theme-instant'); }); });
+    }
+
+    function flip() {
+      if (clip.playState === 'finished') { startPending = !startPending; return; }
+      if (!hold) hold = root.animate({ opacity: [1, 1] }, { duration: 60000, pseudoElement: '::view-transition' });
+      /* 不用 reverse()：动画还停在起点时它会先跳到终点再倒放，画面会闪 */
+      dir = -dir;
+      clip.updatePlaybackRate(dir);
+    }
 
     function toggleTheme() {
-      /* 动画进行中再点：结束当前动画并立刻切换，不再叠加新的过渡 */
-      if (running) {
-        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-        running.skipTransition();
-        root.classList.add('theme-instant');
-        apply(next, true);
-        requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('theme-instant'); }); });
+      root.classList.add('theme-switched');
+      if (vt) {
+        if (clip) flip(); else flipPending = !flipPending;
         return;
       }
       startTheme();
     }
 
     function startTheme() {
-      if (running) return;
-      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      if (reduce || !document.startViewTransition) {
-        root.classList.add('theme-instant');
-        apply(next, true);
-        requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('theme-instant'); }); });
-        return;
-      }
+      var current = root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      var next = current === 'dark' ? 'light' : 'dark';
+      if (reduce || !document.startViewTransition) { instant(next); return; }
       var box = button.getBoundingClientRect();
       var x = box.left + box.width / 2;
       var y = box.top + box.height / 2;
@@ -54,28 +68,53 @@
       root.style.setProperty('--tr', Math.ceil(radius) + 'px');
       root.classList.add('theme-vt');
       root.classList.toggle('theme-vt-shrink', next === 'dark');
+
+      fromTheme = current;
+      clip = null; hold = null; dir = 1; flipPending = false; startPending = false;
       var transition = document.startViewTransition(function () { apply(next, true); });
-      running = transition;
+      vt = transition;
+
+      transition.ready.then(function () {
+        if (vt !== transition) return;
+        clip = root.getAnimations({ subtree: true }).filter(function (a) {
+          return a.animationName === 'theme-expand' || a.animationName === 'theme-shrink';
+        })[0] || null;
+        if (!clip) return;
+        clip.addEventListener('finish', function () {
+          if (vt !== transition) return;
+          /* 倒回了起点：此时画面完全是旧主题，换回旧主题后结束过渡，不会闪 */
+          if (dir < 0) apply(fromTheme, true);
+          if (hold) { hold.cancel(); hold = null; }
+        });
+        if (flipPending) { flipPending = false; flip(); }
+      }, function () {});
+
       var done = function () {
-        if (running !== transition) return;
-        running = null;
+        if (vt !== transition) return;
+        vt = null; clip = null;
+        if (hold) { hold.cancel(); hold = null; }
         root.classList.remove('theme-vt', 'theme-vt-shrink');
+        if (startPending) {
+          startPending = false;
+          /* 排队的这次切换执行前，如果又有新的过渡开始了，就当成对它的一次打断 */
+          requestAnimationFrame(function () { if (vt) toggleTheme(); else startTheme(); });
+        }
       };
       transition.finished.then(done, done);
     }
 
     button.addEventListener('click', toggleTheme);
 
-    /* 兜底：过渡画面盖在页面上时，点击不会落到按钮上（Safari 不一定认 pointer-events），
-       所以在文档上监听，落点在按钮范围内就照样切换 */
-    document.addEventListener('pointerup', function (e) {
-      if (!running || button.contains(e.target)) return;
+    /* 兜底：过渡期间页面上盖着过渡层，按钮收不到点击；
+       按下和松开分别落在过渡层和按钮上时，浏览器也不会把点击发给按钮。
+       所以在整个页面上监听点击，只要落点在按钮范围内就算点了按钮。 */
+    document.addEventListener('click', function (e) {
+      if (button.contains(e.target) || e.detail === 0) return;
       var box = button.getBoundingClientRect();
       var pad = 6;
       if (e.clientX >= box.left - pad && e.clientX <= box.right + pad &&
           e.clientY >= box.top - pad && e.clientY <= box.bottom + pad) {
         e.preventDefault();
-        /* 不能在过渡层的事件里直接开始新过渡（会销毁正在分发事件的元素），推迟到事件结束后 */
         setTimeout(toggleTheme, 0);
       }
     }, true);
@@ -207,33 +246,6 @@
       window.addEventListener('scroll', onScroll, { passive: true });
     });
 
-    /* ---------- 首页字标：鼠标视差、点击重播（只在有鼠标的设备上） ---------- */
-    safe(function () {
-      var hero = document.querySelector('.hero');
-      if (!hero) return;
-      var name = hero.querySelector('.hero-name');
-      name.addEventListener('click', function () {
-        var parts = hero.querySelectorAll('.hero-letter, .hero-dot');
-        parts.forEach(function (part) { part.style.animation = 'none'; });
-        void name.offsetWidth;
-        parts.forEach(function (part) { part.style.animation = ''; });
-      });
-      if (!finePointer) return;
-      var frame = 0, x = 0, y = 0;
-      function paint() {
-        frame = 0;
-        hero.style.setProperty('--px', x.toFixed(3));
-        hero.style.setProperty('--py', y.toFixed(3));
-      }
-      function set(nx, ny) { x = nx; y = ny; if (!frame) frame = requestAnimationFrame(paint); }
-      window.addEventListener('pointermove', function (e) {
-        if (e.pointerType !== 'mouse') return;
-        set((e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * 2);
-      }, { passive: true });
-      /* 鼠标离开窗口时复位 */
-      document.addEventListener('mouseout', function (e) { if (!e.relatedTarget) set(0, 0); });
-      window.addEventListener('blur', function () { set(0, 0); });
-    });
   })();
 </script>
 {% endraw %}

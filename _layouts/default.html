@@ -44,22 +44,12 @@
     {{ content }}
   </main>
   <footer class="site-footer">
-    <div class="shell">
-      <div class="footer-top">
-        <div class="footer-brand">
-          <a class="footer-mark" href="{{ '/' | relative_url }}" aria-label="ukn，返回首页">ukn</a>
-          <p>{{ site.tagline }}</p>
-        </div>
-        <nav class="footer-nav" aria-label="页脚导航">
-          <a href="{{ '/posts/' | relative_url }}">全部文章</a>
-          <a href="{{ '/feed.xml' | relative_url }}">RSS 订阅</a>
-          <a href="#main" data-to-top>回到顶部 ↑</a>
-        </nav>
-      </div>
-      <div class="footer-bottom">
-        <span>© {{ site.time | date: '%Y' }} ukn</span>
-        <span>用 Jekyll 构建</span>
-      </div>
+    <div class="shell footer-inner">
+      <span>© {{ site.time | date: '%Y' }} ukn</span>
+      <nav class="footer-nav" aria-label="页脚导航">
+        <a href="{{ '/feed.xml' | relative_url }}">RSS</a>
+        <a href="#main" data-to-top>回到顶部 ↑</a>
+      </nav>
     </div>
   </footer>
   {% include scripts.html %}
