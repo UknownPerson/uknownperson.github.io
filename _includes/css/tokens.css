@@ -8,7 +8,8 @@
   unicode-range: U+006B, U+006E, U+0075; /* 只含 u、k、n 三个字母，用于字标 */
 }
 
-:root {
+:root,
+[data-theme="light"] {
   color-scheme: light;
   --bg: #f3f1ea;
   --bg-glass: rgb(243 241 234 / 0.78);
@@ -20,6 +21,8 @@
   --accent: #d9381e;
   --code-string: #1f6f4a;
   --code-func: #1d5fa8;
+  --icon-sun: block;
+  --icon-moon: none;
 
   --display: "Inter Tight", "Arial Black", Arial, sans-serif;
   --sans: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
@@ -31,14 +34,17 @@
   --dur-theme: 700ms;
 
   --shell: 72rem;
+}
 
+/* 主题写在 data-theme 上，任何元素都能单独套一个主题（明暗切换动画里的页面副本就是这样） */
+:root, [data-theme] {
   font-family: var(--sans);
   background: var(--bg);
   color: var(--ink);
 }
 
 /* 深色。第二段是给禁用脚本的访客用的（没有 data-theme 时跟随系统），两段内容保持一致 */
-:root[data-theme="dark"] {
+[data-theme="dark"] {
   color-scheme: dark;
   --bg: #121211;
   --bg-glass: rgb(18 18 17 / 0.75);
@@ -50,6 +56,8 @@
   --accent: #ff7a50;
   --code-string: #7fd1a0;
   --code-func: #7fb2ff;
+  --icon-sun: none;
+  --icon-moon: block;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -64,5 +72,7 @@
     --accent: #ff7a50;
     --code-string: #7fd1a0;
     --code-func: #7fb2ff;
+    --icon-sun: none;
+    --icon-moon: block;
   }
 }

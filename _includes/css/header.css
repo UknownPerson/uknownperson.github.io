@@ -71,9 +71,8 @@
 }
 .theme-toggle:active { transform: scale(.92); }
 .theme-toggle svg { grid-area: 1 / 1; }
-.icon-moon { display: none; }
-:root[data-theme="dark"] .icon-sun { display: none; }
-:root[data-theme="dark"] .icon-moon { display: block; }
+.icon-sun { display: var(--icon-sun); }
+.icon-moon { display: var(--icon-moon); }
 /* 只在点击切换之后图标才转入，换页时不播 */
 .theme-switched .theme-toggle svg { animation: icon-in 600ms var(--ease-out); }
 @keyframes icon-in { from { transform: rotate(-60deg) scale(.6); opacity: 0; } }

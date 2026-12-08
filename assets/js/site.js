@@ -1,7 +1,7 @@
 /*
  * 全站交互脚本。由 <head> 里的 defer 引入，页面解析完后执行。
  *
- *   theme   明暗切换（圆形过渡、可中途倒回）
+ *   theme   明暗切换（墨滴动画，可中途倒回）
  *   header  顶栏滚动状态、回到顶部
  *   prose   文章正文：标题锚点、代码复制
  *   reveal  进场与滚动浮现
@@ -30,7 +30,12 @@
     var button = document.getElementById('theme-toggle');
     if (!button) return;
 
-    var state = null; // 正在进行的切换过渡，说明见下方 begin()
+    /*
+     * 切换动画（样式与原理见 _includes/css/transitions.css）：
+     *   最上层放一份浅色的页面副本，裁成墨滴形状；墨滴长满全屏 = 浅色，缩没 = 深色。
+     *   动画进行中再点：墨滴原路倒回。动画在哪一头停下，就切成哪个主题。
+     */
+    var fx = null; // { overlay, animation, growing, direction }
 
     function saved() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
     function save(theme) { try { localStorage.setItem(KEY, theme); } catch (e) {} }
@@ -41,7 +46,7 @@
     function apply(theme, persist) {
       root.setAttribute('data-theme', theme);
       button.setAttribute('aria-label', '切换到' + (theme === 'dark' ? '浅色' : '深色') + '模式');
-      if (!state) syncBrowserBar(); // 过渡进行中先不改，等画面切完再改，否则浏览器顶栏会先跳色
+      if (!fx) syncBrowserBar(); // 动画进行中先不改，等画面切完再改，否则浏览器顶栏会先跳色
       if (persist) save(theme);
     }
 
@@ -51,108 +56,93 @@
       if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim());
     }
 
-    /* 不播动画、直接切换（减少动态效果 / 浏览器不支持过渡时） */
-    function switchInstantly(theme) {
-      root.classList.add('theme-instant');
-      apply(theme, true);
-      nextFrame(function () { root.classList.remove('theme-instant'); });
+    /* 切换时暂停页面上的颜色渐变，切完的下一帧恢复 */
+    function withoutTransitions(fn) {
+      root.classList.add('theme-switching');
+      fn();
+      nextFrame(function () { if (!fx) root.classList.remove('theme-switching'); });
     }
 
-    /*
-     * 切换过渡的状态（state）。
-     *   transition  正在进行的 View Transition
-     *   circle      墨滴动画（CSS 动画，transition 就绪后才拿得到）
-     *   direction   1 往前播，-1 倒回
-     *   keepAlive   倒回时用来撑住过渡的占位动画，否则墨滴动画一结束过渡就消失
-     *   queued      暂时没法处理的一次点击（过渡还没就绪，或墨滴动画刚好播完）
-     */
-    function begin() {
-      var from = current();
-      var to = opposite(from);
-      if (reduceMotion || !document.startViewTransition) { switchInstantly(to); return; }
+    var canAnimate = !reduceMotion && window.CSS && CSS.registerProperty &&
+      (CSS.supports('mask-image', 'linear-gradient(#000, #000)') || CSS.supports('-webkit-mask-image', 'linear-gradient(#000, #000)'));
 
+    /* 复制当前页面，套上浅色主题，按滚动位置对齐 */
+    function makeOverlay(growing) {
       var box = button.getBoundingClientRect();
       var x = box.left + box.width / 2;
       var y = box.top + box.height / 2;
-      var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-      root.style.setProperty('--tx', x + 'px');
-      root.style.setProperty('--ty', y + 'px');
-      root.style.setProperty('--tr', Math.ceil(radius) + 'px');
-      root.style.setProperty('--vt-bg', getComputedStyle(root).getPropertyValue('--bg').trim()); // 过渡层底色 = 切换前的背景色
-      root.classList.add('theme-vt');
-      root.classList.toggle('theme-vt-shrink', to === 'dark'); // 切到深色：浅色画面收缩回按钮
+      var overlay = document.createElement('div');
+      overlay.className = 'theme-overlay ' + (growing ? 'is-growing' : 'is-shrinking');
+      overlay.setAttribute('aria-hidden', 'true');
+      overlay.inert = true;
+      overlay.style.setProperty('--tx', x + 'px');
+      overlay.style.setProperty('--ty', y + 'px');
+      overlay.style.setProperty('--tr', Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 'px');
 
-      var s = state = { from: from, circle: null, direction: 1, keepAlive: null, queued: false };
-      s.transition = document.startViewTransition(function () { apply(to, true); });
-
-      s.transition.ready.then(function () {
-        if (state !== s) return;
-        s.circle = root.getAnimations({ subtree: true }).filter(function (a) {
-          return a.animationName === 'theme-expand' || a.animationName === 'theme-shrink';
-        })[0] || null;
-        if (!s.circle) return;
-        s.circle.addEventListener('finish', function () {
-          if (state !== s) return;
-          // 倒回到了起点：此刻画面完全是旧主题，换回旧主题再结束过渡，不会闪
-          if (s.direction < 0) apply(s.from, true);
-          releaseKeepAlive(s);
-        });
-        if (s.queued) { s.queued = false; reverse(s); }
-      }, function () {});
-
-      s.transition.finished.then(end, end);
-      function end() {
-        if (state !== s) return;
-        state = null;
-        releaseKeepAlive(s);
-        root.classList.remove('theme-vt', 'theme-vt-shrink');
-        root.style.removeProperty('--vt-bg');
-        syncBrowserBar();
-        if (s.queued) nextFrame(toggle); // 动画刚播完时点的那一下，等过渡结束后补上
+      var page = document.createElement('div');
+      page.className = 'theme-overlay-page ' + document.body.className;
+      page.setAttribute('data-theme', 'light');
+      page.style.width = root.clientWidth + 'px';
+      page.style.top = -scrollY + 'px';
+      Array.prototype.forEach.call(document.body.children, function (el) {
+        if (el.tagName !== 'SCRIPT' && !el.classList.contains('theme-overlay')) page.appendChild(el.cloneNode(true));
+      });
+      page.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
+      // 顶栏是吸顶的：在副本里把它挪到当前视口顶部
+      var header = page.querySelector('.site-header');
+      if (header) { header.style.position = 'relative'; header.style.top = scrollY + 'px'; }
+      // 阅读进度条靠滚动驱动的动画显示，副本里动画停了，按当前滚动比例直接画出来
+      var progress = page.querySelector('.read-progress');
+      if (progress) {
+        var max = root.scrollHeight - innerHeight;
+        progress.style.transform = 'scaleX(' + (max > 0 ? Math.min(scrollY / max, 1) : 0) + ')';
       }
+
+      overlay.appendChild(page);
+      return overlay;
     }
 
-    function reverse(s) {
-      if (s.circle.playState === 'finished') { s.queued = !s.queued; return; }
-      if (!s.keepAlive) {
-        s.keepAlive = root.animate({ opacity: [1, 1] }, { duration: 60000, pseudoElement: '::view-transition' });
-      }
-      // 不用 reverse()：动画停在起点时它会先跳到终点再倒放，画面会闪
-      s.direction = -s.direction;
-      s.circle.updatePlaybackRate(s.direction);
-    }
+    function start() {
+      var to = opposite(current());
+      if (!canAnimate) { withoutTransitions(function () { apply(to, true); }); return; }
 
-    function releaseKeepAlive(s) {
-      if (s.keepAlive) { s.keepAlive.cancel(); s.keepAlive = null; }
+      var growing = to === 'light';
+      root.classList.add('theme-switching');
+      var overlay = makeOverlay(growing);
+      document.body.appendChild(overlay);
+      var animation = overlay.getAnimations()[0];
+      if (!animation) { overlay.remove(); withoutTransitions(function () { apply(to, true); }); return; }
+
+      var state = fx = { overlay: overlay, animation: animation, growing: growing, direction: 1 };
+      if (!growing) apply('dark', true); // 浅 → 深：真实页面先切成深色，墨滴从上面收走
+
+      animation.addEventListener('finish', function () {
+        if (fx !== state || animation.playState !== 'finished') return; // 刚好在结束时又点了一下，动画已经倒回去了
+        // 墨滴最后是满的就是浅色，缩没了就是深色
+        var full = state.growing === (state.direction > 0);
+        fx = null;
+        apply(full ? 'light' : 'dark', true);
+        overlay.remove();
+        nextFrame(function () { if (!fx) root.classList.remove('theme-switching'); });
+      });
     }
 
     function toggle() {
       root.classList.add('theme-switched');
-      if (!state) { begin(); return; }
-      if (state.circle) reverse(state);
-      else state.queued = !state.queued;
+      if (!fx) { start(); return; }
+      // 动画进行中：原路倒回。不用 reverse()，动画停在起点时它会先跳到终点再倒放
+      fx.direction = -fx.direction;
+      fx.animation.updatePlaybackRate(fx.direction);
     }
 
     button.addEventListener('click', toggle);
 
-    /* 过渡期间页面上盖着过渡层，按钮收不到点击；按下和松开分别落在过渡层和按钮上时，
-       浏览器也不会把点击发给按钮。所以在整页监听点击，落点在按钮范围内就算点了按钮。 */
-    document.addEventListener('click', function (e) {
-      if (button.contains(e.target) || e.detail === 0) return;
-      var box = button.getBoundingClientRect();
-      var pad = 6;
-      if (e.clientX >= box.left - pad && e.clientX <= box.right + pad &&
-          e.clientY >= box.top - pad && e.clientY <= box.bottom + pad) {
-        e.preventDefault();
-        setTimeout(toggle, 0); // 不能在过渡层的事件里同步操作过渡
-      }
-    }, true);
-
     /* 没手动选过主题时跟随系统；后退回到缓存页面或别的标签页改过主题时同步 */
     function sync() {
+      if (fx) return;
       var theme = saved();
       if (theme !== 'light' && theme !== 'dark') theme = systemTheme();
-      if (current() !== theme) apply(theme, false);
+      if (current() !== theme) withoutTransitions(function () { apply(theme, false); });
     }
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', sync);
     addEventListener('pageshow', function (e) { if (e.persisted) sync(); });

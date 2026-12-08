@@ -1,9 +1,8 @@
 /* ========== 页面切换：顶栏不动，旧页先淡出、新页再淡入 ========== */
 @view-transition { navigation: auto; }
 .site-header { view-transition-name: site-header; }
-/* 过渡层铺一层不透明底色。Safari 在过渡刚开始、截图还没画上的一两帧里，会从过渡层后面透出浏览器默认的白底，
-   深色模式下就是一下白闪。明暗切换时脚本把 --vt-bg 设成切换前的背景色；页面跳转时用当前主题的背景色。 */
-::view-transition { pointer-events: none; background: var(--vt-bg, var(--bg)); }
+/* 过渡层铺一层当前主题的不透明底色，避免 Safari 在截图画上之前透出浏览器默认的白底 */
+::view-transition { pointer-events: none; background: var(--bg); }
 ::view-transition-group(site-header),
 ::view-transition-old(site-header),
 ::view-transition-new(site-header) { animation: none; }
@@ -13,44 +12,28 @@
 @keyframes page-out { to { opacity: 0; } }
 @keyframes page-in { from { opacity: 0; } }
 
-/* ========== 明暗切换：一团边缘柔和的“墨滴”从按钮处晕开 / 收回按钮 ==========
-   脚本在 <html> 上设置 --tx、--ty（按钮中心）和 --tr（按钮到最远屏幕角的距离），并加上 .theme-vt。
-   形状由三个软边圆叠成：主圆以按钮为中心，另外两个圆随半径增大逐渐偏向左下，所以边界一边扩散一边变形。
-   边缘羽化宽度随半径增大：移动越快、越远，边缘越虚，近似动态模糊。
+/* ========== 明暗切换：一团边缘柔和的“墨滴” ==========
+   不用 View Transitions：Safari 在新建过渡时会先漏出一帧切换后的页面（深色切浅色时就是一下白闪），
+   而且截图要准备约 0.2 秒，点击后动画迟迟不开始。
 
-   两个方向都是“旧画面在上、新画面在下”，动画只作用在旧画面的遮罩上：
-     切到浅色：旧的深色画面从按钮处被蚀开一个越来越大的洞，露出下面的浅色
-     切到深色：旧的浅色画面收缩成一团，收回按钮，露出下面的深色
-   这样即使浏览器在过渡第一帧还没套上遮罩（Safari 会这样），看到的也只是原来的画面，不会闪出新主题。
-   动画只改一个注册过的变量 --r，并且必须写在 CSS 里，和过渡画面同一帧开始。 */
+   做法：点击时把当前页面复制一份，套上浅色主题，放在最上层，用遮罩裁成墨滴形状；下面的真实页面保持深色。
+     深 → 浅：墨滴从按钮处长到盖满全屏，结束后真实页面切成浅色，移除副本
+     浅 → 深：真实页面先切成深色，墨滴从全屏收缩回按钮，结束后移除副本
+   遮罩写在普通元素上，插入页面的那一帧就生效，不会漏出未处理的画面。
+
+   墨滴由三个软边圆叠成：主圆以按钮为中心，另外两个随半径增大逐渐偏向左下，边界一边扩散一边变形；
+   羽化宽度随半径增大，移动越快、越远，边缘越虚，近似动态模糊。
+   脚本在副本容器上设置 --tx、--ty（按钮中心）和 --tr（按钮到最远屏幕角的距离）。 */
 @property --r { syntax: "<length>"; inherits: true; initial-value: 0px; }
 
-/* 切换期间顶栏用实色：Safari 截取过渡画面时对毛玻璃效果的处理不稳定 */
-.theme-vt .site-header { view-transition-name: none; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.theme-vt::view-transition-old(root),
-.theme-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-.theme-vt::view-transition-new(root) { z-index: 1; }
-.theme-vt::view-transition-old(root) { z-index: 2; --f: calc(var(--r) * 0.2 + 28px); /* 羽化宽度 */ }
-
-/* 切到浅色：墨滴形状内透明、外面不透明，三个圆取交集，洞就是三个圆的并集 */
-.theme-vt:not(.theme-vt-shrink)::view-transition-old(root) {
-  --r: 0px;
-  -webkit-mask-image:
-    radial-gradient(circle at var(--tx) var(--ty), transparent calc(var(--r) - var(--f)), #000 var(--r)),
-    radial-gradient(circle at calc(var(--tx) - var(--r) * 0.3) calc(var(--ty) + var(--r) * 0.14), transparent calc(var(--r) * 0.8 - var(--f)), #000 calc(var(--r) * 0.8)),
-    radial-gradient(circle at calc(var(--tx) - var(--r) * 0.06) calc(var(--ty) + var(--r) * 0.36), transparent calc(var(--r) * 0.7 - var(--f)), #000 calc(var(--r) * 0.7));
-  mask-image:
-    radial-gradient(circle at var(--tx) var(--ty), transparent calc(var(--r) - var(--f)), #000 var(--r)),
-    radial-gradient(circle at calc(var(--tx) - var(--r) * 0.3) calc(var(--ty) + var(--r) * 0.14), transparent calc(var(--r) * 0.8 - var(--f)), #000 calc(var(--r) * 0.8)),
-    radial-gradient(circle at calc(var(--tx) - var(--r) * 0.06) calc(var(--ty) + var(--r) * 0.36), transparent calc(var(--r) * 0.7 - var(--f)), #000 calc(var(--r) * 0.7));
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-  animation: theme-expand var(--dur-theme) var(--ease-theme) both;
-}
-
-/* 切到深色：墨滴形状内不透明，三个圆取并集 */
-.theme-vt-shrink::view-transition-old(root) {
-  --r: var(--r-max);
+.theme-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none; /* 不拦截点击，动画进行中可以直接再点按钮 */
+  --r-max: calc(var(--tr) * 1.25 + 40px); /* 扣掉羽化后仍能盖满屏幕：r - 0.2r - 28 ≥ --tr */
+  --f: calc(var(--r) * 0.2 + 28px);       /* 羽化宽度 */
   -webkit-mask-image:
     radial-gradient(circle at var(--tx) var(--ty), #000 calc(var(--r) - var(--f)), transparent var(--r)),
     radial-gradient(circle at calc(var(--tx) - var(--r) * 0.3) calc(var(--ty) + var(--r) * 0.14), #000 calc(var(--r) * 0.8 - var(--f)), transparent calc(var(--r) * 0.8)),
@@ -59,17 +42,25 @@
     radial-gradient(circle at var(--tx) var(--ty), #000 calc(var(--r) - var(--f)), transparent var(--r)),
     radial-gradient(circle at calc(var(--tx) - var(--r) * 0.3) calc(var(--ty) + var(--r) * 0.14), #000 calc(var(--r) * 0.8 - var(--f)), transparent calc(var(--r) * 0.8)),
     radial-gradient(circle at calc(var(--tx) - var(--r) * 0.06) calc(var(--ty) + var(--r) * 0.36), #000 calc(var(--r) * 0.7 - var(--f)), transparent calc(var(--r) * 0.7));
-  -webkit-mask-composite: source-over;
-  mask-composite: add;
-  animation: theme-shrink var(--dur-theme) var(--ease-theme) both;
+  animation: theme-grow var(--dur-theme) var(--ease-theme) both;
 }
-
-/* 终点半径要让最不利的边缘（扣掉羽化后）也盖满屏幕：r - 0.2r - 28 ≥ --tr */
-:root { --r-max: calc(var(--tr, 2000px) * 1.25 + 40px); }
-@keyframes theme-expand { from { --r: 0px; } to { --r: var(--r-max); } }
+/* --r 先设成动画起点的值，第一帧就是正确的形状 */
+.theme-overlay.is-growing { --r: 0px; }
+.theme-overlay.is-shrinking { --r: var(--r-max); animation-name: theme-shrink; }
+@keyframes theme-grow { from { --r: 0px; } to { --r: var(--r-max); } }
 @keyframes theme-shrink { from { --r: var(--r-max); } to { --r: 0px; } }
 
-/* 切换期间关掉所有颜色渐变：否则几十个元素在圆里同时渐变，画面半新半旧，还要逐帧重绘整页 */
-:is(.theme-vt, .theme-instant) *,
-:is(.theme-vt, .theme-instant) *::before,
-:is(.theme-vt, .theme-instant) *::after { transition: none !important; }
+/* 副本：还原 body 的布局，按滚动位置对齐；里面的动画和渐变全部停掉，保持静止 */
+.theme-overlay-page {
+  position: absolute;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+  line-height: 1.65;
+}
+.theme-overlay *, .theme-overlay *::before, .theme-overlay *::after { animation: none !important; transition: none !important; }
+
+/* 切换期间关掉真实页面的颜色渐变，否则几十个元素会在墨滴下面慢慢变色，还要逐帧重绘 */
+.theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
