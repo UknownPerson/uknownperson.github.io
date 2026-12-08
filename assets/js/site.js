@@ -165,6 +165,16 @@
     }, { passive: true });
     update();
 
+    // 首页：大字标滚出视口后，顶栏才显示小字标
+    var hero = document.querySelector('.hero-name');
+    if (hero && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        document.body.classList.toggle('past-hero', !entries[0].isIntersecting);
+      }, { rootMargin: '-64px 0px 0px 0px' }).observe(hero);
+    } else {
+      document.body.classList.add('past-hero');
+    }
+
     document.querySelectorAll('[data-to-top]').forEach(function (link) {
       link.addEventListener('click', function (e) {
         e.preventDefault();

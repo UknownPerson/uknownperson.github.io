@@ -23,7 +23,14 @@
   .header-inner { min-height: 3.75rem; }
 }
 
-.wordmark { font: 850 1.625rem/1 var(--display); letter-spacing: -0.03em; text-decoration: none; }
+.wordmark {
+  font: 850 1.625rem/1 var(--display);
+  letter-spacing: -0.03em;
+  text-decoration: none;
+  transition: opacity 400ms var(--ease), transform 500ms var(--ease-out);
+}
+/* 首页已经有大字标，顶栏的小字标等大字标滚出视口后再出现，避免同屏两个 ukn */
+.home:not(.past-hero) .wordmark { opacity: 0; transform: translateY(6px); pointer-events: none; }
 
 .site-nav { display: flex; align-items: center; gap: clamp(1rem, 3.5vw, 2rem); }
 .site-nav a {

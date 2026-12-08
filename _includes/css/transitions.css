@@ -11,24 +11,38 @@
 @keyframes page-out { to { opacity: 0; } }
 @keyframes page-in { from { opacity: 0; } }
 
-/* ========== 明暗切换：圆形从按钮扩散（切到浅色）/ 收缩回按钮（切到深色） ==========
-   脚本在 <html> 上设置 --tx、--ty（按钮中心）和 --tr（能盖满屏幕的半径），并加上 .theme-vt。
-   动画必须写在 CSS 里：和过渡画面同一帧开始，用 JS 后补会有一两帧整屏闪出新主题。 */
+/* ========== 明暗切换：一团边缘柔和的“墨滴”从按钮处晕开（切到浅色）/ 收回按钮（切到深色） ==========
+   脚本在 <html> 上设置 --tx、--ty（按钮中心）和 --tr（按钮到最远屏幕角的距离），并加上 .theme-vt。
+   形状由三个软边圆叠成：主圆以按钮为中心，另外两个圆随半径增大逐渐偏向左下，
+   所以边界一边扩散一边变形，不是一个死板的正圆。
+   边缘羽化宽度随半径增大：移动越快、越远，边缘越虚，近似动态模糊。
+   动画只改一个注册过的变量 --r，并且必须写在 CSS 里：和过渡画面同一帧开始，用 JS 后补会先整屏闪出新主题。 */
+@property --r { syntax: "<length>"; inherits: true; initial-value: 0px; }
+
 .theme-vt .site-header { view-transition-name: none; }
 .theme-vt::view-transition-old(root),
 .theme-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 .theme-vt::view-transition-old(root) { z-index: 1; }
+.theme-vt::view-transition-new(root),
+.theme-vt-shrink::view-transition-old(root) {
+  --f: calc(var(--r) * 0.2 + 28px); /* 羽化宽度 */
+  -webkit-mask-image:
+    radial-gradient(circle at var(--tx) var(--ty), #000 calc(var(--r) - var(--f)), transparent var(--r)),
+    radial-gradient(circle at calc(var(--tx) - var(--r) * 0.3) calc(var(--ty) + var(--r) * 0.14), #000 calc(var(--r) * 0.8 - var(--f)), transparent calc(var(--r) * 0.8)),
+    radial-gradient(circle at calc(var(--tx) - var(--r) * 0.06) calc(var(--ty) + var(--r) * 0.36), #000 calc(var(--r) * 0.7 - var(--f)), transparent calc(var(--r) * 0.7));
+  mask-image:
+    radial-gradient(circle at var(--tx) var(--ty), #000 calc(var(--r) - var(--f)), transparent var(--r)),
+    radial-gradient(circle at calc(var(--tx) - var(--r) * 0.3) calc(var(--ty) + var(--r) * 0.14), #000 calc(var(--r) * 0.8 - var(--f)), transparent calc(var(--r) * 0.8)),
+    radial-gradient(circle at calc(var(--tx) - var(--r) * 0.06) calc(var(--ty) + var(--r) * 0.36), #000 calc(var(--r) * 0.7 - var(--f)), transparent calc(var(--r) * 0.7));
+}
 .theme-vt::view-transition-new(root) { z-index: 2; animation: theme-expand var(--dur-theme) var(--ease-theme) both; }
-.theme-vt-shrink::view-transition-new(root) { animation: none; }
+/* 切到深色：旧的浅色画面盖在上面，收回按钮 */
+.theme-vt-shrink::view-transition-new(root) { animation: none; -webkit-mask-image: none; mask-image: none; }
 .theme-vt-shrink::view-transition-old(root) { z-index: 3; animation: theme-shrink var(--dur-theme) var(--ease-theme) both; }
-@keyframes theme-expand {
-  from { clip-path: circle(0px at var(--tx) var(--ty)); }
-  to { clip-path: circle(var(--tr) at var(--tx) var(--ty)); }
-}
-@keyframes theme-shrink {
-  from { clip-path: circle(var(--tr) at var(--tx) var(--ty)); }
-  to { clip-path: circle(0px at var(--tx) var(--ty)); }
-}
+
+/* 终点半径要让最不利的边缘（扣掉羽化后）也盖满屏幕：(r - 0.2r - 28) ≥ --tr */
+@keyframes theme-expand { from { --r: 0px; } to { --r: calc(var(--tr) * 1.25 + 40px); } }
+@keyframes theme-shrink { from { --r: calc(var(--tr) * 1.25 + 40px); } to { --r: 0px; } }
 
 /* 切换期间关掉所有颜色渐变：否则几十个元素在圆里同时渐变，画面半新半旧，还要逐帧重绘整页 */
 :is(.theme-vt, .theme-instant) *,
