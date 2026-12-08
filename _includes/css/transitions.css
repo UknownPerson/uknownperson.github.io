@@ -1,0 +1,36 @@
+/* ========== 页面切换：顶栏不动，旧页先淡出、新页再淡入 ========== */
+@view-transition { navigation: auto; }
+.site-header { view-transition-name: site-header; }
+::view-transition { pointer-events: none; }
+::view-transition-group(site-header),
+::view-transition-old(site-header),
+::view-transition-new(site-header) { animation: none; }
+::view-transition-old(site-header) { display: none; }
+::view-transition-old(root) { animation: page-out 150ms ease-in both; }
+::view-transition-new(root) { animation: page-in 360ms var(--ease) 150ms both; }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; } }
+
+/* ========== 明暗切换：圆形从按钮扩散（切到浅色）/ 收缩回按钮（切到深色） ==========
+   脚本在 <html> 上设置 --tx、--ty（按钮中心）和 --tr（能盖满屏幕的半径），并加上 .theme-vt。
+   动画必须写在 CSS 里：和过渡画面同一帧开始，用 JS 后补会有一两帧整屏闪出新主题。 */
+.theme-vt .site-header { view-transition-name: none; }
+.theme-vt::view-transition-old(root),
+.theme-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.theme-vt::view-transition-old(root) { z-index: 1; }
+.theme-vt::view-transition-new(root) { z-index: 2; animation: theme-expand var(--dur-theme) var(--ease-theme) both; }
+.theme-vt-shrink::view-transition-new(root) { animation: none; }
+.theme-vt-shrink::view-transition-old(root) { z-index: 3; animation: theme-shrink var(--dur-theme) var(--ease-theme) both; }
+@keyframes theme-expand {
+  from { clip-path: circle(0px at var(--tx) var(--ty)); }
+  to { clip-path: circle(var(--tr) at var(--tx) var(--ty)); }
+}
+@keyframes theme-shrink {
+  from { clip-path: circle(var(--tr) at var(--tx) var(--ty)); }
+  to { clip-path: circle(0px at var(--tx) var(--ty)); }
+}
+
+/* 切换期间关掉所有颜色渐变：否则几十个元素在圆里同时渐变，画面半新半旧，还要逐帧重绘整页 */
+:is(.theme-vt, .theme-instant) *,
+:is(.theme-vt, .theme-instant) *::before,
+:is(.theme-vt, .theme-instant) *::after { transition: none !important; }

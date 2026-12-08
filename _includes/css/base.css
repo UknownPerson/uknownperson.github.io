@@ -1,0 +1,56 @@
+/* ========== 基础 ========== */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
+[hidden] { display: none !important; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection { background: var(--accent); color: #fff; }
+h1, h2, h3, p, ol, ul { margin: 0; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
+
+main { flex: 1; padding-block: clamp(2rem, 5vw, 4rem) clamp(4rem, 10vw, 8rem); }
+
+.shell { width: min(100% - 4rem, var(--shell)); margin-inline: auto; }
+@media (max-width: 43rem) {
+  .shell { width: calc(100% - 2.5rem); }
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 50;
+  inset: 0.75rem auto auto 0.75rem;
+  padding: 0.45rem 0.75rem;
+  background: var(--ink);
+  color: var(--bg);
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; }
+
+/* 小号等宽标签：区块标题、年份等 */
+.label { color: var(--muted); font: 400 0.75rem/1.6 var(--mono); letter-spacing: 0.12em; }
+
+.text-link { color: var(--muted); font-size: 0.8125rem; text-decoration: none; transition: color 160ms; }
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .text-link:hover { color: var(--ink); }
+}

@@ -1,0 +1,52 @@
+/* ========== 首页 ========== */
+.hero-name {
+  display: flex;
+  align-items: baseline;
+  width: max-content;
+  max-width: 100%;
+  margin: clamp(1rem, 4vw, 3rem) 0 0 -0.05em;
+  font: 850 clamp(8.5rem, 36vw, 26rem)/0.82 var(--display);
+  letter-spacing: -0.09em;
+}
+.hero-word { display: flex; align-items: baseline; }
+
+/* 每个字母在自己的遮罩里从下方升起，依次错开 */
+.hero-slot { display: inline-block; overflow: clip; margin-right: -0.04em; padding: 0.06em 0.05em 0.1em 0.03em; }
+.hero-letter { display: block; animation: rise 1200ms var(--ease-out) backwards; }
+.hero-slot:nth-child(2) .hero-letter { animation-delay: 70ms; }
+.hero-slot:nth-child(3) .hero-letter { animation-delay: 140ms; }
+
+.hero-dot {
+  align-self: flex-end;
+  width: 0.1em;
+  height: 0.1em;
+  margin: 0 0 0.11em 0.04em;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pop 900ms var(--ease-out) 700ms backwards;
+}
+@keyframes rise { from { transform: translateY(100%); } }
+@keyframes pop { from { transform: scale(0); opacity: 0; } }
+
+.intro-text {
+  max-width: 26em;
+  margin-top: clamp(2rem, 5vw, 3rem);
+  color: var(--muted);
+  font-size: clamp(1.0625rem, 2vw, 1.25rem);
+  line-height: 1.8;
+  text-wrap: pretty;
+}
+
+.recent { margin-top: clamp(4.5rem, 11vw, 8rem); }
+
+/* ========== 404 ========== */
+.not-found { max-width: 36rem; padding-top: clamp(2rem, 8vw, 6rem); }
+.not-found-code { color: var(--accent); font: 850 clamp(5rem, 20vw, 10rem)/0.9 var(--display); letter-spacing: -0.06em; }
+.not-found h1 { margin: 1.5rem 0 0.75rem; font-size: clamp(1.75rem, 5vw, 2.5rem); font-weight: 750; letter-spacing: -0.02em; }
+.not-found-note { margin-bottom: 2rem; color: var(--muted); }
+.not-found-links { display: flex; gap: 1.75rem; font-size: 0.9375rem; }
+.not-found-links a { text-underline-offset: 0.4em; text-decoration-thickness: 1px; text-decoration-color: var(--line); }
+
+@media (hover: hover) and (pointer: fine) {
+  .not-found-links a:hover { color: var(--accent); text-decoration-color: var(--accent); }
+}

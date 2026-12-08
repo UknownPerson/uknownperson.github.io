@@ -20,6 +20,32 @@ description: "一句话摘要"
 
 提交到 `main` 后，GitHub Pages 会重新部署。发布后的文章会出现在文章页和首页的近期文章列表中。
 
-## 修改首页
+## 项目结构
 
-首页介绍在 `index.html`，交互脚本在 `_includes/scripts.html`，全站样式在 `assets/site.css`（支持浅色和深色模式，首次访问跟随系统，页面右上角按钮可手动切换并记住）。RSS 订阅地址是 `/feed.xml`。构建与部署进度可在仓库的 **Actions** 页面查看。
+```
+_config.yml            站点名称、简介、插件
+index.html             首页
+posts/index.html       文章列表页
+404.html               找不到页面
+_posts/                文章（Markdown）
+_layouts/
+  default.html         页面骨架
+  post.html            文章页
+_includes/
+  head.html            <head>：主题初始化、样式、脚本、SEO
+  header.html          顶栏
+  footer.html          页脚
+  post-list.html       文章列表
+  css/                 样式分文件，构建时合并为 assets/css/site.css
+    tokens.css         颜色、字体、缓动曲线等变量（浅色 / 深色）
+    base.css           基础与通用样式
+    transitions.css    页面切换、明暗切换动画
+    header.css / home.css / post-list.css / article.css / footer.css
+    motion.css         进场浮现、减少动态效果
+assets/
+  css/site.css         样式入口（只负责合并，不要直接写样式）
+  js/site.js           交互脚本：明暗切换、顶栏、正文增强、进场浮现
+  fonts/               字标字体（只含 u、k、n）
+```
+
+改颜色只需改 `_includes/css/tokens.css`。RSS 订阅地址是 `/feed.xml`。构建与部署进度可在仓库的 **Actions** 页面查看。

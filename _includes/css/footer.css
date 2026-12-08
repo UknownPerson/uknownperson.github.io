@@ -1,0 +1,17 @@
+/* ========== 页脚 ========== */
+.site-footer { padding-bottom: env(safe-area-inset-bottom); }
+.footer-inner {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1.5rem 2rem;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font: 0.75rem/1.5 var(--mono);
+}
+.footer-nav { display: flex; gap: 1.5rem; }
+.footer-nav a { color: var(--muted); text-decoration: none; transition: color 160ms; }
+
+@media (hover: hover) and (pointer: fine) {
+  .footer-nav a:hover { color: var(--ink); }
+}

@@ -1,0 +1,28 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3f1ea">
+{%- comment -%}
+  首屏前确定主题，避免先白后黑的闪烁；必须内联在 <head> 里。
+  有动效时给 <html> 加 .motion，进场内容先隐藏；主脚本 1.5 秒内没跑起来就撤掉，保证内容可见。
+{%- endcomment %}
+<script>
+  (function () {
+    var root = document.documentElement, theme;
+    try { theme = localStorage.getItem('theme'); } catch (e) {}
+    if (theme !== 'light' && theme !== 'dark') {
+      theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    root.setAttribute('data-theme', theme);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      root.classList.add('motion');
+      setTimeout(function () { if (!window.__site) root.classList.remove('motion'); }, 1500);
+    }
+  })();
+</script>
+{%- assign v = site.time | date: '%s' %}
+<link rel="icon" href="{{ '/assets/favicon.svg' | relative_url }}" type="image/svg+xml">
+<link rel="preload" href="{{ '/assets/fonts/inter-tight-ukn-850.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}?v={{ v }}">
+<script src="{{ '/assets/js/site.js' | relative_url }}?v={{ v }}" defer></script>
+{% seo %}
+{% feed_meta %}

@@ -1,0 +1,78 @@
+/* ========== 顶栏：半透明吸顶，滚动后出现底线 ========== */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid transparent;
+  background: var(--bg-glass);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  transition: border-color 300ms;
+}
+.scrolled .site-header { border-bottom-color: var(--line); }
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.25rem;
+}
+@media (max-width: 43rem) {
+  .header-inner { min-height: 3.75rem; }
+}
+
+.wordmark { font: 850 1.625rem/1 var(--display); letter-spacing: -0.03em; text-decoration: none; }
+
+.site-nav { display: flex; align-items: center; gap: clamp(1rem, 3.5vw, 2rem); }
+.site-nav a {
+  position: relative;
+  padding-block: 0.6rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 160ms;
+}
+.site-nav a::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0.3rem;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 400ms var(--ease);
+}
+.site-nav a[aria-current] { color: var(--ink); }
+.site-nav a[aria-current]::after { transform: scaleX(1); transform-origin: left; }
+
+/* 明暗按钮 */
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 160ms, border-color 160ms, transform 300ms var(--ease);
+}
+.theme-toggle:active { transform: scale(.92); }
+.theme-toggle svg { grid-area: 1 / 1; }
+.icon-moon { display: none; }
+:root[data-theme="dark"] .icon-sun { display: none; }
+:root[data-theme="dark"] .icon-moon { display: block; }
+/* 只在点击切换之后图标才转入，换页时不播 */
+.theme-switched .theme-toggle svg { animation: icon-in 600ms var(--ease-out); }
+@keyframes icon-in { from { transform: rotate(-60deg) scale(.6); opacity: 0; } }
+
+@media (hover: hover) and (pointer: fine) {
+  .site-nav a:hover { color: var(--ink); }
+  .site-nav a:hover::after { transform: scaleX(1); transform-origin: left; }
+  .theme-toggle:hover { color: var(--ink); border-color: var(--ink); }
+}

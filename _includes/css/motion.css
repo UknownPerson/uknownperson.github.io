@@ -1,0 +1,14 @@
+/* ========== 进场浮现 ==========
+   带 data-reveal 的元素进入视口时淡入上移，同一批依次错开（脚本设置 --i）。
+   .motion 由 <head> 里的脚本添加；没有它（减少动态效果、脚本失败）时内容直接显示。 */
+[data-reveal] {
+  transition: opacity 1000ms var(--ease-out), transform 1000ms var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 60ms);
+}
+.motion [data-reveal]:not(.in) { opacity: 0; transform: translateY(12px); }
+
+/* 系统开启“减少动态效果”时，关掉全部动画 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  @view-transition { navigation: none; }
+}
