@@ -4,11 +4,12 @@ title: 页面未找到
 permalink: /404.html
 sitemap: false
 ---
-<section class="archive not-found" aria-labelledby="missing-title">
-  <p class="not-found-code" aria-hidden="true">404</p>
-  <h1 id="missing-title">页面未找到</h1>
-  <p class="not-found-note">这个地址下没有内容，可能是链接写错了，或者文章已经移动。</p>
-  <a class="text-link" href="{{ '/' | relative_url }}">返回首页</a>
-  <span aria-hidden="true"> · </span>
-  <a class="text-link" href="{{ '/posts/' | relative_url }}">浏览文章</a>
+<section class="not-found" aria-labelledby="missing-title">
+  <p class="not-found-code" aria-hidden="true" data-reveal>404</p>
+  <h1 id="missing-title" data-reveal>页面未找到</h1>
+  <p class="not-found-note" data-reveal>这个地址下没有内容，可能是链接写错了，或者文章已经移动。</p>
+  <p class="intro-links" data-reveal>
+    <a href="{{ '/' | relative_url }}">返回首页 <span aria-hidden="true">→</span></a>
+    <a href="{{ '/posts/' | relative_url }}">浏览文章</a>
+  </p>
 </section>

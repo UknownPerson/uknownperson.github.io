@@ -1,11 +1,25 @@
-title: "ukn 的个人主页"
-description: "ukn 的个人主页和博客，记录技术笔记、学习心得和随想。"
+title: ukn
+tagline: 技术笔记与随想
+description: ukn 的个人博客，写技术笔记、学习心得和一些随想。
 url: "https://uknownperson.github.io"
 lang: zh-CN
 timezone: Asia/Singapore
 permalink: /posts/:year/:month/:day/:title/
 author:
   name: ukn
+
+# 文章栏目：文章开头写 column: notes / learning / thoughts
+columns:
+  - slug: notes
+    name: 技术笔记
+    desc: 写代码、做项目时踩过的坑，以及最后是怎么解决的。
+  - slug: learning
+    name: 学习心得
+    desc: 学一门东西时整理下来的理解、方法和笔记。
+  - slug: thoughts
+    name: 随想
+    desc: 不成体系的想法，和一些值得记下来的日常。
+
 plugins:
   - jekyll-feed
   - jekyll-sitemap

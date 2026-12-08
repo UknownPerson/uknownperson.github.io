@@ -1,15 +1,20 @@
 {% raw %}
 <script>
   (function () {
+    window.__ukn = true;
     var root = document.documentElement;
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+    function safe(fn) { try { fn(); } catch (error) { root.classList.remove('motion'); } }
 
     /* ---------- 明暗模式 ---------- */
     var button = document.getElementById('theme-toggle');
+    function readSaved() { try { return localStorage.getItem('theme'); } catch (e) { return null; } }
+    function systemTheme() { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
     function apply(theme, save) {
       root.setAttribute('data-theme', theme);
       button.setAttribute('aria-label', '切换到' + (theme === 'dark' ? '浅色' : '深色') + '模式');
-      button.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', theme === 'dark' ? '#121211' : '#f3f1ea');
       if (save) { try { localStorage.setItem('theme', theme); } catch (e) {} }
@@ -86,64 +91,171 @@
     }, true);
 
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
-      var saved; try { saved = localStorage.getItem('theme'); } catch (x) {}
-      if (!saved) apply(e.matches ? 'dark' : 'light', false);
+      if (!readSaved()) apply(e.matches ? 'dark' : 'light', false);
+    });
+
+    /* 从其他页面后退回来（页面缓存恢复）或在别的标签页切换过主题时，同步过来 */
+    function syncTheme() {
+      var saved = readSaved();
+      var theme = saved === 'light' || saved === 'dark' ? saved : systemTheme();
+      if (root.getAttribute('data-theme') !== theme) apply(theme, false);
+    }
+    window.addEventListener('pageshow', function (e) { if (e.persisted) syncTheme(); });
+    window.addEventListener('storage', function (e) { if (e.key === 'theme') syncTheme(); });
+
+    /* ---------- 顶栏：滚动后出现底线 ---------- */
+    safe(function () {
+      var ticking = false;
+      function update() {
+        ticking = false;
+        root.classList.toggle('scrolled', window.scrollY > 8);
+      }
+      update();
+      window.addEventListener('scroll', function () {
+        if (!ticking) { ticking = true; requestAnimationFrame(update); }
+      }, { passive: true });
+    });
+
+    /* ---------- 回到顶部 ---------- */
+    document.querySelectorAll('[data-to-top]').forEach(function (link) {
+      link.addEventListener('click', function (e) {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      });
+    });
+
+    /* ---------- 文章筛选（文章页） ---------- */
+    safe(function () {
+      var bar = document.querySelector('[data-filter]');
+      if (!bar) return;
+      var buttons = Array.prototype.slice.call(bar.querySelectorAll('button'));
+      var groups = Array.prototype.slice.call(document.querySelectorAll('.year-group'));
+      var empty = document.querySelector('.filter-empty');
+      function filter(slug, push) {
+        if (!buttons.some(function (b) { return b.dataset.c === slug; })) slug = '';
+        buttons.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.c === slug ? 'true' : 'false'); });
+        var shown = 0;
+        groups.forEach(function (group) {
+          var count = 0;
+          group.querySelectorAll('li[data-column]').forEach(function (item) {
+            var match = !slug || item.dataset.column === slug;
+            item.hidden = !match;
+            if (match) { count++; item.classList.add('in'); }
+          });
+          group.hidden = count === 0;
+          shown += count;
+        });
+        if (empty) empty.hidden = shown > 0;
+        if (push) {
+          var url = new URL(window.location.href);
+          if (slug) url.searchParams.set('c', slug); else url.searchParams.delete('c');
+          history.replaceState(null, '', url);
+        }
+      }
+      buttons.forEach(function (b) {
+        b.addEventListener('click', function () { filter(b.dataset.c, true); });
+      });
+      bar.hidden = false;
+      filter(new URLSearchParams(window.location.search).get('c') || '', false);
+    });
+
+    /* ---------- 文章正文：标题锚点、代码复制 ---------- */
+    safe(function () {
+      var prose = document.querySelector('.prose');
+      if (!prose) return;
+      prose.querySelectorAll('h2[id], h3[id]').forEach(function (heading) {
+        var a = document.createElement('a');
+        a.className = 'heading-anchor';
+        a.href = '#' + heading.id;
+        a.setAttribute('aria-label', '链接到这一节');
+        a.textContent = '#';
+        heading.appendChild(a);
+      });
+      prose.querySelectorAll('pre').forEach(function (pre) {
+        var host = pre.closest('.highlighter-rouge') || pre;
+        if (host.querySelector(':scope > .copy-code')) return;
+        host.classList.add('code-block');
+        var copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'copy-code';
+        copy.textContent = '复制';
+        copy.addEventListener('click', function () {
+          var text = pre.innerText.replace(/\n$/, '');
+          var done = function () {
+            copy.textContent = '已复制';
+            copy.classList.add('done');
+            setTimeout(function () { copy.textContent = '复制'; copy.classList.remove('done'); }, 1600);
+          };
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(done, function () { fallback(text); done(); });
+          } else { fallback(text); done(); }
+        });
+        host.appendChild(copy);
+      });
+      function fallback(text) {
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(area);
+      }
     });
 
     if (reduce) return;
 
-    /* ---------- 滚动浮现 ---------- */
-    var revealed = [];
-    try {
-      if ('IntersectionObserver' in window) {
-        var selectors = ['.section-head', '.post-list li', '.empty-state', '.marquee', '.archive > h1',
-          '.year-group', '.article-header > *', '.article-pager', '.not-found > *'];
-        var seen = new Set();
-        selectors.forEach(function (selector) {
-          document.querySelectorAll(selector).forEach(function (el) {
-            if (seen.has(el)) return;
-            seen.add(el);
-            var index = Array.prototype.indexOf.call(el.parentNode.children, el);
-            el.style.setProperty('--i', Math.min(index, 8));
-            el.classList.add('reveal');
-            revealed.push(el);
-          });
+    /* ---------- 进场与滚动浮现 ---------- */
+    safe(function () {
+      var items = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
+      if (!('IntersectionObserver' in window)) { root.classList.remove('motion'); return; }
+      /* 同一批出现的元素依次错开 */
+      var batch = [], flushing = false;
+      function flush() {
+        flushing = false;
+        batch.forEach(function (el, i) {
+          el.style.setProperty('--i', Math.min(i, 8));
+          el.classList.add('in');
         });
-        var observer = new IntersectionObserver(function (entries) {
-          entries.forEach(function (entry) {
-            if (!entry.isIntersecting) return;
-            entry.target.classList.add('in');
-            observer.unobserve(entry.target);
-          });
-        }, { rootMargin: '0px 0px -6% 0px', threshold: 0.05 });
-        revealed.forEach(function (el) { observer.observe(el); });
+        batch = [];
       }
-    } catch (error) {
-      revealed.forEach(function (el) { el.classList.remove('reveal'); });
-    }
-
-    /* ---------- 首页字标：跟随指针、光斑、点击重播 ---------- */
-    var hero = document.querySelector('.hero');
-    if (hero) {
-      var frame = 0, pointer = null;
-      function paint() {
-        frame = 0;
-        hero.style.setProperty('--px', ((pointer.x / innerWidth) - 0.5) * 2);
-        hero.style.setProperty('--py', ((pointer.y / innerHeight) - 0.5) * 2);
-        hero.style.setProperty('--mx', pointer.x + 'px');
-        hero.style.setProperty('--my', pointer.y + 'px');
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          var above = entry.boundingClientRect.bottom <= 0;
+          if (!entry.isIntersecting && !above) return;
+          observer.unobserve(entry.target);
+          /* 快速滚动或锚点跳转越过的元素直接显示，避免往回看时是空白 */
+          if (above) { entry.target.style.transition = 'none'; entry.target.classList.add('in'); return; }
+          batch.push(entry.target);
+        });
+        if (batch.length && !flushing) { flushing = true; requestAnimationFrame(flush); }
+      }, { rootMargin: '0px 0px -4% 0px', threshold: 0.01 });
+      var pending = items.filter(function (el) { return !el.classList.contains('in'); });
+      pending.forEach(function (el) { observer.observe(el); });
+      /* 元素从视口下方直接跳到上方时观察器不会回调，滚动时补一次检查 */
+      var checking = false;
+      function sweep() {
+        checking = false;
+        pending = pending.filter(function (el) {
+          if (el.classList.contains('in')) return false;
+          if (el.getBoundingClientRect().bottom > 0) return true;
+          observer.unobserve(el);
+          el.style.transition = 'none';
+          el.classList.add('in');
+          return false;
+        });
+        if (!pending.length) window.removeEventListener('scroll', onScroll);
       }
-      window.addEventListener('pointermove', function (e) {
-        pointer = { x: e.clientX, y: e.clientY };
-        hero.classList.add('active');
-        if (!frame) frame = requestAnimationFrame(paint);
-      }, { passive: true });
-      document.addEventListener('pointerleave', function () {
-        hero.classList.remove('active');
-        hero.style.setProperty('--px', 0);
-        hero.style.setProperty('--py', 0);
-      });
+      function onScroll() { if (!checking) { checking = true; requestAnimationFrame(sweep); } }
+      window.addEventListener('scroll', onScroll, { passive: true });
+    });
 
+    /* ---------- 首页字标：鼠标视差、点击重播（只在有鼠标的设备上） ---------- */
+    safe(function () {
+      var hero = document.querySelector('.hero');
+      if (!hero) return;
       var name = hero.querySelector('.hero-name');
       name.addEventListener('click', function () {
         var parts = hero.querySelectorAll('.hero-letter, .hero-dot');
@@ -151,7 +263,22 @@
         void name.offsetWidth;
         parts.forEach(function (part) { part.style.animation = ''; });
       });
-    }
+      if (!finePointer) return;
+      var frame = 0, x = 0, y = 0;
+      function paint() {
+        frame = 0;
+        hero.style.setProperty('--px', x.toFixed(3));
+        hero.style.setProperty('--py', y.toFixed(3));
+      }
+      function set(nx, ny) { x = nx; y = ny; if (!frame) frame = requestAnimationFrame(paint); }
+      window.addEventListener('pointermove', function (e) {
+        if (e.pointerType !== 'mouse') return;
+        set((e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * 2);
+      }, { passive: true });
+      /* 鼠标离开窗口时复位 */
+      document.addEventListener('mouseout', function (e) { if (!e.relatedTarget) set(0, 0); });
+      window.addEventListener('blur', function () { set(0, 0); });
+    });
   })();
 </script>
 {% endraw %}
