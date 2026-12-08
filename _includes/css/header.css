@@ -22,13 +22,18 @@
   .header-inner { min-height: 3.75rem; }
 }
 
+/* 顶栏左上角的墨滴标志（和网站图标同一个形状） */
 .wordmark {
-  font: 850 1.625rem/1 var(--display);
-  letter-spacing: -0.03em;
+  display: flex;
+  align-items: center;
+  color: var(--ink);
   text-decoration: none;
-  transition: opacity 400ms var(--ease), transform 500ms var(--ease-out), letter-spacing 500ms var(--ease-out);
+  transition: opacity 400ms var(--ease), transform 500ms var(--ease-out);
 }
-/* 首页已经有大字标，顶栏的小字标等大字标滚出视口后再出现，避免同屏两个 ukn */
+.wordmark .logo { display: block; width: 1.625rem; height: auto; overflow: visible; }
+.logo-ink, .logo-drop { transform-box: fill-box; transition: transform 600ms var(--ease-out); }
+.logo-ink { transform-origin: 40% 40%; }
+/* 首页已经有大字标，顶栏的标志等大字标滚出视口后再出现，避免同屏两个标志 */
 .home:not(.past-hero) .wordmark { opacity: 0; transform: translateY(6px); pointer-events: none; }
 
 .site-nav { display: flex; align-items: center; gap: clamp(1rem, 3.5vw, 2rem); }
@@ -136,7 +141,9 @@
 .theme-toggle[data-mode="light"] .sun-rays { transition-delay: 120ms; }
 
 @media (hover: hover) and (pointer: fine) {
-  .wordmark:hover { letter-spacing: 0.02em; }
+  /* 悬停：墨滴微微鼓起，小水滴往外滴开一点 */
+  .wordmark:hover .logo-ink { transform: scale(1.06); }
+  .wordmark:hover .logo-drop { transform: translate(2.5px, 2.5px) scale(0.85); }
   .site-nav a:hover { color: var(--ink); }
   .site-nav a:hover::after { transform: scaleX(1); transform-origin: left; }
   .theme-toggle:hover { border-color: var(--ink); transform: rotate(-12deg); }
