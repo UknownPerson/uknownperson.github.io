@@ -63,20 +63,27 @@
    平时和页面同底色，细边框加图标。切换过程中按钮的配色跟着墨滴走：
    脚本每帧算出墨滴在按钮处的覆盖程度，按钮颜色随之在深浅之间连续过渡。 */
 .theme-dock {
-  /* 只包住按钮本身，不横跨屏幕顶部：iOS 的 Safari 会从页面顶部的固定元素取色给状态栏和地址栏，
-     一条透明的全宽固定层会让它取不到顶栏颜色，顶栏就不跟随深浅变化了 */
-  position: fixed;
+  /* 和顶栏一样用吸顶定位，并用负边距叠在顶栏上：
+     - 不用固定定位：App 内置浏览器里网页从 App 标题栏下方开始，固定定位按视口顶部算，会跑到网页外面；
+       吸顶和顶栏是同一套参照，任何环境下都对齐，滚动、吸住的行为也一样
+     - 只有按钮那么宽：iOS 的 Safari 会从页面顶部的元素取色给状态栏和地址栏，全宽的透明层会干扰它
+     - 层级 45，高于切换动画（40），墨滴从按钮下面晕开 */
+  position: sticky;
   top: 0;
-  right: max(2rem, (100% - var(--shell)) / 2); /* 和 .shell 的右边缘对齐 */
   z-index: 45;
+  align-self: flex-end; /* body 是纵向 flex：靠右，宽度只包住按钮 */
   display: flex;
   align-items: center;
-  height: 4.25rem;
-  margin-top: env(safe-area-inset-top);
+  height: calc(4.25rem + env(safe-area-inset-top));
+  margin: calc(-4.25rem - 1px - env(safe-area-inset-top)) max(2rem, (100% - var(--shell)) / 2) 1px 0; /* 叠到顶栏上（多 1px 是顶栏底线），右边与 .shell 对齐 */
+  padding-top: env(safe-area-inset-top);
   pointer-events: none;
 }
 @media (max-width: 43rem) {
-  .theme-dock { right: 1.25rem; height: 3.75rem; }
+  .theme-dock {
+    height: calc(3.75rem + env(safe-area-inset-top));
+    margin: calc(-3.75rem - 1px - env(safe-area-inset-top)) 1.25rem 1px 0;
+  }
 }
 :root:not([data-theme]) .theme-dock { display: none; } /* 没有脚本时按钮没用，不显示 */
 
@@ -109,17 +116,19 @@
    全部用 transform，手机上也流畅。图标状态看 data-mode（点击瞬间就切）；脚本标好之前按页面主题显示。 */
 .theme-icon { overflow: visible; }
 .theme-icon .sun-core,
-.theme-icon .sun-rays,
-.theme-icon .sun-cut { transform-box: fill-box; transform-origin: center; }
+.theme-icon .sun-rays { transform-box: fill-box; transform-origin: center; }
+/* 影子圆和圆一起以图标中心 (12,12) 为基准缩放，月牙形状不随大小变 */
+/* 影子圆在遮罩里：遮罩跟着圆一起变换（同一个坐标系），所以影子圆只负责滑进滑出，不单独缩放 */
+.theme-icon .sun-cut { transform-box: fill-box; }
 .theme-icon .sun-core { transition: transform 600ms cubic-bezier(.34, 1.4, .64, 1); }
 .theme-icon .sun-rays { transition: transform 600ms var(--ease-out), opacity 350ms; }
-.theme-icon .sun-cut  { transform: translate(12px, -12px); transition: transform 600ms var(--ease-out); }
+.theme-icon .sun-cut  { transform: translate(9px, -9px); transition: transform 600ms var(--ease-out); }
 
 /* 月亮 */
 .theme-toggle[data-mode="dark"] .sun-core,
-:root[data-theme="dark"] .theme-toggle:not([data-mode]) .sun-core { transform: translate(1.8px, -1.8px) scale(1.65); } /* 半径 4.6 → 7.6，月牙偏左下，整体往右上挪一点让它在按钮里居中 */
+:root[data-theme="dark"] .theme-toggle:not([data-mode]) .sun-core { transform: translate(0.76px, -0.57px) scale(2); } /* 圆半径 4.6 → 9.2；平移量让月牙的外轮廓在按钮里居中 */
 .theme-toggle[data-mode="dark"] .sun-cut,
-:root[data-theme="dark"] .theme-toggle:not([data-mode]) .sun-cut { transform: translate(1.8px, -1.8px); transition-delay: 60ms; }
+:root[data-theme="dark"] .theme-toggle:not([data-mode]) .sun-cut { transform: none; transition-delay: 60ms; }
 .theme-toggle[data-mode="dark"] .sun-rays,
 :root[data-theme="dark"] .theme-toggle:not([data-mode]) .sun-rays { transform: rotate(-90deg) scale(.4); opacity: 0; }
 
