@@ -42,7 +42,7 @@
 .prose h2 { font-size: 1.5rem; }
 .prose h3 { font-size: 1.2rem; }
 .prose strong { font-weight: 650; }
-/* 链接：底部一道蓝线，悬停时蓝色向上填满整个链接、文字反白，像用马克笔划重点 */
+/* 链接：底部一道红线，悬停时红色向上填满整个链接、文字反白，像用马克笔划重点 */
 .prose a:not(.heading-anchor) {
   padding: 0 0.1em;
   margin: 0 -0.1em;
