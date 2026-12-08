@@ -14,3 +14,4 @@ plugins:
   - jekyll-seo-tag
 exclude:
   - README.md
+  - LICENSE

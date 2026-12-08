@@ -9,9 +9,12 @@
   color: var(--faint);
   font: 0.75rem/1.5 var(--mono);
 }
-.footer-nav { display: flex; gap: 1.5rem; }
-.footer-nav a { color: var(--muted); text-decoration: none; transition: color 160ms; }
+.footer-inner a { color: var(--muted); text-decoration: none; transition: color 160ms; }
+.footer-nav { display: flex; gap: 1.5rem; flex: none; }
+@media (max-width: 43rem) {
+  .footer-inner { flex-direction: column; gap: 0.75rem; }
+}
 
 @media (hover: hover) and (pointer: fine) {
-  .footer-nav a:hover { color: var(--ink); }
+  .footer-inner a:hover { color: var(--ink); }
 }

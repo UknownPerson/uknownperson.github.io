@@ -37,7 +37,7 @@
 /* 外壳负责入场，里面的圆负责悬停跳动，两个动画互不覆盖 */
 .hero-dot::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--accent); }
 @keyframes pop { from { transform: scale(0); opacity: 0; } }
-@keyframes rise { from { transform: translateY(100%); } }
+@keyframes rise { from { transform: translateY(120%); } } /* 120%：k 的竖笔比行高长，100% 时顶端会从遮罩底部露出来 */
 
 /* 鼠标移到字母上，这个字母弹性抬起；移到字标上，红点轻跳一下 */
 .hero-slot { transition: translate 600ms cubic-bezier(.34, 1.56, .64, 1); }

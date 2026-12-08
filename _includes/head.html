@@ -17,6 +17,12 @@
       root.classList.add('motion');
       setTimeout(function () { if (!window.__site) root.classList.remove('motion'); }, 1500);
     }
+    /* 通过页面切换进入时，新内容等旧页面淡出后再浮现，避免两页内容叠在一起 */
+    addEventListener('pagereveal', function (e) {
+      if (!e.viewTransition) return;
+      root.classList.add('nav-enter');
+      setTimeout(function () { root.classList.remove('nav-enter'); }, 1600);
+    });
   })();
 </script>
 {%- assign v = site.time | date: '%s' %}

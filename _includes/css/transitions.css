@@ -1,4 +1,4 @@
-/* ========== 页面切换：顶栏不动，旧页先淡出、新页再淡入 ========== */
+/* ========== 页面切换：顶栏和明暗按钮不动，旧页淡出，新页内容逐个浮现 ========== */
 @view-transition { navigation: auto; }
 .site-header { view-transition-name: site-header; }
 .theme-dock { view-transition-name: theme-dock; } /* 明暗按钮也保持不动 */
@@ -12,10 +12,11 @@
 ::view-transition-new(theme-dock) { animation: none; }
 ::view-transition-old(site-header),
 ::view-transition-old(theme-dock) { display: none; }
-::view-transition-old(root) { animation: page-out 150ms ease-in both; }
-::view-transition-new(root) { animation: page-in 360ms var(--ease) 150ms both; }
+/* 旧页在上面淡出，新页直接垫在下面不做动画：新页的内容本来就是先隐藏、再逐个浮现，
+   不会和旧页重影；也避免“旧页淡出 → 空一拍 → 新页整体淡入 → 元素再各自淡入”这样一顿一顿 */
+::view-transition-old(root) { z-index: 2; animation: page-out 220ms ease-out both; }
+::view-transition-new(root) { z-index: 1; animation: none; }
 @keyframes page-out { to { opacity: 0; } }
-@keyframes page-in { from { opacity: 0; } }
 
 /* ========== 明暗切换：一团边缘柔和的“墨滴” ==========
    不用 View Transitions：Safari 在新建过渡时会先漏出一帧切换后的页面（深色切浅色时就是一下白闪），

@@ -49,3 +49,9 @@ assets/
 ```
 
 改颜色只需改 `_includes/css/tokens.css`。RSS 订阅地址是 `/feed.xml`。构建与部署进度可在仓库的 **Actions** 页面查看。
+
+## 授权
+
+- **代码**（模板、样式、脚本）：[MIT](LICENSE)
+- **文章**（`_posts/` 里的内容）：[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)，转载请署名、不可商用、改编后以相同协议发布
+- **字体**（`assets/fonts/` 里的 Inter Tight 子集）：[SIL Open Font License 1.1](assets/fonts/inter-tight-OFL.txt)
