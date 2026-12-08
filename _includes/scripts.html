@@ -22,18 +22,15 @@
     apply(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
 
     var running = null;
-    var runningAnimation = null;
 
-    /* 过渡进行中也可以再次点击：新的切换会接替正在播放的 */
     function toggleTheme() {
-      /* 进行中再次点击：先让当前过渡直接收尾，下一帧再开始新的，避免两个过渡叠在一起 */
+      /* 动画进行中再点：结束当前动画并立刻切换，不再叠加新的过渡 */
       if (running) {
-        var previous = running;
-        var again = function () { requestAnimationFrame(startTheme); };
-        /* 必须先取消过渡伪元素上的动画，再结束过渡，否则新的过渡会让浏览器崩溃 */
-        if (runningAnimation) { runningAnimation.cancel(); runningAnimation = null; }
-        previous.skipTransition();
-        previous.finished.then(again, again);
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        running.skipTransition();
+        root.classList.add('theme-instant');
+        apply(next, true);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('theme-instant'); }); });
         return;
       }
       startTheme();
@@ -42,33 +39,26 @@
     function startTheme() {
       if (running) return;
       var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      if (reduce || !document.startViewTransition) { apply(next, true); return; }
+      if (reduce || !document.startViewTransition) {
+        root.classList.add('theme-instant');
+        apply(next, true);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('theme-instant'); }); });
+        return;
+      }
       var box = button.getBoundingClientRect();
       var x = box.left + box.width / 2;
       var y = box.top + box.height / 2;
       var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-      var shrink = next === 'dark';
+      root.style.setProperty('--tx', x + 'px');
+      root.style.setProperty('--ty', y + 'px');
+      root.style.setProperty('--tr', Math.ceil(radius) + 'px');
       root.classList.add('theme-vt');
-      root.classList.toggle('theme-vt-shrink', shrink);
+      root.classList.toggle('theme-vt-shrink', next === 'dark');
       var transition = document.startViewTransition(function () { apply(next, true); });
       running = transition;
-      transition.ready.then(function () {
-        var full = 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)';
-        var none = 'circle(0px at ' + x + 'px ' + y + 'px)';
-        runningAnimation = root.animate(
-          { clipPath: shrink ? [full, none] : [none, full] },
-          {
-            duration: shrink ? 900 : 750,
-            easing: shrink ? 'cubic-bezier(.4, 0, .1, 1)' : 'cubic-bezier(.2, .8, .2, 1)',
-            fill: 'both',
-            pseudoElement: shrink ? '::view-transition-old(root)' : '::view-transition-new(root)'
-          }
-        );
-      }, function () {});
       var done = function () {
         if (running !== transition) return;
         running = null;
-        runningAnimation = null;
         root.classList.remove('theme-vt', 'theme-vt-shrink');
       };
       transition.finished.then(done, done);
@@ -122,41 +112,6 @@
         e.preventDefault();
         window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
       });
-    });
-
-    /* ---------- 文章筛选（文章页） ---------- */
-    safe(function () {
-      var bar = document.querySelector('[data-filter]');
-      if (!bar) return;
-      var buttons = Array.prototype.slice.call(bar.querySelectorAll('button'));
-      var groups = Array.prototype.slice.call(document.querySelectorAll('.year-group'));
-      var empty = document.querySelector('.filter-empty');
-      function filter(slug, push) {
-        if (!buttons.some(function (b) { return b.dataset.c === slug; })) slug = '';
-        buttons.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.c === slug ? 'true' : 'false'); });
-        var shown = 0;
-        groups.forEach(function (group) {
-          var count = 0;
-          group.querySelectorAll('li[data-column]').forEach(function (item) {
-            var match = !slug || item.dataset.column === slug;
-            item.hidden = !match;
-            if (match) { count++; item.classList.add('in'); }
-          });
-          group.hidden = count === 0;
-          shown += count;
-        });
-        if (empty) empty.hidden = shown > 0;
-        if (push) {
-          var url = new URL(window.location.href);
-          if (slug) url.searchParams.set('c', slug); else url.searchParams.delete('c');
-          history.replaceState(null, '', url);
-        }
-      }
-      buttons.forEach(function (b) {
-        b.addEventListener('click', function () { filter(b.dataset.c, true); });
-      });
-      bar.hidden = false;
-      filter(new URLSearchParams(window.location.search).get('c') || '', false);
     });
 
     /* ---------- 文章正文：标题锚点、代码复制 ---------- */

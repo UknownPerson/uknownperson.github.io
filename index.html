@@ -16,31 +16,12 @@ body_class: home
 <section class="intro" aria-label="简介">
   <p class="label" data-reveal>关于</p>
   <div class="intro-body">
-    <p class="intro-text" data-reveal>这里是我的个人博客。写代码、做项目时遇到的问题，学东西时的理解，还有一些零散的想法，都会记在这里。</p>
+    <p class="intro-text" data-reveal>这里是我的个人博客，记录正在做的事、学到的东西，和一些想法。</p>
     <p class="intro-links" data-reveal>
       <a href="{{ '/posts/' | relative_url }}">浏览文章 <span aria-hidden="true">→</span></a>
       <a href="{{ '/feed.xml' | relative_url }}">RSS 订阅</a>
     </p>
   </div>
-</section>
-
-<section class="columns" aria-labelledby="columns-title">
-  <div class="section-head" data-reveal>
-    <h2 id="columns-title" class="label">栏目</h2>
-  </div>
-  <ol class="column-grid">
-    {% for column in site.columns %}
-      {% assign column_posts = site.posts | where: "column", column.slug %}
-      <li data-reveal>
-        <a class="column-card" href="{{ '/posts/' | relative_url }}?c={{ column.slug }}">
-          <span class="column-no">{{ forloop.index | prepend: '0' }}</span>
-          <span class="column-name">{{ column.name }}</span>
-          <span class="column-desc">{{ column.desc }}</span>
-          <span class="column-foot"><span>{{ column_posts.size }} 篇</span><span class="column-arrow" aria-hidden="true">→</span></span>
-        </a>
-      </li>
-    {% endfor %}
-  </ol>
 </section>
 
 <section class="recent" aria-labelledby="recent-title">

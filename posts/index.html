@@ -9,10 +9,6 @@ description: ukn 的全部文章。
     <span class="archive-count">{{ site.posts.size }} 篇</span>
   </div>
   {% if site.posts.size > 0 %}
-    <div class="filter" role="group" aria-label="按栏目筛选" data-filter hidden data-reveal>
-      <button type="button" data-c="" aria-pressed="true">全部</button>
-      {% for column in site.columns %}<button type="button" data-c="{{ column.slug }}" aria-pressed="false">{{ column.name }}</button>{% endfor %}
-    </div>
     {% assign years = site.posts | group_by_exp: "post", "post.date | date: '%Y'" %}
     {% for year in years %}
       <section class="year-group" aria-labelledby="year-{{ year.name }}">
@@ -20,7 +16,6 @@ description: ukn 的全部文章。
         {% include post-list.html posts=year.items %}
       </section>
     {% endfor %}
-    <p class="filter-empty" hidden>这个栏目还没有文章。</p>
   {% else %}
     {% include post-list.html posts=site.posts %}
   {% endif %}
