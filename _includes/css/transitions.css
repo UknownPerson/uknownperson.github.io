@@ -1,7 +1,9 @@
 /* ========== 页面切换：顶栏不动，旧页先淡出、新页再淡入 ========== */
 @view-transition { navigation: auto; }
 .site-header { view-transition-name: site-header; }
-::view-transition { pointer-events: none; }
+/* 过渡层铺一层不透明底色。Safari 在过渡刚开始、截图还没画上的一两帧里，会从过渡层后面透出浏览器默认的白底，
+   深色模式下就是一下白闪。明暗切换时脚本把 --vt-bg 设成切换前的背景色；页面跳转时用当前主题的背景色。 */
+::view-transition { pointer-events: none; background: var(--vt-bg, var(--bg)); }
 ::view-transition-group(site-header),
 ::view-transition-old(site-header),
 ::view-transition-new(site-header) { animation: none; }

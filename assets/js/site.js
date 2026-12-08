@@ -78,6 +78,7 @@
       root.style.setProperty('--tx', x + 'px');
       root.style.setProperty('--ty', y + 'px');
       root.style.setProperty('--tr', Math.ceil(radius) + 'px');
+      root.style.setProperty('--vt-bg', getComputedStyle(root).getPropertyValue('--bg').trim()); // 过渡层底色 = 切换前的背景色
       root.classList.add('theme-vt');
       root.classList.toggle('theme-vt-shrink', to === 'dark'); // 切到深色：浅色画面收缩回按钮
 
@@ -105,6 +106,7 @@
         state = null;
         releaseKeepAlive(s);
         root.classList.remove('theme-vt', 'theme-vt-shrink');
+        root.style.removeProperty('--vt-bg');
         syncBrowserBar();
         if (s.queued) nextFrame(toggle); // 动画刚播完时点的那一下，等过渡结束后补上
       }
