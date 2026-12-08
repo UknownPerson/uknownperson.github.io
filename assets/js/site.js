@@ -45,6 +45,7 @@
 
     function apply(theme, persist) {
       root.setAttribute('data-theme', theme);
+      if (!fx) button.setAttribute('data-mode', theme); // 动画中图标已经提前切好
       button.setAttribute('aria-label', '切换到' + (theme === 'dark' ? '浅色' : '深色') + '模式');
       if (!fx) syncBrowserBar(); // 动画进行中先不改，等画面切完再改，否则浏览器顶栏会先跳色
       if (persist) save(theme);
@@ -66,31 +67,50 @@
     var canAnimate = !reduceMotion && window.CSS && CSS.registerProperty &&
       (CSS.supports('mask-image', 'linear-gradient(#000, #000)') || CSS.supports('-webkit-mask-image', 'linear-gradient(#000, #000)'));
 
-    /* 复制当前页面，套上浅色主题，按滚动位置对齐 */
+    /*
+     * 复制当前页面，套上浅色主题，放进动画层。
+     * 所有位置都用 getBoundingClientRect 量、并减去动画层自己的位置：
+     * 页面缩放时按钮坐标、窗口尺寸、滚动距离可能不在同一个坐标系里，同一个接口量出来再相减就一定对得上。
+     */
     function makeOverlay(growing) {
-      var box = button.getBoundingClientRect();
-      var x = box.left + box.width / 2;
-      var y = box.top + box.height / 2;
       var overlay = document.createElement('div');
-      overlay.className = 'theme-overlay ' + (growing ? 'is-growing' : 'is-shrinking');
+      overlay.className = 'theme-overlay';
       overlay.setAttribute('aria-hidden', 'true');
       overlay.inert = true;
-      overlay.style.setProperty('--tx', x + 'px');
-      overlay.style.setProperty('--ty', y + 'px');
-      overlay.style.setProperty('--tr', Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 'px');
+      document.body.appendChild(overlay); // 先放进去才能量；还没加动画类，遮罩是空的，看不见
 
+      // 页面整体缩放时，量出来的是缩放后的像素，写进 CSS 又会被放大一次：先除以实际缩放倍数
+      var o = overlay.getBoundingClientRect();
+      var zoom = overlay.offsetWidth ? o.width / overlay.offsetWidth : 1;
+      function px(v) { return v / zoom + 'px'; }
+
+      var b = button.getBoundingClientRect();
+      var x = b.left + b.width / 2 - o.left;
+      var y = b.top + b.height / 2 - o.top;
+      overlay.style.setProperty('--tx', px(x));
+      overlay.style.setProperty('--ty', px(y));
+      overlay.style.setProperty('--tr', px(Math.ceil(Math.hypot(Math.max(x, o.width - x), Math.max(y, o.height - y)))));
+
+      var body = document.body.getBoundingClientRect();
       var page = document.createElement('div');
       page.className = 'theme-overlay-page ' + document.body.className;
       page.setAttribute('data-theme', 'light');
-      page.style.width = root.clientWidth + 'px';
-      page.style.top = -scrollY + 'px';
+      page.style.width = px(body.width);
+      page.style.left = px(body.left - o.left);
+      page.style.top = px(body.top - o.top);
       Array.prototype.forEach.call(document.body.children, function (el) {
-        if (el.tagName !== 'SCRIPT' && !el.classList.contains('theme-overlay')) page.appendChild(el.cloneNode(true));
+        if (el === overlay || el.tagName === 'SCRIPT' || el.classList.contains('theme-dock')) return;
+        page.appendChild(el.cloneNode(true));
       });
       page.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
-      // 顶栏是吸顶的：在副本里把它挪到当前视口顶部
+
+      // 顶栏是吸顶的：副本里把它挪到真实顶栏此刻所在的位置
+      var realHeader = document.querySelector('.site-header');
       var header = page.querySelector('.site-header');
-      if (header) { header.style.position = 'relative'; header.style.top = scrollY + 'px'; }
+      if (realHeader && header) {
+        header.style.position = 'relative';
+        header.style.top = px(realHeader.getBoundingClientRect().top - body.top); // 顶栏在文档流里就在 body 最顶端
+      }
       // 阅读进度条靠滚动驱动的动画显示，副本里动画停了，按当前滚动比例直接画出来
       var progress = page.querySelector('.read-progress');
       if (progress) {
@@ -99,6 +119,7 @@
       }
 
       overlay.appendChild(page);
+      overlay.classList.add(growing ? 'is-growing' : 'is-shrinking'); // 量好了再开始动画
       return overlay;
     }
 
@@ -109,11 +130,11 @@
       var growing = to === 'light';
       root.classList.add('theme-switching');
       var overlay = makeOverlay(growing);
-      document.body.appendChild(overlay);
       var animation = overlay.getAnimations()[0];
       if (!animation) { overlay.remove(); withoutTransitions(function () { apply(to, true); }); return; }
 
       var state = fx = { overlay: overlay, animation: animation, growing: growing, direction: 1 };
+      button.setAttribute('data-mode', to); // 图标在点击瞬间就切到目标主题
       if (!growing) apply('dark', true); // 浅 → 深：真实页面先切成深色，墨滴从上面收走
 
       animation.addEventListener('finish', function () {
@@ -122,20 +143,28 @@
         var full = state.growing === (state.direction > 0);
         fx = null;
         apply(full ? 'light' : 'dark', true);
+        button.setAttribute('data-mode', full ? 'light' : 'dark');
         overlay.remove();
         nextFrame(function () { if (!fx) root.classList.remove('theme-switching'); });
       });
     }
 
     function toggle() {
-      root.classList.add('theme-switched');
       if (!fx) { start(); return; }
       // 动画进行中：原路倒回。不用 reverse()，动画停在起点时它会先跳到终点再倒放
       fx.direction = -fx.direction;
       fx.animation.updatePlaybackRate(fx.direction);
+      var full = fx.growing === (fx.direction > 0); // 倒回后会停在哪个主题
+      button.setAttribute('data-mode', full ? 'light' : 'dark');
     }
 
-    button.addEventListener('click', toggle);
+    button.addEventListener('click', function () {
+      // 点击波纹：去掉类、强制重排、再加上，连续点击也能每次都播
+      button.classList.remove('is-pulsing');
+      void button.offsetWidth;
+      button.classList.add('is-pulsing');
+      toggle();
+    });
 
     /* 没手动选过主题时跟随系统；后退回到缓存页面或别的标签页改过主题时同步 */
     function sync() {

@@ -25,7 +25,7 @@
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
-.article-lead { margin-bottom: 1.25rem; color: var(--muted); font-size: 1.1875rem; line-height: 1.75; text-wrap: pretty; }
+.article-lead { margin-bottom: 1.25rem; color: var(--muted); font-size: 1.1875rem; line-height: 1.75; text-wrap: balance; }
 .article-meta { display: flex; gap: 0.6rem; color: var(--muted); font: 0.8125rem/1.6 var(--mono); }
 
 /* 正文 */
@@ -42,7 +42,17 @@
 .prose h2 { font-size: 1.5rem; }
 .prose h3 { font-size: 1.2rem; }
 .prose strong { font-weight: 650; }
-.prose a { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 0.25em; }
+/* 链接：底部一道红线，悬停时红色向上填满整个链接、文字反白，像用马克笔划重点 */
+.prose a:not(.heading-anchor) {
+  padding: 0 0.1em;
+  margin: 0 -0.1em;
+  border-radius: 2px;
+  text-decoration: none;
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 100% / 100% 1px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-size 400ms var(--ease-out), color 250ms;
+}
 .prose :is(img, video) { display: block; max-width: 100%; height: auto; margin-inline: auto; border-radius: 6px; }
 .prose figcaption { margin-top: 0.6rem; color: var(--muted); font-size: 0.875rem; text-align: center; }
 .prose hr { width: 3rem; margin: 3rem auto; border: 0; border-top: 1px solid var(--line); }
@@ -52,14 +62,7 @@
 .prose th { color: var(--muted); font-weight: 600; border-bottom-color: var(--ink); }
 
 /* 小标题锚点（脚本添加）：触屏上常显，有鼠标时悬停才显示 */
-.heading-anchor {
-  margin-left: 0.4em;
-  color: var(--faint);
-  font-weight: 400;
-  text-decoration: none !important;
-  opacity: 0.35;
-  transition: opacity 200ms, color 200ms;
-}
+.heading-anchor { display: none; }
 
 /* 代码 */
 .prose :not(pre) > code { padding: 0.12em 0.4em; border-radius: 4px; background: var(--surface); font: 0.88em var(--mono); overflow-wrap: anywhere; }
@@ -89,7 +92,8 @@
   cursor: pointer;
   transition: opacity 200ms, color 200ms;
 }
-.copy-code.done { color: var(--accent); }
+.copy-code.done { color: var(--accent); animation: copied 450ms cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes copied { 40% { transform: scale(1.12); } }
 
 /* Rouge 语法高亮 */
 .highlight :is(.c, .c1, .cm, .cs) { color: var(--faint); font-style: italic; }
@@ -108,7 +112,7 @@
   border-top: 1px solid var(--line);
 }
 .article-pager a { display: block; font-weight: 650; line-height: 1.5; text-decoration: none; transition: color 160ms; }
-.article-pager span { display: block; margin-bottom: 0.35rem; color: var(--muted); font: 400 0.75rem/1.5 var(--mono); }
+.article-pager span { display: block; margin-bottom: 0.35rem; color: var(--muted); font: 400 0.75rem/1.5 var(--mono); transition: transform 500ms var(--ease-out); }
 .pager-next { grid-column: 2; text-align: right; }
 @media (max-width: 30rem) {
   .article-pager { grid-template-columns: 1fr; }
@@ -116,12 +120,22 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .prose a:hover { color: var(--accent); }
-  .heading-anchor { opacity: 0; }
+  .prose a:not(.heading-anchor):hover { background-size: 100% 100%; color: var(--bg); }
+  .heading-anchor {
+    display: inline;
+    margin-left: 0.4em;
+    color: var(--faint);
+    font-weight: 400;
+    text-decoration: none !important;
+    opacity: 0;
+    transition: opacity 200ms, color 200ms;
+  }
   .prose :is(h2, h3):hover .heading-anchor { opacity: 1; }
   .heading-anchor:hover { color: var(--accent); }
   .copy-code { opacity: 0; }
   .code-block:hover .copy-code, .copy-code:focus-visible, .copy-code.done { opacity: 1; }
   .copy-code:hover { color: var(--ink); }
-  .article-pager a:hover { color: var(--ink); }
+  .article-pager a:hover { color: var(--accent); }
+  .pager-prev:hover span { transform: translateX(-4px); }
+  .pager-next:hover span { transform: translateX(4px); }
 }

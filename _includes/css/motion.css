@@ -5,7 +5,10 @@
   transition: opacity 1000ms var(--ease-out), transform 1000ms var(--ease-out);
   transition-delay: calc(var(--i, 0) * 60ms);
 }
-.motion [data-reveal]:not(.in) { opacity: 0; transform: translateY(12px); }
+.motion [data-reveal]:not(.in) { opacity: 0; transform: translateY(14px); }
+/* 标题、列表这类小元素再加一点由虚到实；正文大块不加，避免手机上卡顿 */
+[data-reveal]:not(.prose) { transition-property: opacity, transform, filter; }
+.motion [data-reveal]:not(.prose):not(.in) { filter: blur(6px); }
 
 /* 系统开启“减少动态效果”时，关掉全部动画 */
 @media (prefers-reduced-motion: reduce) {

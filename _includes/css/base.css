@@ -51,6 +51,12 @@ main { flex: 1; padding-block: clamp(2rem, 5vw, 4rem) clamp(4rem, 10vw, 8rem); }
   padding-bottom: 1rem;
 }
 
+/* 文字链接里的箭头：悬停时朝箭头方向轻轻移动 */
+.arrow { display: inline-block; transition: transform 500ms var(--ease-out); }
+
 @media (hover: hover) and (pointer: fine) {
   .text-link:hover { color: var(--ink); }
+  a:hover > .arrow { transform: translateX(3px); }
+  a:hover > .arrow-back { transform: translateX(-3px); }
+  a:hover > .arrow-up { transform: translateY(-3px); }
 }

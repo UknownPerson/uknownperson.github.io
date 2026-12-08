@@ -21,8 +21,6 @@
   --accent: #d9381e;
   --code-string: #1f6f4a;
   --code-func: #1d5fa8;
-  --icon-sun: block;
-  --icon-moon: none;
 
   --display: "Inter Tight", "Arial Black", Arial, sans-serif;
   --sans: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
@@ -56,8 +54,6 @@
   --accent: #ff7a50;
   --code-string: #7fd1a0;
   --code-func: #7fb2ff;
-  --icon-sun: none;
-  --icon-moon: block;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -72,7 +68,5 @@
     --accent: #ff7a50;
     --code-string: #7fd1a0;
     --code-func: #7fb2ff;
-    --icon-sun: none;
-    --icon-moon: block;
   }
 }

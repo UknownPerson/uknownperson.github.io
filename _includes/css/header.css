@@ -27,7 +27,7 @@
   font: 850 1.625rem/1 var(--display);
   letter-spacing: -0.03em;
   text-decoration: none;
-  transition: opacity 400ms var(--ease), transform 500ms var(--ease-out);
+  transition: opacity 400ms var(--ease), transform 500ms var(--ease-out), letter-spacing 500ms var(--ease-out);
 }
 /* 首页已经有大字标，顶栏的小字标等大字标滚出视口后再出现，避免同屏两个 ukn */
 .home:not(.past-hero) .wordmark { opacity: 0; transform: translateY(6px); pointer-events: none; }
@@ -40,7 +40,7 @@
   font-size: 0.875rem;
   text-decoration: none;
   white-space: nowrap;
-  transition: color 160ms;
+  transition: color 160ms, transform 200ms var(--ease);
 }
 .site-nav a::after {
   content: "";
@@ -52,33 +52,70 @@
   transform-origin: right;
   transition: transform 400ms var(--ease);
 }
+.site-nav a:active { transform: scale(.94); }
 .site-nav a[aria-current] { color: var(--ink); }
 .site-nav a[aria-current]::after { transform: scaleX(1); transform-origin: left; }
 
-/* 明暗按钮 */
-.theme-toggle {
-  display: inline-grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: color 160ms, border-color 160ms, transform 300ms var(--ease);
+/* 顶栏里给明暗按钮留的位置 */
+.theme-slot { width: 2rem; height: 2rem; }
+
+/* ========== 明暗按钮：品牌红圆点，呼应首页 “ukn.” 的那个点 ==========
+   单独一层固定在顶栏右侧，层级高于切换动画，墨滴从它下面晕开。 */
+.theme-dock {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 45;
+  padding-top: env(safe-area-inset-top);
+  pointer-events: none;
 }
-.theme-toggle:active { transform: scale(.92); }
-.theme-toggle svg { grid-area: 1 / 1; }
-.icon-sun { display: var(--icon-sun); }
-.icon-moon { display: var(--icon-moon); }
-/* 只在点击切换之后图标才转入，换页时不播 */
-.theme-switched .theme-toggle svg { animation: icon-in 600ms var(--ease-out); }
-@keyframes icon-in { from { transform: rotate(-60deg) scale(.6); opacity: 0; } }
+.theme-dock-inner { display: flex; align-items: center; justify-content: flex-end; min-height: 4.25rem; }
+@media (max-width: 43rem) {
+  .theme-dock-inner { min-height: 3.75rem; }
+}
+:root:not([data-theme]) .theme-dock { display: none; } /* 没有脚本时按钮没用，不显示 */
+
+.theme-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 22%, transparent);
+  transition: transform 450ms var(--ease-out), box-shadow 450ms var(--ease-out), background-color 400ms, color 400ms;
+}
+.theme-toggle:active { transform: scale(.86); transition-duration: 120ms; }
+/* 点击时从按钮向外扩散一圈波纹，呼应墨滴 */
+.theme-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+.theme-toggle.is-pulsing::after { animation: toggle-pulse 700ms var(--ease-out); }
+@keyframes toggle-pulse { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
+
+/* 两个图标叠在一起，点击瞬间就旋转切到目标主题的图标 */
+.theme-toggle svg {
+  grid-area: 1 / 1;
+  transition: transform 600ms var(--ease-out), opacity 300ms;
+}
+.theme-toggle .icon-moon,
+.theme-toggle[data-mode="dark"] .icon-sun { opacity: 0; transform: rotate(-90deg) scale(.4); }
+.theme-toggle[data-mode="dark"] .icon-moon { opacity: 1; transform: none; }
 
 @media (hover: hover) and (pointer: fine) {
+  .wordmark:hover { letter-spacing: 0.02em; }
   .site-nav a:hover { color: var(--ink); }
   .site-nav a:hover::after { transform: scaleX(1); transform-origin: left; }
-  .theme-toggle:hover { color: var(--ink); border-color: var(--ink); }
+  .theme-toggle:hover { transform: scale(1.08); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent); }
 }
