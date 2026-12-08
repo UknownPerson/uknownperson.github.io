@@ -134,7 +134,9 @@
       if (!animation) { overlay.remove(); withoutTransitions(function () { apply(to, true); }); return; }
 
       var state = fx = { overlay: overlay, animation: animation, growing: growing, direction: 1 };
-      button.setAttribute('data-mode', to); // 图标在点击瞬间就切到目标主题
+      // 按钮在点击瞬间就换成目标主题的样子（配色和图标），墨滴从它这里晕开 / 收回
+      button.setAttribute('data-mode', to);
+      button.setAttribute('data-theme', to);
       if (!growing) apply('dark', true); // 浅 → 深：真实页面先切成深色，墨滴从上面收走
 
       animation.addEventListener('finish', function () {
@@ -144,6 +146,7 @@
         fx = null;
         apply(full ? 'light' : 'dark', true);
         button.setAttribute('data-mode', full ? 'light' : 'dark');
+        button.removeAttribute('data-theme'); // 动画结束，按钮重新跟随页面
         overlay.remove();
         nextFrame(function () { if (!fx) root.classList.remove('theme-switching'); });
       });
@@ -154,8 +157,9 @@
       // 动画进行中：原路倒回。不用 reverse()，动画停在起点时它会先跳到终点再倒放
       fx.direction = -fx.direction;
       fx.animation.updatePlaybackRate(fx.direction);
-      var full = fx.growing === (fx.direction > 0); // 倒回后会停在哪个主题
-      button.setAttribute('data-mode', full ? 'light' : 'dark');
+      var target = fx.growing === (fx.direction > 0) ? 'light' : 'dark'; // 倒回后会停在哪个主题
+      button.setAttribute('data-mode', target);
+      button.setAttribute('data-theme', target);
     }
 
     button.addEventListener('click', function () {

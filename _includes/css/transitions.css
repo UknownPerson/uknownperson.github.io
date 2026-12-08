@@ -1,12 +1,17 @@
 /* ========== 页面切换：顶栏不动，旧页先淡出、新页再淡入 ========== */
 @view-transition { navigation: auto; }
 .site-header { view-transition-name: site-header; }
+.theme-dock { view-transition-name: theme-dock; } /* 明暗按钮也保持不动 */
 /* 过渡层铺一层当前主题的不透明底色，避免 Safari 在截图画上之前透出浏览器默认的白底 */
 ::view-transition { pointer-events: none; background: var(--bg); }
 ::view-transition-group(site-header),
 ::view-transition-old(site-header),
-::view-transition-new(site-header) { animation: none; }
-::view-transition-old(site-header) { display: none; }
+::view-transition-new(site-header),
+::view-transition-group(theme-dock),
+::view-transition-old(theme-dock),
+::view-transition-new(theme-dock) { animation: none; }
+::view-transition-old(site-header),
+::view-transition-old(theme-dock) { display: none; }
 ::view-transition-old(root) { animation: page-out 150ms ease-in both; }
 ::view-transition-new(root) { animation: page-in 360ms var(--ease) 150ms both; }
 @keyframes page-out { to { opacity: 0; } }

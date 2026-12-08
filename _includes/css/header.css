@@ -1,13 +1,12 @@
-/* ========== 顶栏：半透明吸顶，滚动后出现底线 ========== */
+/* ========== 顶栏：吸顶，滚动后出现底线 ==========
+   用和页面同色的实底，不用毛玻璃：Safari 截取页面切换画面时，毛玻璃会把下面的内容糊进顶栏。 */
 .site-header {
   position: sticky;
   top: 0;
   z-index: 20;
   padding-top: env(safe-area-inset-top);
   border-bottom: 1px solid transparent;
-  background: var(--bg-glass);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  backdrop-filter: blur(14px) saturate(1.4);
+  background: var(--bg);
   transition: border-color 300ms;
 }
 .scrolled .site-header { border-bottom-color: var(--line); }
@@ -57,10 +56,12 @@
 .site-nav a[aria-current]::after { transform: scaleX(1); transform-origin: left; }
 
 /* 顶栏里给明暗按钮留的位置 */
-.theme-slot { width: 2rem; height: 2rem; }
+.theme-slot { width: 2.125rem; height: 2.125rem; }
 
-/* ========== 明暗按钮：品牌红圆点，呼应首页 “ukn.” 的那个点 ==========
-   单独一层固定在顶栏右侧，层级高于切换动画，墨滴从它下面晕开。 */
+/* ========== 明暗按钮 ==========
+   单独一层固定在顶栏右侧，层级高于切换动画，墨滴从它下面晕开。
+   平时和页面同底色，细边框加图标；点击时脚本给它套上目标主题（data-theme），
+   切到浅色时它就是一颗浅色的点、浅色从这里晕开，切到深色时它先变深、浅色再收回到它这里。 */
 .theme-dock {
   position: fixed;
   inset: 0 0 auto;
@@ -78,44 +79,46 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 2.125rem;
+  height: 2.125rem;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--bg);
+  color: var(--ink);
   cursor: pointer;
   pointer-events: auto;
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 22%, transparent);
-  transition: transform 450ms var(--ease-out), box-shadow 450ms var(--ease-out), background-color 400ms, color 400ms;
+  transition: transform 450ms var(--ease-out), border-color 300ms, background-color 400ms, color 400ms;
 }
-.theme-toggle:active { transform: scale(.86); transition-duration: 120ms; }
-/* 点击时从按钮向外扩散一圈波纹，呼应墨滴 */
+.theme-toggle:active { transform: scale(.88); transition-duration: 120ms; }
+/* 点击时从按钮向外扩散一圈细波纹 */
 .theme-toggle::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: -1px;
   border-radius: 50%;
-  border: 1.5px solid var(--accent);
+  border: 1px solid var(--ink);
   opacity: 0;
   pointer-events: none;
 }
 .theme-toggle.is-pulsing::after { animation: toggle-pulse 700ms var(--ease-out); }
-@keyframes toggle-pulse { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
+@keyframes toggle-pulse { from { opacity: .45; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
 
 /* 两个图标叠在一起，点击瞬间就旋转切到目标主题的图标 */
 .theme-toggle svg {
   grid-area: 1 / 1;
   transition: transform 600ms var(--ease-out), opacity 300ms;
 }
+/* 脚本标好 data-mode 之前按页面主题显示，避免每次进页面图标都转一圈 */
 .theme-toggle .icon-moon,
-.theme-toggle[data-mode="dark"] .icon-sun { opacity: 0; transform: rotate(-90deg) scale(.4); }
-.theme-toggle[data-mode="dark"] .icon-moon { opacity: 1; transform: none; }
+.theme-toggle[data-mode="dark"] .icon-sun,
+:root[data-theme="dark"] .theme-toggle:not([data-mode]) .icon-sun { opacity: 0; transform: rotate(-90deg) scale(.4); }
+.theme-toggle[data-mode="dark"] .icon-moon,
+:root[data-theme="dark"] .theme-toggle:not([data-mode]) .icon-moon { opacity: 1; transform: none; }
 
 @media (hover: hover) and (pointer: fine) {
   .wordmark:hover { letter-spacing: 0.02em; }
   .site-nav a:hover { color: var(--ink); }
   .site-nav a:hover::after { transform: scaleX(1); transform-origin: left; }
-  .theme-toggle:hover { transform: scale(1.08); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent); }
+  .theme-toggle:hover { border-color: var(--ink); transform: rotate(-12deg); }
 }

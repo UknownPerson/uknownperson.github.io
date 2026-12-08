@@ -12,7 +12,6 @@
 [data-theme="light"] {
   color-scheme: light;
   --bg: #f3f1ea;
-  --bg-glass: rgb(243 241 234 / 0.78);
   --ink: #151513;
   --muted: #6b6960;
   --faint: #9a978c;
@@ -45,7 +44,6 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --bg: #121211;
-  --bg-glass: rgb(18 18 17 / 0.75);
   --ink: #edebe3;
   --muted: #a19f96;
   --faint: #6f6d66;
@@ -59,8 +57,7 @@
   :root:not([data-theme]) {
     color-scheme: dark;
     --bg: #121211;
-    --bg-glass: rgb(18 18 17 / 0.75);
-    --ink: #edebe3;
+      --ink: #edebe3;
     --muted: #a19f96;
     --faint: #6f6d66;
     --line: #2c2b28;
