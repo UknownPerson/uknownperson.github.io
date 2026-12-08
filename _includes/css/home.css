@@ -39,7 +39,7 @@
 @keyframes pop { from { transform: scale(0); opacity: 0; } }
 @keyframes rise { from { transform: translateY(120%); } } /* 120%：k 的竖笔比行高长，100% 时顶端会从遮罩底部露出来 */
 
-/* 鼠标移到字母上，这个字母弹性抬起；移到字标上，红点轻跳一下 */
+/* 鼠标移到字母上，这个字母弹性抬起；移到字标上，圆点轻跳一下 */
 .hero-slot { transition: translate 600ms cubic-bezier(.34, 1.56, .64, 1); }
 @keyframes hop { 40% { transform: translateY(-0.35em) scale(.92, 1.08); } 70% { transform: translateY(0) scale(1.1, .9); } }
 
