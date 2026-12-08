@@ -2,11 +2,17 @@
    带 data-reveal 的元素进入视口时淡入上移，同一批依次错开（脚本设置 --i）。
    .motion 由 <head> 里的脚本添加；没有它（减少动态效果、脚本失败）时内容直接显示。 */
 [data-reveal] {
-  transition: opacity 1000ms var(--ease-out), transform 1000ms var(--ease-out);
+  transition: opacity 900ms var(--ease-out), transform 900ms var(--ease-out), filter 700ms var(--ease-out);
   transition-delay: calc(var(--i, 0) * 60ms);
 }
-/* 只用透明度和位移：模糊滤镜在多个元素上同时动画，手机上会掉帧 */
-.motion [data-reveal]:not(.in) { opacity: 0; transform: translateY(14px); }
+.motion [data-reveal]:not(.in) { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+/* 模糊的开销和面积成正比，所以：
+   1. 文章正文按段落分别浮现（脚本拆开 .prose），每次只模糊视口里的几小块，不会把整篇文章一起模糊；
+   2. 只在动画进行中提升为独立图层，让合成线程完成模糊，结束后（.done）撤掉图层，文字回到清晰渲染；
+   3. 结束值是 filter: none，而不是 blur(0)，不会留下多余的滤镜层。 */
+.motion [data-reveal].in:not(.done) { will-change: opacity, transform, filter; }
+/* 内存很小的设备只保留淡入上移 */
+.motion.lite [data-reveal]:not(.in) { filter: none; }
 
 /* 通过页面切换进入时（<head> 里的脚本加 .nav-enter），等旧页面淡出（约 150ms）再开始浮现 */
 .nav-enter [data-reveal] { transition-delay: calc(150ms + var(--i, 0) * 60ms); }

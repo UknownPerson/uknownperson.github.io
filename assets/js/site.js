@@ -283,15 +283,32 @@
     if (reduceMotion) return;
     if (!('IntersectionObserver' in window)) { root.classList.remove('motion'); return; }
 
+    if (navigator.deviceMemory && navigator.deviceMemory <= 2) root.classList.add('lite');
+
+    // 正文拆成段落分别浮现：模糊整篇文章面积太大，拆开后每次只处理视口里的几段
+    Array.prototype.forEach.call(document.querySelectorAll('.prose[data-reveal]'), function (prose) {
+      prose.removeAttribute('data-reveal');
+      Array.prototype.forEach.call(prose.children, function (child) { child.setAttribute('data-reveal', ''); });
+    });
+
     var pending = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
 
-    function showNow(el) { el.style.transition = 'none'; el.classList.add('in'); }
+    // 动画结束后撤掉图层提升（.done），文字恢复清晰渲染
+    function settle(el) {
+      var finished = false;
+      function done() { if (finished) return; finished = true; el.classList.add('done'); el.removeEventListener('transitionend', onEnd); }
+      function onEnd(e) { if (e.target === el && e.propertyName === 'opacity') done(); }
+      el.addEventListener('transitionend', onEnd);
+      setTimeout(done, 1800);
+    }
+    function showNow(el) { el.style.transition = 'none'; el.classList.add('in', 'done'); }
 
     // 同一帧里进入视口的元素依次错开出现
     var batch = [];
     function flush() {
       batch.forEach(function (el, i) {
         el.style.setProperty('--i', Math.min(i, 8));
+        settle(el);
         el.classList.add('in');
       });
       batch = [];
