@@ -60,6 +60,8 @@
 .prose table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.9375rem; }
 .prose :is(th, td) { padding: 0.55rem 0.85rem; border-bottom: 1px solid var(--line); text-align: left; }
 .prose th { color: var(--muted); font-weight: 600; border-bottom-color: var(--ink); }
+.prose :is(th, td:first-child) { white-space: nowrap; }
+.prose :is(th, td):first-child { padding-left: 0; }
 
 /* 小标题锚点（脚本添加）：触屏上常显，有鼠标时悬停才显示 */
 .heading-anchor { display: none; }
