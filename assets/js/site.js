@@ -299,7 +299,6 @@
    * 只在有粒子离开原位时逐帧计算，全部归位后停止。
    */
   run('particles', function () {
-    return; // 关闭首页粒子字（形变）效果
     var word = document.querySelector('.hero-name');
     if (!word || reduceMotion || !window.WebGL2RenderingContext) return;
     var letters = word.querySelectorAll('.hero-letter');
@@ -739,7 +738,7 @@
       }
       list = next;
       if (list.length) viscosity();
-      var waves = wobble(speed);
+      var waves = 0;
       ptr.vx *= .6; ptr.vy *= .6;
       render(n);
       if (!n && !ptr.on && !waves && !intro && !mirrors.length) { running = false; return; }
