@@ -825,6 +825,7 @@
     var intro = false;
     function step() {
       t += 1 / 60;
+      if (ptr.on && word.closest('[inert]')) ptr.on = false; // 首页已经切走（藏起来了）：鼠标还停在原处也不再搅，否则会一直逐帧空转
       if (intro) { intro = readOffsets() || entering(); } else if (offs[0] || offs[1] || offs[2]) { offs[0] = offs[1] = offs[2] = 0; }
       var speed = Math.hypot(ptr.vx, ptr.vy);
       // 速度不同，影响不同：慢慢划，范围宽、力道柔，墨被整片带着走；快速划过，范围收窄、像刀一样只切开一道细痕
@@ -1269,7 +1270,6 @@
   run('views', function () {
     var views = Array.prototype.slice.call(document.querySelectorAll('.view[data-view]'));
     if (views.length < 2 || !history.pushState) return;
-    var D = 680; // 一次切换的总时长
     var nav = document.querySelector('.site-nav'), wordmark = document.querySelector('.wordmark');
     var container = views[0].parentNode;
     var current = views.filter(function (v) { return !v.hasAttribute('inert'); })[0] || views[0];
@@ -1301,10 +1301,12 @@
         v.setAttribute('data-title', doc.title);
         v.setAttribute('inert', '');
         while (main.firstChild) v.appendChild(document.adoptNode(main.firstChild));
-        container.appendChild(v);
-        views.push(v);
+        // 先在脱离文档的状态下处理好（段落拆分里有强制排版，挂上去再做要给整篇文章排一次版，手机上要一百多毫秒），再挂上去
         if (window.__prose) v.querySelectorAll('.prose').forEach(window.__prose);
         if (window.__revealWatch) window.__revealWatch(v);
+        container.appendChild(v);
+        views.push(v);
+        setTimeout(function () { void v.offsetHeight; }, 0); // 第一次排版（整篇文章）放在这里做，不留到切换开始那一下
         return v;
       });
     }
@@ -1408,14 +1410,15 @@
     // 位置、字号、裁切宽度仍然随进度线性变化，所以中间补若干关键帧，和原来逐帧改 fontSize/width 的画面一致
     var FLY_STEPS = 16;
     function flyFrames(from, to, i, wa, wb, F) {
-      var K = [];
+      var K = [], WD = [];
       for (var n = 0; n <= FLY_STEPS; n++) {
         var p = n / FLY_STEPS, f = from.f + (to.f - from.f) * p, k = f / F;
         var x = from.xs[i] + (to.xs[i] - from.xs[i]) * p, y = (from.base - lift * from.f) + ((to.base - lift * to.f) - (from.base - lift * from.f)) * p;
         var w = wa[i] + (wb[i] - wa[i]) * p;
-        K.push({ offset: p, transform: 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + k.toFixed(5) + ')', width: (w / k).toFixed(2) + 'px' });
+        K.push({ offset: p, transform: 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + k.toFixed(5) + ')' });
+        WD.push({ offset: p, width: (w / k).toFixed(2) + 'px' });
       }
-      return K;
+      return [K, WD];
     }
     function makeFlyer(from, to, opts) {
       if (from.chars.join('') !== to.chars.join('')) return null;
@@ -1437,7 +1440,9 @@
       Array.prototype.forEach.call(el.children, function (sp, i) {
         sp.style.fontSize = F.toFixed(2) + 'px';
         sp.style.transformOrigin = '0 0';
-        anims.push(sp.animate(flyFrames(from, to, i, wa, wb, F), opts));
+        // transform 和 width 分成两条动画：width 不能在合成线程播，混在一起会拖着 transform 一起回到主线程
+        var ff = flyFrames(from, to, i, wa, wb, F);
+        anims.push(sp.animate(ff[0], opts), sp.animate(ff[1], opts));
       });
       // 大字那头：顶栏底边以上的部分本来被顶栏盖着，替身在那一刻也从顶栏底边裁起；裁线随进度线性收到 0（顶栏那头不裁）。
       // 大字完整露出时，字母顶端始终在裁线下面，这条裁线不会裁到任何东西
@@ -1703,7 +1708,7 @@
       var from = old ? old.to : current; // 从哪儿出发：静止时是当前视图，途中是上一次要去的地方（和等它播完再点一样）
       var forward = depth(to) > depth(from); // 往深处走（首页 → 文章列表 → 文章）算“前进”：旧内容往上走、新内容从下面上来
       var m = forward ? -1 : 1, rise = 18;
-      var opts = { duration: D, fill: 'both' };
+      var sp = spring(), opts = sp.css ? { duration: sp.T, fill: 'both', easing: sp.css } : { duration: sp.T, fill: 'both' };
       var foot = document.querySelector('.site-footer');
 
       // 1. 记下此刻画面上每样东西的样子（透明度、屏幕位置）
@@ -1752,9 +1757,11 @@
       // 页脚在视图下面：切换期间几个视图叠着，页脚的位置由最高的那个决定。量出它在新视图下该在哪、现在排在哪
       var footNew = 0, footNow = 0;
       if (foot) {
-        leaving.forEach(function (s) { s.v.style.display = 'none'; });
+        // 用 position:absolute 把离开的视图挪出排版流来量，不用 display:none：display 切一下会让里面所有 CSS 动画
+        // （首页大字的 rise 入场）从头重播，播放期间粒子画布会逐帧读样式、重画，整段切换都拖在主线程上
+        leaving.forEach(function (s) { s.v.style.position = 'absolute'; });
         footNew = docTop(foot);
-        leaving.forEach(function (s) { s.v.style.display = ''; });
+        leaving.forEach(function (s) { s.v.style.position = ''; });
         footNow = docTop(foot);
       }
       scrollTo(0, sTo);
@@ -1812,36 +1819,62 @@
       if (flyer) anims = anims.concat(flyer.anims);
       if (dotFly) anims.push(dotFly.anim);
       anims = anims.concat(mo.anims);
-      anims.forEach(function (an) { an.pause(); an.currentTime = 0; });
       root.classList.add('scroll-hold'); // 切换途中页面不能滚（见下面 hold）
       fx = { from: from, to: to, views: [to].concat(leaving.map(function (s) { return s.v; })), anims: anims, sTo: sTo, flyer: flyer,
-        ghosts: mo.ghosts, hidden: mo.hidden, dotFly: dotFly, p: 0, v: 0, last: 0 };
+        ghosts: mo.ghosts, hidden: mo.hidden, dotFly: dotFly, sp: sp };
       // 这次切换做了哪些选择（自动检查用来对比“途中改主意”和“播完再点”）
       plan = { from: from.getAttribute('data-path'), to: to.getAttribute('data-path'), forward: forward, toLeft: nav ? nav.classList.contains('to-left') : null,
         fly: flyer ? (oldFly ? 'carry' : 'fly') : 'none', flyTo: flyer ? (homeTo ? 'hero' : 'mark') : null, bigFrom: bigFrom,
         morph: mo.plan, dot: dotFly ? (oldDot ? 'carry' : 'fly') : isHome(to) ? 'drop' : 'none', foot: !!foot };
-      requestAnimationFrame(step);
+      // 动画自己在合成线程上按弹簧曲线播放（见 spring()），主线程不再逐帧改 currentTime；播完落定、快落定时让圆点往下滴都用定时回调
+      var state = fx, a0 = anims[0];
+      if (sp.css) {
+        a0.onfinish = function () { if (fx === state) settle(state.to, state.sTo); };
+        if (!dotFly && isHome(to) && window.__dot) setTimeout(function () { if (fx === state) window.__dot.drop(); }, sp.t85);
+      } else {
+        // 不支持 linear() 缓动的旧浏览器：回到按帧改 currentTime 的做法（动画暂停，进度由弹簧曲线算出）
+        anims.forEach(function (an) { an.pause(); an.currentTime = 0; });
+        requestAnimationFrame(function tick(now) {
+          if (fx !== state) return;
+          state.t0 = state.t0 || now;
+          var el = now - state.t0, ps = sp.ps, pr = ps[Math.min(Math.round(el / sp.T * (ps.length - 1)), ps.length - 1)];
+          anims.forEach(function (an) { an.currentTime = pr * sp.T; });
+          if (!dotFly && el >= sp.t85 && isHome(to) && window.__dot) window.__dot.drop();
+          if (el >= sp.T) { settle(state.to, state.sTo); return; }
+          requestAnimationFrame(tick);
+        });
+      }
     }
     var plan = null;
 
-    // 弹簧：略过阻尼，约 0.4 秒到位，不会冲过头，到了目标就自然停住
-    var W = 15, ZETA = 1.05;
-    function step(now) {
-      var state = fx;
-      if (!state) return;
-      var dt = state.last ? Math.min((now - state.last) / 1000, 1 / 30) : 1 / 60;
-      state.last = now;
-      for (var n = 8, h = dt / n; n > 0; n--) {
-        state.v += (W * W * (1 - state.p) - 2 * ZETA * W * state.v) * h;
-        state.p += state.v * h;
-        if (state.p > 1) { state.p = 1; state.v = 0; }
+    // 弹簧：略过阻尼，约 0.4 秒到位，不会冲过头，到了目标就自然停住。
+    // 这条曲线只和时间有关（从静止出发），所以事先积分一次，做成缓动函数（linear()）交给动画本身：
+    // 所有位移、透明度动画由合成线程自己播，不用主线程每一帧去改 currentTime（那样每帧都要重算样式）
+    var W = 15, ZETA = 1.05, springCache = null;
+    function spring() {
+      if (springCache) return springCache;
+      var p = 0, v = 0, h = 1 / 4000, t = 0, ps = [0], t85 = 0;
+      while (t < 3) {
+        v += (W * W * (1 - p) - 2 * ZETA * W * v) * h;
+        p += v * h; t += h;
+        if (p > 1) { p = 1; v = 0; }
+        ps.push(p);
+        if (!t85 && p > .85) t85 = t * 1000;
+        if (1 - p < .0005 && Math.abs(v) < .02) break;
       }
-      var t = state.p * D;
-      state.anims.forEach(function (an) { an.currentTime = t; });
-      // 去首页：大字快落定时圆点开始往下滴（下落约 0.6 秒，正好在字停稳后着地）
-      if (!state.dotFly && state.p > .85 && isHome(state.to) && window.__dot) window.__dot.drop();
-      if (1 - state.p < .0005 && Math.abs(state.v) < .02) { settle(state.to, state.sTo); return; }
-      requestAnimationFrame(step);
+      var N = 96, pts = [];
+      for (var i = 0; i <= N; i++) pts.push((i === N ? 1 : ps[Math.round(i / N * (ps.length - 1))]).toFixed(4));
+      var ok = window.CSS && CSS.supports && CSS.supports('animation-timing-function', 'linear(0, 1)');
+      springCache = { T: Math.round(t * 1000), t85: t85, ps: ps, css: ok ? 'linear(' + pts.join(',') + ')' : '' };
+      return springCache;
+    }
+    (window.requestIdleCallback || function (f) { setTimeout(f, 300); })(spring); // 曲线事先算好，点击时不占时间
+    function progressOf(state) {
+      var ct = state.anims[0].currentTime, ps = state.sp.ps;
+      if (ct == null) return 0;
+      if (!state.sp.css) return ct / state.sp.T;
+      var i = Math.min(Math.max(Math.round(ct / state.sp.T * (ps.length - 1)), 0), ps.length - 1);
+      return ps[i];
     }
 
     // 停在目的地：撤掉所有动画，把页面整理成那个视图的静止状态
@@ -1890,7 +1923,7 @@
     window.__views = {
       busy: function () { return !!fx; },
       whenIdle: function (fn) { if (!fx) fn(); else idle.push(fn); },
-      progress: function () { return fx ? fx.p : null; }, // 自动检查用
+      progress: function () { return fx ? progressOf(fx) : null; }, // 自动检查用
       plan: function () { return plan; }
     };
 
