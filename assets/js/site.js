@@ -1022,6 +1022,21 @@
       scope.querySelectorAll('[data-reveal]:not(.in)').forEach(function (el) { pending.push(el); observer.observe(el); });
       addEventListener('scroll', onScroll, { passive: true });
     };
+    // 页内再次打开同一篇文章：上次已经浮现过的内容恢复成未浮现，重新观察，每次打开都同样浮现
+    // （调用时这个视图还藏着，先关掉过渡再撤掉 .in，不会看到“淡出”）
+    window.__revealReset = function (scope) {
+      var els = Array.prototype.slice.call(scope.querySelectorAll('[data-reveal].in'));
+      if (!els.length) return;
+      els.forEach(function (el) {
+        observer.unobserve(el);
+        el.style.transition = 'none';
+        el.style.removeProperty('--i');
+        el.classList.remove('in', 'done');
+      });
+      void scope.offsetHeight;
+      els.forEach(function (el) { el.style.transition = ''; });
+      window.__revealWatch(scope);
+    };
   });
 
   /* ============================== 首页 ⇄ 文章 ==============================
@@ -1395,6 +1410,7 @@
         settle(fx.dir > 0 ? fx.to : fx.from, fx.dir > 0 ? fx.sTo : fx.sFrom);
       }
       if (target === current) { if (typeof sTo === 'number' && !animate) scrollTo(0, sTo); return; }
+      if (target.getAttribute('data-view') === 'article' && window.__revealReset) window.__revealReset(target);
       if (!animate || reduceMotion || !Element.prototype.animate) { settle(target, sTo); return; }
       // 从别的页面切换进来、那段切换动画还没播完时又点了：先让它直接播完
       if (window.__vt && window.__vt.skipTransition) { try { window.__vt.skipTransition(); } catch (e) {} }
