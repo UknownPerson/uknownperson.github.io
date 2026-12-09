@@ -58,6 +58,10 @@
    所以衔接期间（.vt-text）改回显示普通文字、藏起画布，结束后再交还给画布 */
 .vt-text .hero-name.is-liquid .hero-letter { color: inherit; }
 .vt-text .hero-liquid { visibility: hidden; }
+/* 经页面切换进入时，浮现只用淡入和位移，不加模糊：iPhone 的 Safari 在切换动画进行中合成带模糊滤镜的图层时，
+   会在元素边缘画出一条品红色的线（直接刷新进入时不会）。切换结束后，滚动时再浮现的内容照常带模糊 */
+.motion.nav-enter [data-reveal]:not(.in) { filter: none; }
+.motion.nav-enter [data-reveal].in:not(.done) { will-change: opacity, transform; }
 /* 返回上一级时，新内容从上方落下（和旧页下移的方向一致） */
 .motion.vt-back [data-reveal]:not(.in) { transform: translateY(-14px); }
 
