@@ -105,9 +105,14 @@
         page.appendChild(el.cloneNode(true));
       });
       page.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
-      // 首页液体墨字：副本里没有画布内容，改回显示普通文字
-      page.querySelectorAll('.hero-liquid').forEach(function (el) { el.remove(); });
-      page.querySelectorAll('.is-liquid').forEach(function (el) { el.classList.remove('is-liquid'); });
+      // 首页粒子字：复制出来的画布是空的，换成一块“镜像”画布，由粒子模块每帧按副本的主题颜色画上同样的内容，
+      // 切换过程中粒子效果照常可用；粒子模块没准备好时改回显示普通文字
+      var mirrors = [];
+      page.querySelectorAll('.hero-liquid').forEach(function (el) {
+        if (window.__heroMirror) { var m = document.createElement('canvas'); m.className = el.className; m.style.cssText = el.style.cssText; el.replaceWith(m); mirrors.push(m); }
+        else el.remove();
+      });
+      if (!mirrors.length) page.querySelectorAll('.is-liquid').forEach(function (el) { el.classList.remove('is-liquid'); });
 
       // 顶栏是吸顶的：副本里把它挪到真实顶栏此刻所在的位置
       var realHeader = document.querySelector('.site-header');
@@ -124,6 +129,7 @@
       }
 
       overlay.appendChild(page);
+      mirrors.forEach(function (m) { var w = page.querySelector('.hero-name'); window.__heroMirror(m, w ? getComputedStyle(w).color : ''); });
       overlay.classList.add(growing ? 'is-growing' : 'is-shrinking'); // 量好了再开始动画
       return overlay;
     }
@@ -534,7 +540,27 @@
       return e;
     }
 
+    // 明暗切换时页面副本里的镜像画布：把这块画布的内容按副本的颜色再画一遍
+    var mirrors = [];
+    window.__heroMirror = function (c, color) {
+      if (!ready) return;
+      c.width = cv.width; c.height = cv.height; c.__ink = color || 'rgb(0,0,0)';
+      mirrors.push(c); render(lastN);
+    };
+    function paintMirrors() {
+      if (!mirrors.length) return;
+      mirrors = mirrors.filter(function (c) { return c.isConnected; });
+      mirrors.forEach(function (c) {
+        var g2 = c.getContext('2d');
+        g2.globalCompositeOperation = 'copy'; g2.drawImage(cv, 0, 0);
+        g2.globalCompositeOperation = 'source-in'; g2.fillStyle = c.__ink; g2.fillRect(0, 0, c.width, c.height);
+      });
+      if (mirrors.length && !running) { running = true; requestAnimationFrame(step); } // 切换期间保持逐帧刷新
+    }
+    var lastN = 0;
+
     function render(n) {
+      lastN = n;
       gl.viewport(0, 0, cv.width, cv.height);
       // 缺口
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
@@ -576,6 +602,7 @@
         gl.drawArrays(gl.POINTS, 0, n);
       }
       gl.bindVertexArray(null);
+      paintMirrors();
     }
 
     var ptr = { x: -1e4, y: -1e4, vx: 0, vy: 0, on: false }, lastX = 0, lastY = 0;
@@ -649,9 +676,13 @@
         var ax = ptr.x - ptr.vx, ay = ptr.y - ptr.vy, sl2 = ptr.vx * ptr.vx + ptr.vy * ptr.vy;
         var minX = Math.min(ax, ptr.x) - RR, maxX = Math.max(ax, ptr.x) + RR, minY = Math.min(ay, ptr.y) - RR, maxY = Math.max(ay, ptr.y) + RR;
         for (k = 0; k < N; k++) {
-          if (x[k] < minX || x[k] > maxX || y[k] < minY || y[k] > maxY) continue;
-          var u = sl2 > 0 ? Math.max(0, Math.min(1, ((x[k] - ax) * ptr.vx + (y[k] - ay) * ptr.vy) / sl2)) : 1;
-          var dx = x[k] - (ax + ptr.vx * u), dy = y[k] - (ay + ptr.vy * u), d2 = dx * dx + dy * dy;
+          // 还在字上的粒子，位置按它此刻在字上的位置算（入场时随字母升起）
+          var PX = on[k] ? x[k] : hx[k], PY = on[k] ? y[k] : hy[k] + offs[li[k]];
+          if (PX < minX || PX > maxX || PY < minY || PY > maxY) continue;
+          // 入场时字母还没升出槽的部分看不见，不能被带走
+          if (!on[k] && intro && (PY < slots[li[k] * 4 + 1] * H || PY > slots[li[k] * 4 + 3] * H)) continue;
+          var u = sl2 > 0 ? Math.max(0, Math.min(1, ((PX - ax) * ptr.vx + (PY - ay) * ptr.vy) / sl2)) : 1;
+          var dx = PX - (ax + ptr.vx * u), dy = PY - (ay + ptr.vy * u), d2 = dx * dx + dy * dy;
           if (d2 > RR2) continue;
           var d = Math.sqrt(d2) || 1, m = .7 + seed[k] * .6; // 每颗粒子的“轻重”略有不同，流动时不会保持整齐的网格
           // 作用范围不是正圆：边界随角度和时间起伏，像墨被搅开时不规则的边
@@ -709,7 +740,7 @@
       var waves = wobble(speed);
       ptr.vx *= .6; ptr.vy *= .6;
       render(n);
-      if (!n && !ptr.on && !waves && !intro) { running = false; return; }
+      if (!n && !ptr.on && !waves && !intro && !mirrors.length) { running = false; return; }
       requestAnimationFrame(step);
     }
 
