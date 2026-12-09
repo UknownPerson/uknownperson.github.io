@@ -1377,6 +1377,7 @@
       }
       anims = anims.concat(mo.anims);
       anims.forEach(function (an) { an.pause(); an.currentTime = 0; });
+      root.classList.add('scroll-hold'); // 切换途中页面不能滚（见下面 hold）
       fx = { from: from, to: to, dir: 1, anims: anims, sFrom: sFrom, sTo: sTo, flyer: flyer, forward: forward, p: 0, v: 0, last: 0, made: mo.made };
       requestAnimationFrame(step);
     }
@@ -1424,7 +1425,7 @@
         state.from.classList.remove('is-leaving');
         state.to.classList.remove('is-leaving');
       }
-      root.classList.remove('brand-flying');
+      root.classList.remove('brand-flying', 'scroll-hold');
       views.forEach(function (v) { if (v === keep) v.removeAttribute('inert'); else v.setAttribute('inert', ''); });
       chrome(keep, nav && nav.classList.contains('to-left'));
       if (typeof scroll === 'number') scrollTo(0, scroll);
@@ -1447,7 +1448,8 @@
 
     // 切换途中不让页面滚动：替身（字标、标题）是按屏幕位置固定飞的，旧视图的位移也是按切换开始时的滚动位置算好的，
     // 中途一滚，真内容跟着走、替身不动，落定时还会一下跳回去。切换只有半秒多，这段时间里滚轮、手指拖动、方向键都先不理，
-    // 拖滚动条之类拦不住的，滚了就立刻放回原位
+    // 拖滚动条之类拦不住的，滚了就立刻放回原位。
+    // 光拦事件不够：Chrome 里一串滚轮（触控板、惯性滑动）只有第一下能拦，之后的都拦不住，所以切换期间 html 还加上 scroll-hold（overflow: hidden）
     function hold(e) { if (fx && e.cancelable) e.preventDefault(); }
     addEventListener('wheel', hold, { passive: false });
     addEventListener('touchmove', hold, { passive: false });
