@@ -1395,6 +1395,22 @@
       chrome(target, nav && nav.classList.contains('to-left'));
     }
 
+    // 切换途中不让页面滚动：替身（字标、标题）是按屏幕位置固定飞的，旧视图的位移也是按切换开始时的滚动位置算好的，
+    // 中途一滚，真内容跟着走、替身不动，落定时还会一下跳回去。切换只有半秒多，这段时间里滚轮、手指拖动、方向键都先不理，
+    // 拖滚动条之类拦不住的，滚了就立刻放回原位
+    function hold(e) { if (fx && e.cancelable) e.preventDefault(); }
+    addEventListener('wheel', hold, { passive: false });
+    addEventListener('touchmove', hold, { passive: false });
+    addEventListener('keydown', function (e) {
+      if (!fx || e.metaKey || e.ctrlKey || e.altKey) return;
+      var t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| |Spacebar)$/.test(e.key)) e.preventDefault();
+    });
+    addEventListener('scroll', function () {
+      if (fx && Math.abs(scrollY - fx.sTo) > 1) scrollTo(0, fx.sTo);
+    }, { passive: true });
+
     var idle = [];
     window.__views = {
       busy: function () { return !!fx; },
