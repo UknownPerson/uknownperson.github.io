@@ -1,0 +1,18 @@
+{%- comment -%} 文章列表页的内容。index.html 和 posts/index.html 都会放进来（见 views.html），改文章页请改这里 {%- endcomment -%}
+<section class="archive" aria-labelledby="archive-title">
+  <div class="archive-head" data-reveal>
+    <h1 id="archive-title">文章</h1>
+    <span class="archive-count">{{ site.posts.size }} 篇</span>
+  </div>
+  {% if site.posts.size > 0 %}
+    {% assign years = site.posts | group_by_exp: "post", "post.date | date: '%Y'" %}
+    {% for year in years %}
+      <section class="year-group" aria-labelledby="year-{{ year.name }}">
+        <h2 id="year-{{ year.name }}" class="label" data-reveal>{{ year.name }}</h2>
+        {% include post-list.html posts=year.items short=true %}
+      </section>
+    {% endfor %}
+  {% else %}
+    {% include post-list.html posts=site.posts %}
+  {% endif %}
+</section>

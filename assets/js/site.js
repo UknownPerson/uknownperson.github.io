@@ -7,6 +7,8 @@
  *   particles 首页粒子字
  *   progress 阅读进度条
  *   reveal  进场与滚动浮现
+ *   views   首页 ⇄ 文章在同一个页面里切换，可随时打断、倒回
+ *   navHover 当前导航项的悬停动效
  *   prefetch 按下链接时预先确认目标页面，跳转更快、不拿旧缓存
  *   fresh   发现页面是旧版本（浏览器缓存）时自动刷新
  */
@@ -980,6 +982,214 @@
     addEventListener('scroll', onScroll, { passive: true });
   });
 
+  /* ============================== 首页 ⇄ 文章 ==============================
+   * 两个视图在同一个页面里（_includes/views.html），点“首页”“文章”“全部 →”或顶栏字标时不重新加载，直接切换：
+   *   旧视图淡出并轻轻离开，新视图浮现；首页大字标和顶栏小字标之间由一个替身飞过去；导航下划线按方向擦过去。
+   * 所有动画共用一条时间线（同样的时长，用关键帧的位置错开先后），中途再点另一个就整体原路倒回，
+   * 停在哪一头就切成哪个视图。浏览器的前进、后退同样走这套动画；iPhone 上滑动返回时 Safari 已经播了自己的动画，直接切换。
+   */
+  run('views', function () {
+    var views = Array.prototype.slice.call(document.querySelectorAll('.view[data-view]'));
+    if (views.length < 2 || !history.pushState) return;
+    var D = 680; // 一次切换的总时长
+    var nav = document.querySelector('.site-nav'), wordmark = document.querySelector('.wordmark');
+    var current = views.filter(function (v) { return !v.hasAttribute('inert'); })[0] || views[0];
+    var fx = null; // { from, to, dir, anims, master, sFrom, sTo, flyer }
+    try { history.scrollRestoration = 'manual'; } catch (e) {}
+
+    function viewFor(path) { return views.filter(function (v) { return v.getAttribute('data-path') === path; })[0] || null; }
+    function isHome(v) { return v.getAttribute('data-view') === 'home'; }
+
+    // 标题、导航高亮、body 上的 home 类（顶栏小字标的显隐靠它）跟着“要去的”视图走，倒回时立刻改回来
+    function chrome(v, toLeft) {
+      document.title = v.getAttribute('data-title') || document.title;
+      document.body.classList.toggle('home', isHome(v));
+      if (nav) {
+        nav.classList.toggle('to-left', !!toLeft);
+        nav.querySelectorAll('a').forEach(function (a) {
+          var on = a.pathname === v.getAttribute('data-path');
+          if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+        });
+      }
+    }
+
+    // ---------- 字标替身 ----------
+    function baseline(el) {
+      var probe = document.createElement('span');
+      probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+      el.appendChild(probe);
+      var y = probe.getBoundingClientRect().top;
+      probe.remove();
+      return y;
+    }
+    function headerBottom() { var h = document.querySelector('.site-header'); return h ? h.getBoundingClientRect().bottom : 0; }
+    function textWidth(text, f) {
+      var m = document.createElement('span');
+      m.className = 'brand-flyer';
+      m.style.cssText = 'visibility:hidden;font-size:' + f + 'px;letter-spacing:0';
+      m.textContent = text;
+      document.body.appendChild(m);
+      var w = m.getBoundingClientRect().width;
+      m.remove();
+      return w;
+    }
+    // 首页大字：完整露在顶栏下方、屏幕之内才飞，否则不飞（会从顶栏后面突然冒出来）
+    function heroBox(v) {
+      var letters = v.querySelectorAll('.hero-letter'), word = v.querySelector('.hero-word');
+      if (letters.length < 2 || !word) return null;
+      var r = word.getBoundingClientRect();
+      if (!r.width || r.top < headerBottom() - 1 || r.bottom > innerHeight + 1) return null;
+      var f = parseFloat(getComputedStyle(letters[0]).fontSize);
+      var a = letters[0].getBoundingClientRect(), b = letters[1].getBoundingClientRect();
+      // 字母各自在槽里，间距由内外边距和字距一起决定：换算成替身上等效的字距
+      var ls = (b.left - a.left - textWidth(letters[0].textContent, f)) / f;
+      return { x: a.left, base: baseline(letters[0]), f: f, ls: ls };
+    }
+    function wordmarkBox() {
+      if (!wordmark) return null;
+      var r = wordmark.getBoundingClientRect(), cs = getComputedStyle(wordmark), f = parseFloat(cs.fontSize);
+      if (!r.width) return null;
+      return { x: r.left, base: baseline(wordmark), f: f, ls: (parseFloat(cs.letterSpacing) || 0) / f };
+    }
+    var lift = null; // 替身行高为 1 时，基线离顶边的距离 / 字号
+    function frame(box) {
+      return { transform: 'translate(' + box.x.toFixed(2) + 'px,' + (box.base - lift * box.f).toFixed(2) + 'px)', fontSize: box.f.toFixed(2) + 'px', letterSpacing: box.ls.toFixed(4) + 'em' };
+    }
+    function makeFlyer(from, to) {
+      var el = document.createElement('span');
+      el.className = 'brand-flyer';
+      el.setAttribute('aria-hidden', 'true');
+      el.textContent = wordmark ? wordmark.textContent.trim() : 'ukn';
+      document.body.appendChild(el);
+      if (lift === null) { lift = (baseline(el) - el.getBoundingClientRect().top) / 100; }
+      return { el: el, frames: [frame(from), frame(to)] };
+    }
+
+    // ---------- 切换 ----------
+    function start(from, to, sTo) {
+      var sFrom = scrollY, forward = !isHome(to); // 往文章走算“前进”：旧内容往上走、新内容从下面上来
+      var homeFrom = isHome(from) ? heroBox(from) : null;
+      root.classList.add('brand-flying'); // 先藏起小字标并去掉它的位移，量到的才是它静止时的位置
+      chrome(to, !forward);
+      to.removeAttribute('inert');
+      from.setAttribute('inert', '');
+      from.classList.add('is-leaving');
+      scrollTo(0, sTo);
+      var mark = wordmarkBox(), homeTo = isHome(to) ? heroBox(to) : null;
+      var flyFrom = homeFrom ? homeFrom : homeTo ? mark : null, flyTo = homeFrom ? mark : homeTo;
+      if (!(flyFrom && flyTo)) { root.classList.remove('brand-flying'); flyFrom = flyTo = null; }
+
+      var d = sTo - sFrom, m = forward ? -1 : 1, ease = 'cubic-bezier(.16, 1, .3, 1)';
+      var opts = { duration: D, fill: 'both' };
+      var anims = [];
+      anims.push(from.animate([
+        { offset: 0, opacity: 1, transform: 'translateY(' + d + 'px)', easing: 'cubic-bezier(.4, 0, .9, .6)' },
+        { offset: .38, opacity: 0, transform: 'translateY(' + (d + 22 * m) + 'px)' },
+        { offset: 1, opacity: 0, transform: 'translateY(' + (d + 22 * m) + 'px)' }
+      ], opts));
+      var master = to.animate([
+        { offset: 0, opacity: 0, transform: 'translateY(' + (-22 * m) + 'px)' },
+        { offset: .28, opacity: 0, transform: 'translateY(' + (-22 * m) + 'px)', easing: ease },
+        { offset: 1, opacity: 1, transform: 'none' }
+      ], opts);
+      anims.push(master);
+      var flyer = null;
+      if (flyFrom) {
+        flyer = makeFlyer(flyFrom, flyTo);
+        flyer.frames[0].easing = 'cubic-bezier(.3, 1.2, .5, 1)';
+        anims.push(flyer.el.animate(flyer.frames, opts));
+      }
+      fx = { from: from, to: to, dir: 1, anims: anims, sFrom: sFrom, sTo: sTo, flyer: flyer, forward: forward };
+      var state = fx;
+      master.addEventListener('finish', function () { if (fx === state) settle(state.dir > 0 ? state.to : state.from, state.dir > 0 ? state.sTo : state.sFrom); });
+    }
+
+    // 停在某一头：撤掉所有动画，把页面整理成那个视图的静止状态
+    function settle(keep, scroll) {
+      var state = fx;
+      fx = null;
+      if (state) {
+        state.anims.forEach(function (a) { a.cancel(); });
+        if (state.flyer) state.flyer.el.remove();
+        state.from.classList.remove('is-leaving');
+        state.to.classList.remove('is-leaving');
+      }
+      root.classList.remove('brand-flying');
+      views.forEach(function (v) { if (v === keep) v.removeAttribute('inert'); else v.setAttribute('inert', ''); });
+      chrome(keep, nav && nav.classList.contains('to-left'));
+      if (typeof scroll === 'number') scrollTo(0, scroll);
+      var changed = keep !== current;
+      current = keep;
+      if (changed && isHome(keep)) dispatchEvent(new Event('resize')); // 首页粒子字、圆点重新量一次位置
+    }
+
+    function reverse(dir) {
+      if (!fx || fx.dir === dir) return;
+      fx.dir = dir;
+      fx.anims.forEach(function (a) { a.updatePlaybackRate(dir); });
+      var target = dir > 0 ? fx.to : fx.from;
+      chrome(target, dir > 0 ? !fx.forward : fx.forward);
+    }
+
+    function go(target, sTo, animate) {
+      if (fx) {
+        if (!animate) { settle(target, sTo); return; }
+        if (target === fx.to) reverse(1);
+        else if (target === fx.from) reverse(-1);
+        return;
+      }
+      if (target === current) { if (typeof sTo === 'number' && !animate) scrollTo(0, sTo); return; }
+      if (!animate || reduceMotion || !Element.prototype.animate) { settle(target, sTo); return; }
+      // 从别的页面切换进来、那段切换动画还没播完时又点了：先让它直接播完
+      if (window.__vt && window.__vt.skipTransition) { try { window.__vt.skipTransition(); } catch (e) {} }
+      start(current, target, sTo);
+    }
+
+    function remember() {
+      try { history.replaceState({ view: true, scroll: scrollY }, ''); } catch (e) {}
+    }
+
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target.closest && e.target.closest('a[href]');
+      if (!a || a.target || a.origin !== location.origin || a.hash) return;
+      var target = viewFor(a.pathname);
+      if (!target) return;
+      e.preventDefault();
+      var dest = fx ? (fx.dir > 0 ? fx.to : fx.from) : current; // 正在去哪儿
+      if (target === dest) {
+        if (!fx && scrollY > 0) scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); // 点当前页：回到顶部
+        return;
+      }
+      if (!fx) remember();
+      history.pushState({ view: true, scroll: 0 }, '', a.pathname);
+      go(target, 0, true);
+    });
+
+    addEventListener('popstate', function (e) {
+      var target = viewFor(location.pathname);
+      if (!target) return;
+      var s = e.state && typeof e.state.scroll === 'number' ? e.state.scroll : 0;
+      go(target, s, !e.hasUAVisualTransition);
+    });
+
+    // 离开去文章页之前记下滚动位置，从文章页后退回来时（没进浏览器缓存的情况）能回到原处
+    addEventListener('pagehide', function () { if (!fx) remember(); });
+    var st = history.state;
+    if (st && typeof st.scroll === 'number' && st.scroll > 0) scrollTo(0, st.scroll);
+  });
+
+  /* ============================== 导航：当前项悬停 ============================== */
+  run('navHover', function () {
+    document.querySelectorAll('.site-nav a').forEach(function (a) {
+      a.addEventListener('pointerenter', function (e) {
+        if (e.pointerType !== 'mouse' || !a.hasAttribute('aria-current') || a.classList.contains('redraw')) return;
+        a.classList.add('redraw');
+      });
+      a.addEventListener('animationend', function (e) { if (e.animationName === 'nav-redraw') a.classList.remove('redraw'); });
+    });
+  });
+
   /* ============================== 预取 ==============================
      手指按下（或鼠标移到）站内链接时，先在后台把目标页面向服务器重新确认一遍，并更新浏览器缓存：
        1. 真正跳转时直接从缓存拿，新页面几乎立刻出现，切换动画不会卡在等网络上；
@@ -993,6 +1203,7 @@
       if (!a || a.origin !== location.origin || a.target || a.hasAttribute('download')) return;
       var path = a.pathname;
       if (path === location.pathname || warmed[path] || /\.[a-z0-9]+$/i.test(path)) return; // 只管页面，不管 RSS、图片等文件
+      if (document.querySelector('.view[data-path="' + path + '"]')) return; // 首页 ⇄ 文章在本页切换，不用取
       warmed[path] = true;
       fetch(path, { cache: 'no-cache', credentials: 'same-origin' }).catch(function () { warmed[path] = false; });
     }

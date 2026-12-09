@@ -57,15 +57,16 @@
 .hero { position: relative; }
 .hero-name.is-liquid .hero-letter { color: transparent; }
 .hero-liquid { position: absolute; z-index: 1; pointer-events: none; }
-/* 画布比字标大一圈，飞出去的粒子会越过屏幕边缘。首页的 <main> 改用内边距留白、自身铺满整个宽度，
-   再横向裁切：粒子刚好在屏幕边缘被裁掉，页面不会变宽（手机上不能被左右拖动，浏览器也不会因为页面宽度变化放弃切换动画） */
-.home > main.shell {
+/* 画布比字标大一圈，飞出去的粒子会越过屏幕边缘。<main> 改用内边距留白、自身铺满整个宽度，
+   再横向裁切：粒子刚好在屏幕边缘被裁掉，页面不会变宽（手机上不能被左右拖动，浏览器也不会因为页面宽度变化放弃切换动画）。
+   首页和文章页在同一个页面里切换，所以所有页面都这样排，切换时布局不会跳 */
+body > main.shell {
   width: 100%;
   padding-inline: max(2rem, (100% - var(--shell)) / 2);
   overflow-x: clip;
 }
 @media (max-width: 43rem) {
-  .home > main.shell { width: 100%; padding-inline: 1.25rem; }
+  body > main.shell { width: 100%; padding-inline: 1.25rem; }
 }
 
 .intro-text {

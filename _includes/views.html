@@ -1,0 +1,14 @@
+{%- comment -%}
+  首页和文章列表页放在同一个页面里，两个“视图”叠在同一格：
+  在两者之间切换时不重新加载页面，动画由脚本控制（site.js 的 views），可以随时打断、原路倒回。
+  / 和 /posts/ 输出的是同一份内容，只是一开始显示的视图不同（include.active）；没在显示的视图带 inert。
+  参数：active = home 或 posts
+{%- endcomment -%}
+<div class="views">
+  <div class="view" data-view="home" data-path="{{ '/' | relative_url }}" data-title="{{ site.title }} | {{ site.tagline }}"{% if include.active != 'home' %} inert{% endif %}>
+    {% include home-view.html %}
+  </div>
+  <div class="view" data-view="posts" data-path="{{ '/posts/' | relative_url }}" data-title="文章 | {{ site.title }}"{% if include.active != 'posts' %} inert{% endif %}>
+    {% include posts-view.html %}
+  </div>
+</div>

@@ -52,7 +52,7 @@
     function mark(other, reveal) {
       var here = depth(location.pathname), there = depth(other);
       // 首页大字标还在视口里就用它，否则用顶栏的小字标（字母的升起动画只移动字母，不影响 .hero-word 自身的位置）
-      var hero = document.body.classList.contains('past-hero') ? null : inView(document.querySelector('.hero-word'));
+      var hero = document.body.classList.contains('past-hero') ? null : inView(document.querySelector('.view:not([inert]) .hero-word'));
       if (hero) {
         root.classList.add('vt-text'); // 粒子画布换回普通文字，才能截到字标
         if (reveal) root.classList.add('vt-hero'); // 新页面：字母不再升起，直接由飞过来的字标接上
@@ -63,7 +63,7 @@
       } else if (here >= 0 && here < 2 && there === 2) {
         var rows = document.querySelectorAll('.post-row');
         for (var i = 0; i < rows.length; i++) {
-          if (pathOf(rows[i].href) === other) { name(inView(rows[i].querySelector('.post-title')), 'post-title', reveal); break; }
+          if (!rows[i].closest('[inert]') && pathOf(rows[i].href) === other) { name(inView(rows[i].querySelector('.post-title')), 'post-title', reveal); break; }
         }
       }
     }
@@ -101,7 +101,8 @@
       root.classList.add('nav-enter', back ? 'vt-back' : 'vt-fwd');
       mark(from, true);
       revealing = true;
-      var cleanup = function () { revealing = false; clear(); };
+      window.__vt = e.viewTransition; // 首页 ⇄ 文章的页内切换开始前，会先让这段动画直接播完
+      var cleanup = function () { revealing = false; window.__vt = null; clear(); };
       e.viewTransition.finished.then(cleanup, cleanup);
       setTimeout(function () { root.classList.remove('nav-enter', 'vt-back', 'vt-fwd'); }, 1600);
     });

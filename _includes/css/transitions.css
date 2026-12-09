@@ -66,6 +66,36 @@
 /* 返回上一级时，新内容从上方落下（和旧页下移的方向一致） */
 .motion.vt-back [data-reveal]:not(.in) { transform: translateY(-14px); }
 
+/* ========== 首页 ⇄ 文章：同一个页面里切换，随时可以打断 ==========
+   两个视图叠在同一格里。切换时旧视图淡出、新视图浮现，字标由一个替身（.brand-flyer）在大字和顶栏之间飞；
+   全部是脚本里的 Web Animations，中途再点就原路倒回（见 site.js 的 views）。 */
+.views { display: grid; }
+.view { grid-area: 1 / 1; min-width: 0; }
+/* 不在显示的视图：保留排版（首页粒子字照常初始化），但不占高度、看不见、不能操作 */
+.view[inert]:not(.is-leaving) { height: 0; overflow: hidden; visibility: hidden; }
+.view.is-leaving { pointer-events: none; }
+
+.brand-flyer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 30; /* 高于顶栏（20），低于明暗按钮（45） */
+  margin: 0;
+  color: var(--ink);
+  font: 850 100px/1 var(--display);
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: transform;
+}
+/* 替身在飞的时候，真正的大字（粒子画布）和顶栏小字标都先藏起来 */
+.brand-flying .wordmark { visibility: hidden; transform: none !important; transition: none !important; }
+.brand-flying .view .hero-word,
+.brand-flying .view .hero-liquid { visibility: hidden; }
+
+/* 导航下划线按切换方向擦过去：往右（首页 → 文章）旧线向右收、新线从左长出；往左时反过来 */
+.site-nav.to-left .nav-ink { transform-origin: left; }
+.site-nav.to-left a[aria-current] .nav-ink { transform-origin: right; }
+
 /* ========== 明暗切换：一团边缘柔和的“墨滴” ==========
    不用 View Transitions：Safari 在新建过渡时会先漏出一帧切换后的页面（深色切浅色时就是一下白闪），
    而且截图要准备约 0.2 秒，点击后动画迟迟不开始。

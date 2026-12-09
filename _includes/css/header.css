@@ -139,5 +139,14 @@
   .wordmark:hover { letter-spacing: 0.02em; }
   .site-nav a:hover { color: var(--ink); }
   .site-nav a:hover .nav-ink { transform: scaleX(1); transform-origin: left; }
+  /* 已选中的那一项：下划线向右收起，再从左边重新画出来（脚本在鼠标移入时加 .redraw，播完撤掉） */
+  .site-nav a[aria-current].redraw .nav-ink { animation: nav-redraw 700ms var(--ease); }
   .theme-toggle:hover { border-color: var(--ink); transform: rotate(-12deg); }
+}
+
+@keyframes nav-redraw {
+  0% { transform: scaleX(1); transform-origin: right; }
+  42% { transform: scaleX(0); transform-origin: right; }
+  43% { transform: scaleX(0); transform-origin: left; }
+  100% { transform: scaleX(1); transform-origin: left; }
 }
