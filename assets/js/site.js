@@ -516,29 +516,35 @@
     function step() {
       t += 1 / 60;
       var speed = Math.hypot(ptr.vx, ptr.vy);
-      var R = Math.max(64, cell * 34), R2 = R * R, k, i;
+      // 速度不同，影响不同：慢慢划，范围宽、力道柔，墨被整片带着走；快速划过，范围收窄、像刀一样只切开一道细痕
+      var fast = Math.min(1, speed / 36);
+      var R = Math.max(30, cell * 30) * (1 - fast * .5), R2 = R * R, k, i;
+      var cap = speed > 14 ? 14 / speed : 1; // 给粒子的冲量有上限，快划不会把一大片墨甩得很远
 
       // 1. 手指像搅进一池墨：附近的粒子被带着走（粘滞），同时被推开。
       //    鼠标停住不动时也一直在搅：周围的墨被持续推开、绕着它打转，停留处始终是一个翻涌的空洞
       if (ptr.on) {
         var Rh = Math.max(40, cell * 22); // 停住时的作用范围
         var RR = Math.max(R, Rh) * 1.6, RR2 = RR * RR;
-        var ux = speed > .3 ? ptr.vx / speed : 0, uy = speed > .3 ? ptr.vy / speed : 0, stretch = Math.min(.6, speed * .04);
+        // 作用在这一帧手指划过的整条线段上，快划时留下连续的一道，而不是间隔的几个点
+        var ax = ptr.x - ptr.vx, ay = ptr.y - ptr.vy, sl2 = ptr.vx * ptr.vx + ptr.vy * ptr.vy;
+        var minX = Math.min(ax, ptr.x) - RR, maxX = Math.max(ax, ptr.x) + RR, minY = Math.min(ay, ptr.y) - RR, maxY = Math.max(ay, ptr.y) + RR;
         for (k = 0; k < N; k++) {
-          var dx = x[k] - ptr.x, dy = y[k] - ptr.y, d2 = dx * dx + dy * dy;
+          if (x[k] < minX || x[k] > maxX || y[k] < minY || y[k] > maxY) continue;
+          var u = sl2 > 0 ? Math.max(0, Math.min(1, ((x[k] - ax) * ptr.vx + (y[k] - ay) * ptr.vy) / sl2)) : 1;
+          var dx = x[k] - (ax + ptr.vx * u), dy = y[k] - (ay + ptr.vy * u), d2 = dx * dx + dy * dy;
           if (d2 > RR2) continue;
           var d = Math.sqrt(d2) || 1, m = .7 + seed[k] * .6; // 每颗粒子的“轻重”略有不同，流动时不会保持整齐的网格
-          // 作用范围不是正圆：边界随角度和时间起伏，像墨被搅开时不规则的边；移动时沿方向拉长成一道
+          // 作用范围不是正圆：边界随角度和时间起伏，像墨被搅开时不规则的边
           var th = Math.atan2(dy, dx);
           var shape = 1 + .16 * Math.sin(2 * th + t * .9) + .13 * Math.sin(3 * th - t * 1.3 + 2.1) + .11 * Math.sin(5 * th + t * 1.7 + .6) + .07 * Math.sin(7 * th - t * 2.2) + (seed[k] - .5) * .4;
-          var along = (dx * ux + dy * uy) / d;
-          shape *= 1 + stretch * along * along;
           var de = d / shape;
           var f = de < R ? (1 - de / R) * (1 - de / R) : 0;
           var h = de < Rh ? (1 - de / Rh) : 0;
           if (!f && !h) continue;
-          vx[k] += (ptr.vx * f * .5 + dx / d * (f * .35 + h * .32) - dy / d * h * .22 + (Math.random() - .5) * h * .3) * m;
-          vy[k] += (ptr.vy * f * .5 + dy / d * (f * .35 + h * .32) + dx / d * h * .22 + (Math.random() - .5) * h * .3) * m;
+          var drag = .5 * cap, side = .35 + fast * .5; // 快划时更多是往两边劈开，而不是整片带走
+          vx[k] += (ptr.vx * f * drag + dx / d * (f * side + h * .32) - dy / d * h * .22 + (Math.random() - .5) * h * .3) * m;
+          vy[k] += (ptr.vy * f * drag + dy / d * (f * side + h * .32) + dx / d * h * .22 + (Math.random() - .5) * h * .3) * m;
           if (!on[k]) { on[k] = 1; list.push(k); vx[k] += (Math.random() - .5) * .8; vy[k] += (Math.random() - .5) * .8; }
           wait[k] = 0;   // 还在被搅动的粒子不计时，不会被强制归位
           stir[k] = 2;   // 这一帧和下一帧内不允许落位，避免停在边界的粒子反复“落位—被推开”而跳动
@@ -551,8 +557,13 @@
         k = list[i];
         var ox = hx[k] - x[k], oy = hy[k] - y[k], od = Math.sqrt(ox * ox + oy * oy);
         var pull = .021 / (1 + od / 60);
-        vx[k] = (vx[k] + ox * pull) * .9;
-        vy[k] = (vy[k] + oy * pull + Math.min(od / 40, 1) * .06) * .9;
+        // 离开原位的粒子一直在缓慢翻涌（随位置和时间变化的细小流动），不会停在某处一动不动；
+        // 快回到原位时这股流动逐渐消失，保证能干净地落回去
+        var live = Math.min(1, od / 20) * (.03 + seed[k] * .04) * Math.max(0, Math.min(1, 2 - wait[k] / 90)); // 被搅动时一直翻涌，松开后 1.5 秒内平息
+        var fx = Math.sin(y[k] * .05 + t * 2.1 + seed[k] * 6.3) + Math.sin((x[k] - y[k]) * .031 - t * 1.4);
+        var fy = Math.cos(x[k] * .047 - t * 1.8 + seed[k] * 6.3) + Math.sin((x[k] + y[k]) * .027 + t * 1.2);
+        vx[k] = (vx[k] + ox * pull + fx * live) * .9;
+        vy[k] = (vy[k] + oy * pull + fy * live + Math.min(od / 40, 1) * .06) * .9;
         x[k] += vx[k]; y[k] += vy[k];
         wait[k]++;
         if (stir[k]) stir[k]--;
