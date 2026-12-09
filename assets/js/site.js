@@ -29,6 +29,24 @@
 
   function nextFrame(fn) { requestAnimationFrame(function () { requestAnimationFrame(fn); }); }
 
+  /* 文章页左上角的“返回”：从首页（最近文章）打开的文章返回首页，其他情况返回文章列表。
+     从哪来记在这条历史记录的 state 里（from 来源页，fromScroll 来源页的滚动位置，back 上一条记录就是来源页），
+     刷新、前进后退都还在；直接打开的文章没有记录，默认回文章列表 */
+  function withState(st, extra) {
+    var o = {}, k;
+    if (st && typeof st === 'object') for (k in st) o[k] = st[k];
+    for (k in extra) o[k] = extra[k];
+    return o;
+  }
+  window.__backLink = function (scope, st) {
+    var home = !!(st && st.from === '/');
+    scope.querySelectorAll('.back-link').forEach(function (a) {
+      a.setAttribute('href', home ? '/' : '/posts/');
+      var label = a.querySelector('.back-label');
+      if (label) label.textContent = home ? '首页' : '全部文章';
+    });
+  };
+
   /* ============================== 明暗切换 ============================== */
   run('theme', function () {
     var KEY = 'theme';
@@ -1066,6 +1084,32 @@
     };
   });
 
+  /* ============================== 直接打开的文章页：返回 ==============================
+     首页、文章列表那个页面里打开的文章由 views 负责；这里管的是单独加载的文章页（刷新、从首页整页跳过来等） */
+  run('backLink', function () {
+    if (document.querySelector('.view[data-view]') || !document.querySelector('.back-link')) return;
+    var st = history.state;
+    if (!st || !st.from) {
+      var ref = '';
+      try { var u = new URL(document.referrer); if (u.origin === location.origin) ref = u.pathname; } catch (e) {}
+      if (ref === '/') {
+        st = withState(st, { from: '/', back: history.length > 1 });
+        try { history.replaceState(st, ''); } catch (e) {}
+      }
+    }
+    window.__backLink(document, st);
+    // 在首页里打开的文章刷新过以后，前面那条首页记录和这一页在浏览器看来还是同一个文档：后退时只改了地址、内容不变。
+    // 这时按那个地址重新加载（history.state 还在，首页会回到原来的滚动位置）
+    var here = location.pathname;
+    addEventListener('popstate', function () { if (location.pathname !== here) location.reload(); });
+    // 上一条历史记录就是来源页：直接后退，和浏览器的返回键完全一样，来源页的滚动位置也原样回来
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target.closest && e.target.closest('a.back-link'), s = history.state;
+      if (a && s && s.back && s.from === a.pathname) { e.preventDefault(); history.back(); }
+    });
+  });
+
   /* ============================== 首页 ⇄ 文章 ==============================
    * 两个视图在同一个页面里（_includes/views.html），点“首页”“文章”“全部 →”或顶栏字标时不重新加载，直接切换：
    *   旧视图淡出并轻轻离开，新视图浮现；首页大字标和顶栏小字标之间由一个替身飞过去；导航下划线按方向擦过去。
@@ -1533,7 +1577,7 @@
     }
 
     function remember() {
-      try { history.replaceState({ view: true, scroll: scrollY }, ''); } catch (e) {}
+      try { history.replaceState(withState(history.state, { view: true, scroll: scrollY }), ''); } catch (e) {} // 保留来源记录（文章的 from 等）
     }
 
     var want = null; // 最近一次要去的地址：文章还在取的时候又点了别处，以最后一次为准
@@ -1549,8 +1593,16 @@
             return;
           }
           if (!fx) remember();
-          history.pushState({ view: true, scroll: 0 }, '', path);
+          var next = { view: true, scroll: 0 };
+          if (isArticle(path)) {
+            var here = dest.getAttribute('data-path'), cur = history.state || {};
+            // 从首页或列表打开：记下来源和它的滚动位置，上一条记录就是来源页。从一篇文章翻到另一篇：沿用那篇的来源
+            if (isArticle(here)) { next.from = cur.from || '/posts/'; next.fromScroll = cur.fromScroll; }
+            else { next.from = here; next.fromScroll = fx ? (fx.dir > 0 ? fx.sTo : fx.sFrom) : scrollY; next.back = true; }
+          }
+          history.pushState(next, '', path);
         }
+        if (isArticle(path)) window.__backLink(target, history.state);
         go(target, scroll, animate);
       }, function () { location.href = path; }); // 取不到就按普通方式跳转
     }
@@ -1561,6 +1613,14 @@
       if (!a || a.target || a.origin !== location.origin || a.hash) return;
       if (!viewFor(a.pathname) && !isArticle(a.pathname)) return;
       e.preventDefault();
+      // 文章里的“返回”：上一条记录就是来源页就直接后退（和返回键一样，切换动画原路倒回，来源页滚动位置也回来）；
+      // 翻过几篇文章之后再返回，就新开一条记录回到来源页当时的位置
+      var s = history.state;
+      if (a.classList.contains('back-link') && s && s.from === a.pathname) {
+        if (s.back) history.back();
+        else navigate(a.pathname, true, s.fromScroll || 0, true);
+        return;
+      }
       navigate(a.pathname, true, 0, true);
     });
 
