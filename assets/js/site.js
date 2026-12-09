@@ -190,11 +190,43 @@
      * 按钮就在墨滴圆心，主圆遮罩从 (r - 羽化宽度) 处的不透明线性过渡到 r 处的透明，
      * 圆心处的覆盖程度就是 r / 羽化宽度（羽化宽度 = 0.2r + 28px），夹在 0~1 之间。
      */
+    // 墨滴此刻的半径。按动画进度和缓动曲线自己算，不去读 --r：读它会让浏览器在这一帧里先把整份页面副本的样式算一遍。
+    // 曲线和终点半径与 transitions.css、tokens.css（--ease-theme、--r-max）一致；拿不到进度时才退回去读 --r
+    function bezier(x1, y1, x2, y2) {
+      function a(p1, p2) { return 1 - 3 * p2 + 3 * p1; }
+      function b(p1, p2) { return 3 * p2 - 6 * p1; }
+      function c(p1) { return 3 * p1; }
+      function at(t, p1, p2) { return ((a(p1, p2) * t + b(p1, p2)) * t + c(p1)) * t; }
+      function slope(t, p1, p2) { return 3 * a(p1, p2) * t * t + 2 * b(p1, p2) * t + c(p1); }
+      return function (x) {
+        if (x <= 0) return 0;
+        if (x >= 1) return 1;
+        var t = x, i, d;
+        for (i = 0; i < 8; i++) { d = at(t, x1, x2) - x; if (Math.abs(d) < 1e-7) return at(t, y1, y2); var sl = slope(t, x1, x2); if (Math.abs(sl) < 1e-6) break; t -= d / sl; }
+        var lo = 0, hi = 1; t = x; // 牛顿法不收敛时二分
+        while (lo < hi) { d = at(t, x1, x2); if (Math.abs(d - x) < 1e-7) break; if (x > d) lo = t; else hi = t; t = (lo + hi) / 2; if (hi - lo < 1e-9) break; }
+        return at(t, y1, y2);
+      };
+    }
+    // 开头的几帧（刚点下的那一刻）仍然像以前一样读 --r：这样每一帧都在绘制之前把墨滴的样式算好，首帧不会出现整张浅色副本露出来的闪烁。
+    // 之后墨滴已经稳稳在动，改成按进度直接算，省掉每帧重算整份页面副本的样式
+    var SAFE_FRAMES = 14;
+    function inkRadius(state) {
+      var p = state.animation.effect && state.animation.effect.getComputedTiming().progress;
+      if (p == null || !state.ease || state.frames++ < SAFE_FRAMES) return parseFloat(getComputedStyle(state.overlay).getPropertyValue('--r')) || 0;
+      var e = state.ease(p);
+      return state.rMax * (state.growing ? e : 1 - e);
+    }
+
     function followInk(state) {
       button.classList.add('is-following');
+      state.frames = 0;
+      var m = getComputedStyle(root).getPropertyValue('--ease-theme').match(/cubic-bezier\(([^)]+)\)/);
+      var tr = parseFloat(state.overlay.style.getPropertyValue('--tr'));
+      if (m && tr >= 0) { var v = m[1].split(',').map(parseFloat); if (v.length === 4 && v.every(isFinite)) { state.ease = bezier(v[0], v[1], v[2], v[3]); state.rMax = tr * 1.25 + 40; } }
       function frame() {
         if (fx !== state) return;
-        var r = parseFloat(getComputedStyle(state.overlay).getPropertyValue('--r')) || 0;
+        var r = inkRadius(state);
         var cover = Math.max(0, Math.min(1, r / (0.2 * r + 28)));
         button.style.setProperty('--cover', cover.toFixed(3));
         paintGutter(state, r);
@@ -681,7 +713,7 @@
         g2.globalCompositeOperation = 'copy'; g2.drawImage(cv, 0, 0);
         g2.globalCompositeOperation = 'source-in'; g2.fillStyle = c.__ink; g2.fillRect(0, 0, c.width, c.height);
       });
-      if (mirrors.length && !running) { running = true; requestAnimationFrame(step); } // 切换期间保持逐帧刷新
+      // 镜像只在画布本身重画时跟着重画：粒子静止时画一次就够，不用逐帧刷新（有粒子在动时 step 本来就在逐帧画）
     }
     var lastN = 0;
 
@@ -873,7 +905,7 @@
       var waves = 0;
       ptr.vx *= .6; ptr.vy *= .6;
       render(n);
-      if (!n && !ptr.on && !waves && !intro && !mirrors.length) { running = false; return; }
+      if (!n && !ptr.on && !waves && !intro) { running = false; return; }
       requestAnimationFrame(step);
     }
 
