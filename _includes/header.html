@@ -4,8 +4,8 @@
   <div class="shell header-inner">
     <a class="wordmark" href="{{ '/' | relative_url }}" aria-label="ukn，返回首页">ukn</a>
     <nav class="site-nav" aria-label="主导航">
-      <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>首页</a>
-      <a href="{{ '/posts/' | relative_url }}"{% if on_posts %} aria-current="page"{% endif %}>文章</a>
+      <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>首页<span class="nav-ink" aria-hidden="true"></span></a>
+      <a href="{{ '/posts/' | relative_url }}"{% if on_posts %} aria-current="page"{% endif %}>文章<span class="nav-ink" aria-hidden="true"></span></a>
       <span class="theme-slot" aria-hidden="true"></span>
     </nav>
   </div>

@@ -1,22 +1,59 @@
-/* ========== 页面切换：顶栏和明暗按钮不动，旧页淡出，新页内容逐个浮现 ========== */
+/* ========== 页面切换 ==========
+   顶栏和明暗按钮原地不动；两页共有的东西从旧位置平滑移到新位置（命名逻辑见 _includes/head.html）：
+     brand       首页大字标 ⇄ 顶栏小字标，像缩回、弹出
+     nav-ink     导航下划线从“首页”滑到“文章”
+     post-title  列表里的文章标题 ⇄ 文章页大标题
+   其余旧内容整体淡出并轻轻上移（返回时下移），新内容随后逐个浮现（motion.css）。 */
 @view-transition { navigation: auto; }
 .site-header { view-transition-name: site-header; }
 .theme-dock { view-transition-name: theme-dock; } /* 明暗按钮也保持不动 */
 /* 过渡层铺一层当前主题的不透明底色，避免 Safari 在截图画上之前透出浏览器默认的白底 */
 ::view-transition { pointer-events: none; background: var(--bg); }
 ::view-transition-group(site-header),
-::view-transition-old(site-header),
-::view-transition-new(site-header),
 ::view-transition-group(theme-dock),
 ::view-transition-old(theme-dock),
 ::view-transition-new(theme-dock) { animation: none; }
-::view-transition-old(site-header),
 ::view-transition-old(theme-dock) { display: none; }
-/* 旧页在上面淡出，新页直接垫在下面不做动画：新页的内容本来就是先隐藏、再逐个浮现，
-   不会和旧页重影；也避免“旧页淡出 → 空一拍 → 新页整体淡入 → 元素再各自淡入”这样一顿一顿 */
-::view-transition-old(root) { z-index: 2; animation: page-out 220ms ease-out both; }
+/* 顶栏原地不动，新旧两张快速交叉淡化：导航文字的深浅、滚动后的底线平滑过渡，不再一下跳变 */
+::view-transition-old(site-header),
+::view-transition-new(site-header) { animation-duration: 240ms; }
+
+/* 旧页在上面淡出并略微离开，新页垫在下面不做整体动画：新页的内容本来就是先隐藏、再逐个浮现 */
+::view-transition-group(root) { animation-duration: 320ms; }
+::view-transition-old(root) { z-index: 2; animation: page-out 260ms cubic-bezier(.4, 0, .9, .6) both; }
 ::view-transition-new(root) { z-index: 1; animation: none; }
-@keyframes page-out { to { opacity: 0; } }
+.vt-back::view-transition-old(root) { animation-name: page-out-back; }
+@keyframes page-out { to { opacity: 0; transform: translateY(-18px); } }
+@keyframes page-out-back { to { opacity: 0; transform: translateY(18px); } }
+
+/* 字标、文章标题：位置和大小带一点回弹地过去；新旧两张图快速交叉淡化，看起来是同一个东西在变形 */
+::view-transition-group(brand),
+::view-transition-group(post-title) { animation-duration: 640ms; animation-delay: 40ms; animation-timing-function: cubic-bezier(.3, 1.25, .5, 1); }
+/* 新旧两张图用浏览器默认的交叉淡化（两者叠加始终是满的，不会中途变灰），只是时长对齐到飞行的前大半段 */
+::view-transition-old(brand), ::view-transition-new(brand),
+::view-transition-old(post-title), ::view-transition-new(post-title) {
+  height: 100%;
+  object-fit: contain;
+  object-position: left bottom; /* 字标和标题都是左对齐的文字，缩放时贴着左下角，基线附近不会上下乱跳 */
+  animation-duration: 420ms;
+  animation-delay: 40ms;
+  animation-timing-function: ease-in-out;
+}
+
+/* 导航下划线：先拉长到盖住两个位置，再收到新位置，像一滴墨被拖过去 */
+::view-transition-group(nav-ink) { animation-duration: 520ms; animation-timing-function: cubic-bezier(.65, 0, .25, 1); }
+::view-transition-old(nav-ink), ::view-transition-new(nav-ink) { height: 100%; animation-duration: 520ms; }
+
+/* 字标从顶栏飞进首页时，首页字母不再从下面升起（它们就是飞过来的那个字），圆点等字落定后再弹出来。
+   这个类在本页一直保留：撤掉它会让升起动画重新播放一遍 */
+.vt-hero .hero-letter { animation: none; }
+.vt-hero .hero-dot { animation-delay: 520ms; }
+/* 首页大字标平时由粒子画布画出来（文字本身是透明的）。画布不在字标元素里，没法跟着飞，
+   所以衔接期间（.vt-text）改回显示普通文字、藏起画布，结束后再交还给画布 */
+.vt-text .hero-name.is-liquid .hero-letter { color: inherit; }
+.vt-text .hero-liquid { visibility: hidden; }
+/* 返回上一级时，新内容从上方落下（和旧页下移的方向一致） */
+.motion.vt-back [data-reveal]:not(.in) { transform: translateY(-14px); }
 
 /* ========== 明暗切换：一团边缘柔和的“墨滴” ==========
    不用 View Transitions：Safari 在新建过渡时会先漏出一帧切换后的页面（深色切浅色时就是一下白闪），

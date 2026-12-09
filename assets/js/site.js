@@ -7,6 +7,7 @@
  *   particles 首页粒子字
  *   progress 阅读进度条
  *   reveal  进场与滚动浮现
+ *   prefetch 按下链接时预先确认目标页面，跳转更快、不拿旧缓存
  *   fresh   发现页面是旧版本（浏览器缓存）时自动刷新
  */
 (function () {
@@ -976,6 +977,32 @@
     }
     function onScroll() { if (!checking) { checking = true; requestAnimationFrame(sweep); } }
     addEventListener('scroll', onScroll, { passive: true });
+  });
+
+  /* ============================== 预取 ==============================
+     手指按下（或鼠标移到）站内链接时，先在后台把目标页面向服务器重新确认一遍，并更新浏览器缓存：
+       1. 真正跳转时直接从缓存拿，新页面几乎立刻出现，切换动画不会卡在等网络上；
+       2. 拿到的是最新版本，不会先显示缓存里的旧页面、再被下面的“页面是否最新”刷新一次（那会让切换动画播两遍）。
+     顶栏的“首页”“文章”在空闲时就先确认好。 */
+  run('prefetch', function () {
+    if (!window.fetch) return;
+    var conn = navigator.connection, frugal = conn && conn.saveData;
+    var warmed = {};
+    function warm(a) {
+      if (!a || a.origin !== location.origin || a.target || a.hasAttribute('download')) return;
+      var path = a.pathname;
+      if (path === location.pathname || warmed[path] || /\.[a-z0-9]+$/i.test(path)) return; // 只管页面，不管 RSS、图片等文件
+      warmed[path] = true;
+      fetch(path, { cache: 'no-cache', credentials: 'same-origin' }).catch(function () { warmed[path] = false; });
+    }
+    function onIntent(e) { warm(e.target.closest && e.target.closest('a[href]')); }
+    addEventListener('pointerdown', onIntent, { passive: true, capture: true });
+    addEventListener('mouseover', onIntent, { passive: true });
+    addEventListener('focusin', onIntent);
+    if (!frugal) {
+      var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 1200); };
+      idle(function () { document.querySelectorAll('.site-nav a').forEach(warm); });
+    }
   });
 
   /* ============================== 页面是否最新 ==============================

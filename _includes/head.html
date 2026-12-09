@@ -17,11 +17,83 @@
       root.classList.add('motion');
       setTimeout(function () { if (!window.__site) root.classList.remove('motion'); }, 1500);
     }
-    /* 通过页面切换进入时，新内容等旧页面淡出后再浮现，避免两页内容叠在一起 */
-    addEventListener('pagereveal', function (e) {
+    /*
+     * 页面切换（样式见 _includes/css/transitions.css）。
+     * 旧页面在 pageswap 里、新页面在 pagereveal 里，各自给“两页都有的东西”起同一个名字，浏览器就把它从旧位置平滑移到新位置：
+     *   brand       首页的大字标 ⇄ 其他页面顶栏的小字标（首页滚过大字标后，用顶栏那个）
+     *   post-title  列表里的文章标题 ⇄ 文章页的大标题
+     * 导航下划线（nav-ink）直接在 CSS 里命名。
+     * pagereveal 必须在首帧前注册，所以写在这里。
+     */
+    var KEY = 'vt-nav', named = [], lastClick = '', revealing = false;
+    function pathOf(url) { try { return new URL(url, location.href).pathname; } catch (e) { return ''; } }
+    function depth(path) { return path === '/' ? 0 : path === '/posts/' ? 1 : /^\/posts\/\d{4}\//.test(path) ? 2 : -1; }
+    function inView(el) {
+      if (!el) return null;
+      var r = el.getBoundingClientRect();
+      return r.width && r.bottom > 0 && r.top < innerHeight ? el : null;
+    }
+    function clear() {
+      named.forEach(function (el) { el.style.viewTransitionName = ''; });
+      named = [];
+      root.classList.remove('vt-text');
+    }
+    function name(el, n, reveal) {
+      if (!el) return;
+      el.style.viewTransitionName = n;
+      named.push(el);
+      // 新页面上被命名的元素必须首帧就可见（不等进场浮现），否则截到的是空白
+      var host = reveal && el.closest('[data-reveal]');
+      if (host) { host.style.transition = 'none'; host.classList.add('in', 'done'); }
+    }
+    function mark(other, reveal) {
+      var here = depth(location.pathname), there = depth(other);
+      // 首页大字标还在视口里就用它，否则用顶栏的小字标（字母的升起动画只移动字母，不影响 .hero-word 自身的位置）
+      var hero = document.body.classList.contains('past-hero') ? null : inView(document.querySelector('.hero-word'));
+      if (hero) {
+        root.classList.add('vt-text'); // 粒子画布换回普通文字，才能截到字标
+        if (reveal) root.classList.add('vt-hero'); // 新页面：字母不再升起，直接由飞过来的字标接上
+      }
+      name(hero || document.querySelector('.wordmark'), 'brand', reveal);
+      if (here === 2 && there >= 0 && there < 2) {
+        name(inView(document.querySelector('.article-header h1')), 'post-title', reveal);
+      } else if (here >= 0 && here < 2 && there === 2) {
+        var rows = document.querySelectorAll('.post-row');
+        for (var i = 0; i < rows.length; i++) {
+          if (pathOf(rows[i].href) === other) { name(inView(rows[i].querySelector('.post-title')), 'post-title', reveal); break; }
+        }
+      }
+    }
+    addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[href]');
+      lastClick = a ? pathOf(a.href) : '';
+    }, true);
+    // 离开：记下去哪、从哪来，给新页面判断方向
+    addEventListener('pageswap', function (e) {
+      clear();
       if (!e.viewTransition) return;
-      root.classList.add('nav-enter');
-      setTimeout(function () { root.classList.remove('nav-enter'); }, 1600);
+      var entry = e.activation && e.activation.entry;
+      var to = entry && entry.url ? pathOf(entry.url) : lastClick;
+      mark(to, false);
+      try { sessionStorage.setItem(KEY, JSON.stringify({ from: location.pathname, to: to })); } catch (x) {}
+    });
+    // 从浏览器缓存恢复（例如 iPhone 上滑动返回，Safari 用自己的动画，不走上面的衔接）：撤掉离开时留下的命名和临时状态
+    addEventListener('pageshow', function (e) { if (e.persisted && !revealing) { clear(); lastClick = ''; } });
+    // 进入：往更浅的页面走（文章 → 列表 → 首页）是“返回”，动画方向反过来；新内容等旧页面淡出后再浮现
+    addEventListener('pagereveal', function (e) {
+      clear();
+      lastClick = '';
+      var info = null;
+      try { info = JSON.parse(sessionStorage.getItem(KEY)); sessionStorage.removeItem(KEY); } catch (x) {}
+      if (!e.viewTransition) return;
+      var from = info && (!info.to || info.to === location.pathname) ? info.from : '';
+      var back = depth(from) > depth(location.pathname);
+      root.classList.add('nav-enter', back ? 'vt-back' : 'vt-fwd');
+      mark(from, true);
+      revealing = true;
+      var cleanup = function () { revealing = false; clear(); };
+      e.viewTransition.finished.then(cleanup, cleanup);
+      setTimeout(function () { root.classList.remove('nav-enter', 'vt-back', 'vt-fwd'); }, 1600);
     });
   })();
 </script>
@@ -29,6 +101,8 @@
 <link rel="icon" href="{{ '/assets/icon-ink.svg' | relative_url }}" type="image/svg+xml">
 <link rel="icon" href="{{ '/assets/icon-ink-512.png' | relative_url }}" type="image/png" sizes="512x512">
 <link rel="apple-touch-icon" href="{{ '/assets/icon-ink-180.png' | relative_url }}" sizes="180x180">
+{%- comment -%} Chrome：等 <main> 解析完再画首帧，pagereveal 里才找得到要衔接的元素 {%- endcomment %}
+<link rel="expect" href="#main" blocking="render">
 <link rel="preload" href="{{ '/assets/fonts/inter-tight-ukn-850.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}?v={{ v }}">
 <script src="{{ '/assets/js/site.js' | relative_url }}?v={{ v }}" defer></script>
