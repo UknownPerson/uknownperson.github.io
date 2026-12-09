@@ -1278,6 +1278,36 @@
       c.querySelectorAll('[aria-hidden="true"]').forEach(function (x) { x.remove(); });
       return c.textContent.replace(/\s+/g, ' ').trim();
     }
+    // 日期替身：照长的那份（2026.12.09）复制一个，左边沿对齐两头的日期。整串字在框里横移：
+    // 短的那头整串左移一个“2026.”的宽度，年份被框的左边沿裁掉并淡出，只露出 12.09，正好盖住列表里的日期；
+    // 长的那头不移、全部露出，就是文章页的日期。两头的样子和真元素逐像素一致，落地不跳；中途没有两段字叠在一起
+    function dateMorph(part, a, b, ra, rb, fa, fb, anims, opts) {
+      var lel = part.longA ? a : b, lr = part.longA ? ra : rb;
+      var g = ghost(lel, lr);
+      g.textContent = '';
+      g.style.whiteSpace = 'nowrap';
+      g.style.clipPath = 'inset(-.5em -.5em -.5em 0)'; // 只裁左边
+      var row = document.createElement('span'), pre = document.createElement('span'), tail = document.createElement('span');
+      row.style.display = 'inline-block';
+      row.style.willChange = 'transform';
+      pre.textContent = part.pre;
+      tail.textContent = part.tail;
+      row.appendChild(pre); row.appendChild(tail); g.appendChild(row);
+      var pw = pre.getBoundingClientRect().width;
+      var fl = part.longA ? fa : fb, fs = part.longA ? fb : fa;
+      function tf(r, k) { return 'translate(' + r.left.toFixed(2) + 'px,' + r.top.toFixed(2) + 'px) scale(' + k.toFixed(4) + ')'; }
+      // 短的那头：整串左移 pw，年份全裁掉；长的那头：原位
+      var shortG = { transform: tf(part.longA ? rb : ra, fs / fl) }, longG = { transform: tf(lr, 1) };
+      var shortR = { transform: 'translateX(' + (-pw).toFixed(2) + 'px)' }, longR = { transform: 'none' };
+      var A = part.longA ? [longG, longR] : [shortG, shortR], B = part.longA ? [shortG, shortR] : [longG, longR];
+      anims.push(g.animate([A[0], B[0]], opts));
+      anims.push(row.animate([A[1], B[1]], opts));
+      // 年份淡入淡出偏向短的那头：它在框外（被裁）那段几乎看不到，出现时已接近原位
+      anims.push(pre.animate(part.longA
+        ? [{ offset: 0, opacity: 1 }, { offset: .7, opacity: 0 }, { offset: 1, opacity: 0 }]
+        : [{ offset: 0, opacity: 0 }, { offset: .3, opacity: 0 }, { offset: 1, opacity: 1 }], opts));
+      return g;
+    }
     function morphs(from, to, before, opts) {
       var anims = [], made = [];
       var byKey = {};
@@ -1287,12 +1317,26 @@
         if (!b) return;
         var host = b.closest('[data-reveal]');
         if (host && !host.classList.contains('in')) { host.style.transition = 'none'; host.classList.add('in', 'done'); }
-        // 两头文字不一样的（2026.12.09 ⇄ 12.09、最近文章 ⇄ 2026）不飞：两段不同的字叠在一起交叉淡化，中途看起来像重影。
-        // 它们跟着各自的视图淡出、浮现就好
-        if (words(it.el) !== words(b)) return;
+        // 两头文字不一样的不做交叉淡化：两段不同的字叠在一起，中途看起来像重影。
+        // 日期例外（文章列表按年分组时写 12.09，文章页写 2026.12.09）：短的是长的末尾，用 dateMorph 让年份从左边沿展开、月日滑到位。
+        // 其余文字不同的（最近文章 ⇄ 2026）跟着各自的视图淡出、浮现
+        var wa = words(it.el), wb = words(b), part = null;
+        if (wa !== wb) {
+          if (!/\|date$/.test(it.key) || !wa || !wb) return;
+          var longA = wa.length > wb.length, L = longA ? wa : wb, S = longA ? wb : wa;
+          if (L.slice(-S.length) !== S) return;
+          part = { longA: longA, pre: L.slice(0, L.length - S.length), tail: S };
+        }
         var ra = it.rect, rb = b.getBoundingClientRect();
         if (!onScreen(rb)) return;
         var fa = parseFloat(getComputedStyle(it.el).fontSize) || 16, fb = parseFloat(getComputedStyle(b).fontSize) || 16;
+        if (part) {
+          made.push(dateMorph(part, it.el, b, ra, rb, fa, fb, anims, opts));
+          it.el.classList.add('morph-src');
+          b.classList.add('morph-src');
+          made.push({ src: [it.el, b] });
+          return;
+        }
         var same = it.el.innerHTML === b.innerHTML && Math.abs(ra.width - rb.width) < 1 && Math.abs(ra.height - rb.height) < 1;
         function tf(r, k) { return 'translate(' + r.left.toFixed(2) + 'px,' + r.top.toFixed(2) + 'px) scale(' + k.toFixed(4) + ')'; }
         var ga = ghost(it.el, ra);
