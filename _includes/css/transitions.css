@@ -184,6 +184,8 @@ radial-gradient(circle at calc(var(--tx) - var(--r) * 0.06) calc(var(--ty) + var
   line-height: 1.65;
 }
 .theme-overlay *, .theme-overlay *::before, .theme-overlay *::after { animation: none !important; transition: none !important; }
+/* 切换期间 html 背景色被拿去给滚动条那一条跟着墨滴变色（site.js paintGutter），页面背景改由 body 托底 */
+.theme-switching body { background: var(--bg); }
 
 /* 切换期间关掉页面的颜色渐变，否则几十个元素会在墨滴下面慢慢变色，还要逐帧重绘。明暗按钮自己的动画照常 */
 .theme-switching :is(.site-header, main, .site-footer),

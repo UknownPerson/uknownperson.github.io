@@ -147,7 +147,9 @@
       var animation = overlay.getAnimations()[0];
       if (!animation) { overlay.remove(); withoutTransitions(function () { apply(to, true); }); return; }
 
-      var state = fx = { overlay: overlay, animation: animation, growing: growing, direction: 1 };
+      var state = fx = { overlay: overlay, animation: animation, growing: growing, direction: 1,
+        tx: parseFloat(overlay.style.getPropertyValue('--tx')), ty: parseFloat(overlay.style.getPropertyValue('--ty')),
+        gutter: overlay.getBoundingClientRect().right }; // 视口内容区的右边界；root.clientWidth 在没出现滚动条时不扣预留的那一条，不能用
       button.setAttribute('data-mode', to); // 图标在点击瞬间就切到目标主题，作为按下的反馈
       followInk(state);
       if (!growing) apply('dark', true); // 浅 → 深：真实页面先切成深色，墨滴从上面收走
@@ -177,14 +179,39 @@
         var r = parseFloat(getComputedStyle(state.overlay).getPropertyValue('--r')) || 0;
         var cover = Math.max(0, Math.min(1, r / (0.2 * r + 28)));
         button.style.setProperty('--cover', cover.toFixed(3));
+        paintGutter(state, r);
         requestAnimationFrame(frame);
       }
       frame();
     }
 
+    /*
+     * 滚动条那一条（html 上 scrollbar-gutter: stable 留出的位置，轨道透明，见 base.css）在视口外面，
+     * fixed 的墨滴盖不到，浏览器在那里只画 html 的背景色（不画背景图）。
+     * 所以切换期间按墨滴盖住这一条的比例，把 html 背景色在深浅之间混合，墨滴扫到哪、这一条就跟着变多少；
+     * 页面本身改由 body 的背景托底（transitions.css .theme-switching body），不受影响。
+     * 覆盖比例的公式和 transitions.css 里 .theme-overlay 的遮罩一致：三个软边圆叠加。
+     */
+    function paintGutter(state, r) {
+      var left = state.gutter, w = innerWidth - left;
+      if (w < 1) return; // 手机等浮动滚动条：没有这一条
+      var x = left + w / 2, f = 0.2 * r + 28, h = innerHeight, n = 24, sum = 0;
+      var circles = [[state.tx, state.ty, r], [state.tx - r * 0.3, state.ty + r * 0.14, r * 0.8], [state.tx - r * 0.06, state.ty + r * 0.36, r * 0.7]];
+      for (var i = 0; i < n; i++) {
+        var y = (i + 0.5) / n * h, clear = 1;
+        for (var j = 0; j < 3; j++) {
+          var c = circles[j], a = (c[2] - Math.hypot(x - c[0], y - c[1])) / f;
+          clear *= 1 - Math.max(0, Math.min(1, a));
+        }
+        sum += 1 - clear;
+      }
+      root.style.backgroundColor = 'color-mix(in srgb, var(--light-bg) ' + (sum / n * 100).toFixed(1) + '%, var(--dark-bg))';
+    }
+
     function stopFollowing() {
       button.classList.remove('is-following');
       button.style.removeProperty('--cover');
+      root.style.removeProperty('background-color');
     }
 
     /*

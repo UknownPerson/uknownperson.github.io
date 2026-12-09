@@ -3,6 +3,8 @@
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
 /* 始终给滚动条留位置：页面在长短之间切换（首页 ⇄ 文章）时滚动条出现或消失，整页会左右挪半个滚动条宽，动画结束时看起来像瞬移一下 */
 html { scrollbar-gutter: stable; }
+/* 轨道透明，露出 html 背景色：深浅切换时滚动条这一条能跟着墨滴变色（见 site.js paintGutter） */
+html { scrollbar-color: color-mix(in srgb, var(--faint) 55%, transparent) transparent; }
 [hidden] { display: none !important; }
 
 body {
