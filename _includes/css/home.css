@@ -1,4 +1,4 @@
-/* ========== 首页：字标在左，简介在右、与字母底部对齐，平衡整屏重心 ========== */
+/* ========== 首页：字标在左，简介在右、与字母底部对齐 ========== */
 .hero {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -26,22 +26,12 @@
 .hero-slot:nth-child(2) .hero-letter { animation-delay: 70ms; }
 .hero-slot:nth-child(3) .hero-letter { animation-delay: 140ms; }
 
-.hero-dot {
-  flex: none; /* 不能被压缩，否则会变成椭圆 */
-  align-self: flex-end;
-  width: 0.1em;
-  height: 0.1em;
-  margin: 0 0 0.11em 0.04em;
-  animation: pop 900ms var(--ease-out) 700ms backwards;
-}
-/* 外壳负责入场，里面的圆负责悬停跳动，两个动画互不覆盖 */
-.hero-dot::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--accent); }
-@keyframes pop { from { transform: scale(0); opacity: 0; } }
 @keyframes rise { from { transform: translateY(120%); } } /* 120%：k 的竖笔比行高长，100% 时顶端会从遮罩底部露出来 */
 
-/* 鼠标移到字母上，这个字母弹性抬起；移到字标上，红点轻跳一下 */
-.hero-slot { transition: translate 600ms cubic-bezier(.34, 1.56, .64, 1); }
-@keyframes hop { 40% { transform: translateY(-0.35em) scale(.92, 1.08); } 70% { transform: translateY(0) scale(1.1, .9); } }
+/* 液体墨：脚本在字上盖一层画布，静止时与文字逐像素重合；鼠标或手指划过，墨被搅动、拉丝、溅开，再慢慢流回字形 */
+.hero { position: relative; }
+.hero-name.is-liquid .hero-letter { color: transparent; }
+.hero-liquid { position: absolute; z-index: 1; pointer-events: none; }
 
 .intro-text {
   max-width: 17em;
@@ -66,7 +56,5 @@
 .not-found-links a { text-underline-offset: 0.4em; text-decoration-thickness: 1px; text-decoration-color: var(--line); }
 
 @media (hover: hover) and (pointer: fine) {
-  .hero-slot:hover { translate: 0 -0.06em; }
-  .hero-name:hover .hero-dot::before { animation: hop 700ms var(--ease-out); }
   .not-found-links a:hover { color: var(--accent); text-decoration-color: var(--accent); }
 }

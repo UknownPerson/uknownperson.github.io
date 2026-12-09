@@ -4,6 +4,7 @@
  *   theme   明暗切换（墨滴动画，可中途倒回）
  *   header  顶栏滚动状态、回到顶部
  *   prose   文章正文：标题锚点、代码复制
+ *   liquid  首页液体墨字
  *   progress 阅读进度条
  *   reveal  进场与滚动浮现
  *   fresh   发现页面是旧版本（浏览器缓存）时自动刷新
@@ -104,6 +105,9 @@
         page.appendChild(el.cloneNode(true));
       });
       page.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
+      // 首页液体墨字：副本里没有画布内容，改回显示普通文字
+      page.querySelectorAll('.hero-liquid').forEach(function (el) { el.remove(); });
+      page.querySelectorAll('.is-liquid').forEach(function (el) { el.classList.remove('is-liquid'); });
 
       // 顶栏是吸顶的：副本里把它挪到真实顶栏此刻所在的位置
       var realHeader = document.querySelector('.site-header');
@@ -277,6 +281,248 @@
       try { document.execCommand('copy'); } catch (e) {}
       area.remove();
     }
+  });
+
+  /* ============================== 首页液体墨字 ==============================
+   * 字上盖一层 WebGL 画布。静止时画布只画字形本身（与页面文字逐像素重合，看起来就是普通文字）；
+   * 鼠标或手指划过时，字被切成几千滴墨，被带着走、推开、拉成丝，离开字形的墨略往下坠，再慢慢流回原位。
+   * 渲染：墨滴摊到低分辨率的密度场上，和字形遮罩合成后取 0.5 等值线，得到连续、带表面张力的液面；
+   *       只在被搅动的地方根据液面法线加一点高光，静止处没有任何效果。
+   * 只在动的时候逐帧计算，墨全部流回去以后停止。
+   */
+  run('liquid', function () {
+    var word = document.querySelector('.hero-name');
+    if (!word || reduceMotion || !window.WebGL2RenderingContext) return;
+    var letters = word.querySelectorAll('.hero-letter');
+    if (!letters.length) return;
+
+    var PAD = 90, FR = 4; // PAD：墨能溅出字框的距离；FR：密度场每格的像素数
+    var cv = document.createElement('canvas');
+    cv.className = 'hero-liquid';
+    cv.setAttribute('aria-hidden', 'true');
+    var gl = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: false, alpha: true });
+    if (!gl) return;
+
+    var VS = '#version 300 es\nin vec2 p; out vec2 uv; void main(){ uv = p * .5 + .5; uv.y = 1. - uv.y; gl_Position = vec4(p, 0., 1.); }';
+    var FS = '#version 300 es\nprecision highp float; in vec2 uv; out vec4 o;\n' +
+      'uniform sampler2D M, F; uniform vec3 C; uniform vec2 FT;\n' +
+      'float field(vec2 q){ vec4 f = texture(F, q); return texture(M, q).a * (1. - f.g) + f.r * 2.; }\n' +
+      'void main(){\n' +
+      '  float f = field(uv);\n' +
+      '  vec4 fv = texture(F, uv);\n' +
+      '  float act = clamp(fv.r * 3. + fv.g * 2., 0., 1.);\n' +
+      '  float aa = fwidth(f) * .75 + 1e-4;\n' +
+      '  float a = mix(texture(M, uv).a, smoothstep(.5 - aa, .5 + aa, f), clamp(act * 6., 0., 1.));\n' +
+      '  vec2 e = FT * 2.5;\n' +
+      '  float fx = field(uv + vec2(e.x, 0.)) - field(uv - vec2(e.x, 0.));\n' +
+      '  float fy = field(uv + vec2(0., e.y)) - field(uv - vec2(0., e.y));\n' +
+      '  vec3 n = normalize(vec3(-fx, fy, .35));\n' +
+      '  float spec = pow(max(dot(reflect(-normalize(vec3(-.5, .7, .8)), n), vec3(0., 0., 1.)), 0.), 24.) * act * smoothstep(.55, .95, f);\n' +
+      '  float rim = (1. - n.z) * act * .25 * smoothstep(.5, .8, f);\n' +
+      '  float lum = dot(C, vec3(.299, .587, .114));\n' +
+      '  vec3 col = mix(C, vec3(1.), clamp(spec * mix(.4, .25, lum), 0., .4));\n' +
+      '  col = mix(col, C * mix(.6, .82, lum), rim);\n' +
+      '  o = vec4(col * a, a);\n' +
+      '}';
+    function shader(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+    var prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    function texture(unit) {
+      var t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+      [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(function (k) { gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); });
+      [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (k) { gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); });
+      return t;
+    }
+    var texMask = texture(0), texField = texture(1);
+    gl.uniform1i(gl.getUniformLocation(prog, 'M'), 0);
+    gl.uniform1i(gl.getUniformLocation(prog, 'F'), 1);
+    var uColor = gl.getUniformLocation(prog, 'C'), uTexel = gl.getUniformLocation(prog, 'FT');
+
+    var W = 0, H = 0, cell = 6, P = [], fw = 0, fh = 0, dens, hole, pix;
+    var host = word.parentNode;
+
+    function inkColor() {
+      var c = getComputedStyle(word).color.match(/[\d.]+/g) || [0, 0, 0];
+      gl.uniform3f(uColor, c[0] / 255, c[1] / 255, c[2] / 255);
+    }
+
+    function setup() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 3); // 按屏幕实际像素画，字的边缘才和系统渲染的文字一样锐利
+      var r = word.getBoundingClientRect(), hr = host.getBoundingClientRect();
+      if (!r.width) return false;
+      W = Math.ceil(r.width + PAD * 2); H = Math.ceil(r.height + PAD * 2);
+      // 画布左上角对齐到整数个物理像素，否则合成时会被挪半个像素，字的边缘和真实文字错开
+      var sx = Math.round((r.left - PAD) * dpr) / dpr, sy = Math.round((r.top - PAD) * dpr) / dpr;
+      var shiftX = r.left - PAD - sx, shiftY = r.top - PAD - sy;
+      cv.style.left = (sx - hr.left) + 'px';
+      cv.style.top = (sy - hr.top) + 'px';
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      gl.viewport(0, 0, cv.width, cv.height);
+
+      // 字形遮罩：逐个字母按它在页面上的实际位置画，字体、字号与页面一致，静止时与真实文字重合
+      var mask = document.createElement('canvas');
+      mask.width = cv.width; mask.height = cv.height;
+      var g = mask.getContext('2d');
+      g.scale(dpr, dpr);
+      Array.prototype.forEach.call(letters, function (el) {
+        var cs = getComputedStyle(el), lr = el.getBoundingClientRect();
+        g.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+        g.textBaseline = 'alphabetic';
+        // 基线位置直接从页面上量：在字母后面临时放一个贴着基线的零尺寸元素
+        var probe = document.createElement('span');
+        probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+        el.appendChild(probe);
+        var baseline = probe.getBoundingClientRect().top - r.top + PAD + shiftY;
+        probe.remove();
+        // 每个字母在自己的槽里被裁切（入场动画用的遮罩），这里按同样的范围裁
+        var sr = el.parentNode.getBoundingClientRect();
+        g.save(); g.beginPath();
+        g.rect(sr.left - r.left + PAD + shiftX, sr.top - r.top + PAD + shiftY, sr.width, sr.height); g.clip();
+        g.fillText(el.textContent, lr.left - r.left + PAD + shiftX, baseline);
+        g.restore();
+      });
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texMask);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mask);
+
+      // 墨滴：把字形切成小格，每格一滴
+      cell = Math.max(5, Math.round(parseFloat(getComputedStyle(letters[0]).fontSize) / 50));
+      var img = g.getImageData(0, 0, mask.width, mask.height).data;
+      P = [];
+      for (var y = cell / 2; y < H; y += cell) for (var x = cell / 2; x < W; x += cell) {
+        if (img[(Math.round(y * dpr) * mask.width + Math.round(x * dpr)) * 4 + 3] > 100) P.push({ hx: x, hy: y, x: x, y: y, vx: 0, vy: 0 });
+      }
+      fw = Math.ceil(W / FR); fh = Math.ceil(H / FR);
+      dens = new Float32Array(fw * fh); hole = new Float32Array(fw * fh); pix = new Uint8Array(fw * fh * 4);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texField);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fw, fh, 0, gl.RGBA, gl.UNSIGNED_BYTE, pix);
+      gl.uniform2f(uTexel, 1 / fw, 1 / fh);
+      inkColor();
+      draw(true);
+      return true;
+    }
+
+    function splat(arr, x, y, w, s) {
+      var cx = x / FR, cy = y / FR, rad = Math.ceil(s * 2.5), inv = 1 / (2 * s * s);
+      var x0 = Math.max(0, (cx - rad) | 0), x1 = Math.min(fw - 1, (cx + rad) | 0);
+      var y0 = Math.max(0, (cy - rad) | 0), y1 = Math.min(fh - 1, (cy + rad) | 0);
+      for (var j = y0; j <= y1; j++) {
+        var dy = j + .5 - cy, row = j * fw;
+        for (var i = x0; i <= x1; i++) { var dx = i + .5 - cx; arr[row + i] += w * Math.exp(-(dx * dx + dy * dy) * inv); }
+      }
+    }
+
+    function draw(rest) {
+      dens.fill(0); hole.fill(0);
+      if (!rest) {
+        var s = cell / FR * 1.15;
+        for (var k = 0; k < P.length; k++) {
+          var p = P[k], off = Math.hypot(p.x - p.hx, p.y - p.hy);
+          if (off < .3) continue;
+          var m = Math.min(1, off / (cell * .9));
+          splat(hole, p.hx, p.hy, m * .36, s);
+          splat(dens, p.x, p.y, m * .17, s);
+        }
+      }
+      for (var i = 0; i < fw * fh; i++) { pix[i * 4] = Math.min(255, dens[i] * 127.5); pix[i * 4 + 1] = Math.min(255, hole[i] * 255); }
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texField);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, fw, fh, gl.RGBA, gl.UNSIGNED_BYTE, pix);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    // 粘滞：速度摊到粗网格上求平均，每滴墨向周围的平均速度靠拢，整团墨一起动
+    var GC = 24, gvx, gvy, gn;
+    function viscosity() {
+      var GW = Math.ceil(W / GC) + 1, GH = Math.ceil(H / GC) + 1, k, p, i;
+      if (!gvx || gvx.length !== GW * GH) { gvx = new Float32Array(GW * GH); gvy = new Float32Array(GW * GH); gn = new Float32Array(GW * GH); }
+      gvx.fill(0); gvy.fill(0); gn.fill(0);
+      function idx(p) { return Math.min(GH - 1, Math.max(0, p.y / GC | 0)) * GW + Math.min(GW - 1, Math.max(0, p.x / GC | 0)); }
+      for (k = 0; k < P.length; k++) { p = P[k]; if (p.moving) { i = idx(p); gvx[i] += p.vx; gvy[i] += p.vy; gn[i]++; } }
+      for (k = 0; k < P.length; k++) { p = P[k]; if (p.moving) { i = idx(p); if (gn[i] > 1) { p.vx += (gvx[i] / gn[i] - p.vx) * .25; p.vy += (gvy[i] / gn[i] - p.vy) * .25; } } }
+    }
+
+    var ptr = { x: -1e4, y: -1e4, vx: 0, vy: 0, on: false }, lastX = 0, lastY = 0;
+    var running = false, still = 0, ready = false;
+    function track(clientX, clientY) {
+      if (!ready) return;
+      var r = cv.getBoundingClientRect(), x = clientX - r.left, y = clientY - r.top;
+      var inside = x > -40 && y > -40 && x < W + 40 && y < H + 40;
+      if (!inside) { ptr.on = false; return; }
+      if (ptr.on) { ptr.vx = x - lastX; ptr.vy = y - lastY; }
+      lastX = x; lastY = y; ptr.x = x; ptr.y = y; ptr.on = true;
+      if (!running) { running = true; still = 0; requestAnimationFrame(step); }
+    }
+    addEventListener('pointermove', function (e) { track(e.clientX, e.clientY); }, { passive: true });
+    addEventListener('pointerdown', function (e) { ptr.on = false; track(e.clientX, e.clientY); }, { passive: true });
+    // 手机上滚动时浏览器会取消指针事件，触摸事件仍会持续触发
+    addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t) track(t.clientX, t.clientY); }, { passive: true });
+    addEventListener('touchend', function () { ptr.on = false; }, { passive: true });
+    document.addEventListener('pointerleave', function () { ptr.on = false; });
+
+    function step() {
+      var R = Math.max(48, cell * 9), energy = 0;
+      for (var k = 0; k < P.length; k++) {
+        var p = P[k];
+        if (ptr.on) {
+          var dx = p.x - ptr.x, dy = p.y - ptr.y, d2 = dx * dx + dy * dy;
+          if (d2 < R * R) {
+            var d = Math.sqrt(d2) || 1, f = (1 - d / R) * (1 - d / R);
+            p.vx += ptr.vx * f * .32 + dx / d * f * .9; // 被带着走（粘滞），同时被轻轻推开
+            p.vy += ptr.vy * f * .32 + dy / d * f * .9;
+          }
+        }
+        var ox = p.hx - p.x, oy = p.hy - p.y, off = Math.hypot(ox, oy);
+        if (off === 0 && p.vx === 0 && p.vy === 0) { p.moving = false; continue; }
+        p.moving = true;
+        var pull = .018 / (1 + off / 60); // 离家越远拉力越弱，墨丝能拉长；靠近后很快收回
+        p.vx = (p.vx + ox * pull) * .9;
+        p.vy = (p.vy + oy * pull + Math.min(off / 40, 1) * .06) * .9; // 离开字形的墨略往下坠
+        p.x += p.vx; p.y += p.vy;
+        if (off < .25 && Math.abs(p.vx) + Math.abs(p.vy) < .05) { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; }
+        energy += off + Math.abs(p.vx) + Math.abs(p.vy);
+      }
+      viscosity();
+      ptr.vx *= .6; ptr.vy *= .6;
+      if (energy < .5 && !(ptr.on && Math.abs(ptr.vx) + Math.abs(ptr.vy) > .1)) {
+        if (++still > 20) { running = false; draw(true); return; }
+      } else still = 0;
+      draw(false);
+      requestAnimationFrame(step);
+    }
+
+    function activate() {
+      if (ready) return;
+      host.appendChild(cv);
+      if (!setup()) { cv.remove(); return; }
+      word.classList.add('is-liquid');
+      ready = true;
+    }
+    function reset() {
+      if (!ready) return;
+      P.forEach(function (p) { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; });
+      setup();
+    }
+    // 等字体加载完、字母升起的入场动画结束后再接管
+    var fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+    fontsReady.then(function () {
+      var anims = word.getAnimations ? word.getAnimations({ subtree: true }) : [];
+      Promise.all(anims.map(function (a) { return a.finished.catch(function () {}); })).then(function () { setTimeout(activate, 50); });
+    });
+    var resizeTimer;
+    addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(reset, 150); });
+    // 明暗切换后换墨的颜色
+    new MutationObserver(function () { if (ready) { inkColor(); if (!running) draw(true); } }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   });
 
   /* ============================== 阅读进度 ============================== */
