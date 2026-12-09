@@ -522,13 +522,20 @@
       //    鼠标停住不动时也一直在搅：周围的墨被持续推开、绕着它打转，停留处始终是一个翻涌的空洞
       if (ptr.on) {
         var Rh = Math.max(40, cell * 22); // 停住时的作用范围
-        var RR = Math.max(R, Rh), RR2 = RR * RR;
+        var RR = Math.max(R, Rh) * 1.6, RR2 = RR * RR;
+        var ux = speed > .3 ? ptr.vx / speed : 0, uy = speed > .3 ? ptr.vy / speed : 0, stretch = Math.min(.6, speed * .04);
         for (k = 0; k < N; k++) {
           var dx = x[k] - ptr.x, dy = y[k] - ptr.y, d2 = dx * dx + dy * dy;
           if (d2 > RR2) continue;
           var d = Math.sqrt(d2) || 1, m = .7 + seed[k] * .6; // 每颗粒子的“轻重”略有不同，流动时不会保持整齐的网格
-          var f = d < R ? (1 - d / R) * (1 - d / R) : 0;
-          var h = d < Rh ? (1 - d / Rh) : 0;
+          // 作用范围不是正圆：边界随角度和时间起伏，像墨被搅开时不规则的边；移动时沿方向拉长成一道
+          var th = Math.atan2(dy, dx);
+          var shape = 1 + .16 * Math.sin(2 * th + t * .9) + .13 * Math.sin(3 * th - t * 1.3 + 2.1) + .11 * Math.sin(5 * th + t * 1.7 + .6) + .07 * Math.sin(7 * th - t * 2.2) + (seed[k] - .5) * .4;
+          var along = (dx * ux + dy * uy) / d;
+          shape *= 1 + stretch * along * along;
+          var de = d / shape;
+          var f = de < R ? (1 - de / R) * (1 - de / R) : 0;
+          var h = de < Rh ? (1 - de / Rh) : 0;
           if (!f && !h) continue;
           vx[k] += (ptr.vx * f * .5 + dx / d * (f * .35 + h * .32) - dy / d * h * .22 + (Math.random() - .5) * h * .3) * m;
           vy[k] += (ptr.vy * f * .5 + dy / d * (f * .35 + h * .32) + dx / d * h * .22 + (Math.random() - .5) * h * .3) * m;
