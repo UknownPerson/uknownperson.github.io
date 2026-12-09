@@ -463,31 +463,34 @@
       dsp[0] = (mx[v] * (1 - tx) + mx[v + 1] * tx) * (1 - ty) + (mx[v + gw] * (1 - tx) + mx[v + gw + 1] * tx) * ty;
       dsp[1] = (my[v] * (1 - tx) + my[v + 1] * tx) * (1 - ty) + (my[v + gw] * (1 - tx) + my[v + gw + 1] * tx) * ty;
     }
-    // 整个字的晃动：推动鼠标附近的网格点，网格点之间像弹簧一样互相牵引，波纹传遍整个字，再慢慢平静
+    // 整个字的晃动：像一块有弹性的果冻。手指附近的网格被轻轻带动（影响范围很大、边缘平滑过渡），
+    // 每个网格点被弹簧拉回原位，同时位移在相邻网格点之间慢慢扩散，整块字一起柔和地起伏、回弹一两下再停住。
+    // 不用波动方程：那样会出现一圈圈细碎的波纹，看起来像信号干扰
     function wobble(speed) {
-      var i, j, v, n = gw * gh, e = 0, RW = 90;
+      var i, j, v, n = gw * gh, e = 0, S2 = 2 * 60 * 60, RW = 170;
       if (ptr.on && speed > .3) {
+        var gain = .045 * Math.min(1, 12 / Math.max(speed, 1)); // 快划时字只被带动一点
         var i0 = Math.max(0, ((ptr.x - RW) / G) | 0), i1 = Math.min(gw - 1, ((ptr.x + RW) / G) | 0);
         var j0 = Math.max(0, ((ptr.y - RW) / G) | 0), j1 = Math.min(gh - 1, ((ptr.y + RW) / G) | 0);
-        var gain = .06 * Math.min(1, 10 / Math.max(speed, 1)) * Math.min(1, speed / 3); // 快划时字只被带动一点，不会剧烈扭曲
         for (j = j0; j <= j1; j++) for (i = i0; i <= i1; i++) {
-          var dx = i * G - ptr.x, dy = j * G - ptr.y, d = Math.sqrt(dx * dx + dy * dy);
-          if (d > RW) continue;
-          var f = 1 - d / RW; f *= f; v = j * gw + i;
-          mvx[v] += ptr.vx * f * gain; mvy[v] += ptr.vy * f * gain;
+          var dx = i * G - ptr.x, dy = j * G - ptr.y, f = Math.exp(-(dx * dx + dy * dy) / S2);
+          v = j * gw + i; mvx[v] += ptr.vx * f * gain; mvy[v] += ptr.vy * f * gain;
         }
       }
-      for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) {
+      for (v = 0; v < n; v++) {
+        mvx[v] = (mvx[v] - mx[v] * .028) * .86;
+        mvy[v] = (mvy[v] - my[v] * .028) * .86;
+        mx[v] += mvx[v]; my[v] += mvy[v];
+      }
+      // 扩散：位移向周围摊开，形变始终是平滑的大曲面
+      for (j = 1; j < gh - 1; j++) for (i = 1; i < gw - 1; i++) {
         v = j * gw + i;
-        var c = mx[v], d2 = my[v];
-        var lx = (i > 0 ? mx[v - 1] : c) + (i < gw - 1 ? mx[v + 1] : c) + (j > 0 ? mx[v - gw] : c) + (j < gh - 1 ? mx[v + gw] : c) - 4 * c;
-        var ly = (i > 0 ? my[v - 1] : d2) + (i < gw - 1 ? my[v + 1] : d2) + (j > 0 ? my[v - gw] : d2) + (j < gh - 1 ? my[v + gw] : d2) - 4 * d2;
-        mvx[v] = (mvx[v] + lx * .2 - c * .014) * .962;
-        mvy[v] = (mvy[v] + ly * .2 - d2 * .014) * .962;
+        mx[v] += ((mx[v - 1] + mx[v + 1] + mx[v - gw] + mx[v + gw]) * .25 - mx[v]) * .3;
+        my[v] += ((my[v - 1] + my[v + 1] + my[v - gw] + my[v + gw]) * .25 - my[v]) * .3;
       }
       for (v = 0; v < n; v++) {
-        mx[v] = Math.max(-16, Math.min(16, mx[v] + mvx[v]));
-        my[v] = Math.max(-16, Math.min(16, my[v] + mvy[v]));
+        if (mx[v] > 12) mx[v] = 12; else if (mx[v] < -12) mx[v] = -12;
+        if (my[v] > 12) my[v] = 12; else if (my[v] < -12) my[v] = -12;
         e += Math.abs(mx[v]) + Math.abs(my[v]) + Math.abs(mvx[v]) + Math.abs(mvy[v]);
       }
       if (e / n < .002) { mx.fill(0); my.fill(0); mvx.fill(0); mvy.fill(0); e = 0; }
@@ -537,8 +540,15 @@
 
     var ptr = { x: -1e4, y: -1e4, vx: 0, vy: 0, on: false }, lastX = 0, lastY = 0;
     var running = false, ready = false, t = 0;
+    var pending = null; // 接管之前鼠标或手指的最后位置，接管后立即生效
     function track(clientX, clientY) {
-      if (!ready) return;
+      if (!ready) {
+        pending = [clientX, clientY];
+        var wr = word.getBoundingClientRect();
+        // 字还在入场动画里，鼠标就已经碰到它了：直接结束入场动画、马上接管，不让人等
+        if (fontsLoaded && clientX > wr.left - 40 && clientX < wr.right + 40 && clientY > wr.top - 40 && clientY < wr.bottom + 40) activate(true);
+        return;
+      }
       var r = cv.getBoundingClientRect(), px = clientX - r.left, py = clientY - r.top;
       if (px < 0 || py < 0 || px > W || py > H) { ptr.on = false; return; }
       if (ptr.on) { ptr.vx = px - lastX; ptr.vy = py - lastY; }
@@ -664,19 +674,29 @@
       requestAnimationFrame(step);
     }
 
-    function activate() {
+    var fontsLoaded = false;
+    function activate(now) {
       if (ready) return;
-      host.appendChild(cv);
+      var anims = word.getAnimations ? word.getAnimations({ subtree: true }) : [];
+      if (now) anims.forEach(function (a) { try { a.finish(); } catch (e) {} });
+      if (!cv.parentNode) host.appendChild(cv);
       if (!setup()) { cv.remove(); return; }
       word.classList.add('is-liquid');
       ready = true;
+      if (pending) { var p0 = pending; pending = null; track(p0[0] - 1, p0[1]); track(p0[0], p0[1]); }
     }
-    // 等字体加载完、字母升起的入场动画结束后再接管
+    // 等字体加载完、字母升起的入场动画结束后再接管；入场期间一碰到字就立即接管（见 track）
     var fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
-    fontsReady.then(function () {
-      var anims = word.getAnimations ? word.getAnimations({ subtree: true }) : [];
-      Promise.all(anims.map(function (a) { return a.finished.catch(function () {}); })).then(function () { setTimeout(activate, 50); });
-    });
+    fontsReady.then(function () { return document.fonts && document.fonts.load ? document.fonts.load(getComputedStyle(letters[0]).fontWeight + ' 100px ' + getComputedStyle(letters[0]).fontFamily) : null; })
+      .catch(function () {})
+      .then(function () {
+        fontsLoaded = true;
+        if (pending) { activate(true); return; }
+        var anims = word.getAnimations ? word.getAnimations({ subtree: true }) : [];
+        Promise.all(anims.map(function (a) { return a.finished.catch(function () {}); })).then(function () { setTimeout(activate, 30); });
+      });
+    // 从浏览器缓存里恢复页面（后退、前进）时重新量一次位置
+    addEventListener('pageshow', function (e) { if (e.persisted && ready) setup(); });
     var resizeTimer;
     addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if (ready) setup(); }, 150); });
     // 明暗切换后换颜色
