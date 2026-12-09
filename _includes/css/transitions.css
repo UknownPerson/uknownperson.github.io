@@ -44,10 +44,9 @@
 ::view-transition-group(nav-ink) { animation-duration: 520ms; animation-timing-function: cubic-bezier(.65, 0, .25, 1); }
 ::view-transition-old(nav-ink), ::view-transition-new(nav-ink) { height: 100%; animation-duration: 520ms; }
 
-/* 字标从顶栏飞进首页时，首页字母不再从下面升起（它们就是飞过来的那个字），圆点等字落定后再弹出来。
+/* 字标从顶栏飞进首页时，首页字母不再从下面升起（它们就是飞过来的那个字）；圆点照常在字落定后滴下来（site.js 的 dot）。
    这个类在本页一直保留：撤掉它会让升起动画重新播放一遍 */
 .vt-hero .hero-letter { animation: none; }
-.vt-hero .hero-dot { animation-delay: 520ms; }
 /* 首页大字标平时由粒子画布画出来（文字本身是透明的）。画布不在字标元素里，没法跟着飞，
    所以衔接期间（.vt-text）改回显示普通文字、藏起画布，结束后再交还给画布 */
 .vt-text .hero-name.is-liquid .hero-letter { color: inherit; }
