@@ -782,48 +782,93 @@
   });
 
   /* ============================== 首页圆点 ==============================
-   * 圆点是一滴红墨，和字一样能被搅动：手指或鼠标划过它附近时，它被顺着划动的方向带走、
-   * 沿运动方向拉长，再被弹簧拉回原位，落定前轻轻晃两下。只在有位移时逐帧计算，静止后停止。
+   * 圆点是一滴红墨，入场和交互都按真实物理逐帧计算，按时间积分（60Hz、120Hz 屏幕上速度一样）：
+   *   入场：字母快升好时，它从上方受重力加速落下，下落时被拉长；落地时按冲击速度压扁，
+   *         小小地弹起一次，再像果冻一样回形停稳。
+   *   交互：手指或鼠标划过它附近时，被顺着划动方向带走、沿运动方向拉长，弹簧把它拉回原位。
+   * 形变（拉长、压扁）都是有惯性的弹簧，不会从一个形状瞬间跳到另一个形状。静止后停止计算。
    */
   run('dot', function () {
     var word = document.querySelector('.hero-name'), dot = word && word.querySelector('.hero-dot');
-    if (!dot || reduceMotion) return;
-    var x = 0, y = 0, vx = 0, vy = 0, running = false, px = 0, py = 0, pvx = 0, pvy = 0, has = false;
-    function size() { return parseFloat(getComputedStyle(word).fontSize) || 300; }
-    function entering() { return dot.getAnimations && dot.getAnimations().some(function (a) { return a.playState === 'running'; }); }
-    function poke(clientX, clientY) {
-      if (has) { pvx = clientX - px; pvy = clientY - py; }
-      px = clientX; py = clientY; has = true;
-      if (entering()) return;
-      var r = dot.getBoundingClientRect(), fs = size();
-      var cx = r.left + r.width / 2 + x, cy = r.top + r.height / 2 + y;
-      var dx = cx - clientX, dy = cy - clientY, d = Math.hypot(dx, dy) || 1, R = fs * .22;
-      if (d > R) return;
-      var f = (1 - d / R) * (1 - d / R), sp = Math.hypot(pvx, pvy), cap = sp > 30 ? 30 / sp : 1;
-      vx += (pvx * .35 * cap + dx / d * 2.2) * f; // 顺着划动方向带走，同时被轻轻推开
-      vy += (pvy * .35 * cap + dy / d * 2.2) * f;
-      if (!running) { running = true; requestAnimationFrame(step); }
+    if (!dot || reduceMotion) { if (dot) dot.classList.add('dropped'); return; }
+    var x = 0, y = 0, vx = 0, vy = 0;          // 相对原位的位移（px）和速度（px/s），y 向下为正
+    var q = 0, vq = 0;                          // 压扁量：>0 横向变宽、竖向变矮
+    var s = 1, ang = 0;                         // 沿运动方向的拉长量与方向（平滑跟随速度）
+    var falling = false, opacity = 1, running = false, last = 0;
+    var fs = 300, size = 30;
+    function measure() { fs = parseFloat(getComputedStyle(word).fontSize) || 300; size = dot.offsetHeight || fs * .1; }
+
+    function start() { if (!running) { running = true; last = 0; requestAnimationFrame(frame); } }
+    function frame(now) {
+      var dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60; last = now;
+      for (var n = Math.ceil(dt / (1 / 240)), h = dt / n; n > 0; n--) integrate(h);
+      draw();
+      var moving = falling || Math.abs(x) + Math.abs(y) > .05 || Math.hypot(vx, vy) > 2 || Math.abs(q) > .002 || Math.abs(vq) > .02 || Math.abs(s - 1) > .002;
+      if (moving) return requestAnimationFrame(frame);
+      x = y = vx = vy = q = vq = 0; s = 1; running = false;
+      dot.style.removeProperty('--t');
     }
-    function step() {
-      var lim = size() * .3;
-      vx = (vx - x * .07) * .86; vy = (vy - y * .07) * .86; // 弹簧 + 阻尼：回原位时略微过冲，像液滴一样晃两下
-      x += vx; y += vy;
-      var d = Math.hypot(x, y); if (d > lim) { x *= lim / d; y *= lim / d; }
-      var sp = Math.hypot(vx, vy), s = 1 + Math.min(sp * .035, .6); // 越快拉得越长
-      dot.style.setProperty('--dx', x.toFixed(2) + 'px');
-      dot.style.setProperty('--dy', y.toFixed(2) + 'px');
-      dot.style.setProperty('--a', (sp > .05 ? Math.atan2(vy, vx) : 0).toFixed(3) + 'rad');
-      dot.style.setProperty('--s', s.toFixed(3));
-      if (Math.abs(x) + Math.abs(y) + sp < .05) {
-        x = y = vx = vy = 0; running = false;
-        ['--dx', '--dy', '--a', '--s'].forEach(function (k) { dot.style.removeProperty(k); });
-        return;
+    function integrate(h) {
+      if (falling) {
+        vy += fs * 9 * h; // 重力：从 0.9 个字高处落下约 0.45 秒
+        if (opacity < 1) opacity = Math.min(1, opacity + h / .12);
+      } else {
+        // 弹簧拉回原位，略欠阻尼：回去时轻微过冲一下
+        vx += (-260 * x - 11 * vx) * h; vy += (-260 * y - 11 * vy) * h;
       }
-      requestAnimationFrame(step);
+      x += vx * h; y += vy * h;
+      if (falling && y >= 0) { // 落地
+        var impact = vy;
+        y = 0; vx = 0;
+        vq += impact / fs * 3.2; // 冲击越大压得越扁
+        vy = -impact * .16;      // 小小地弹起一次
+        if (impact < fs * .6) { falling = false; vy = 0; } // 第二次落地基本没力气了，交给弹簧停稳
+      }
+      // 压扁：自己的弹簧，像果冻一样来回一两下
+      vq += (-900 * q - 15 * vq) * h; q += vq * h;
+      if (q > .5) { q = .5; vq = Math.min(vq, 0); } else if (q < -.35) { q = -.35; vq = Math.max(vq, 0); }
+      // 拉长：跟着速度平滑变化，不会在落地或转向时突然变形
+      var sp = Math.hypot(vx, vy), target = 1 + Math.min(sp / fs * .12, .4);
+      s += (target - s) * (1 - Math.exp(-h * 22));
+      if (sp > fs * .05) ang = Math.atan2(vy, vx);
     }
-    addEventListener('pointermove', function (e) { poke(e.clientX, e.clientY); }, { passive: true });
-    addEventListener('pointerdown', function (e) { has = false; poke(e.clientX, e.clientY); }, { passive: true });
-    addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t) poke(t.clientX, t.clientY); }, { passive: true });
+    function draw() {
+      // 形变后让底边仍然贴着原来的位置：落地时不会陷进地面，压扁时是贴着地面压下去
+      var ey = (1 - q) * Math.hypot(s * Math.sin(ang), Math.cos(ang) / s);
+      var lift = size * (1 - ey) / 2;
+      dot.style.opacity = opacity < 1 ? opacity.toFixed(3) : '';
+      dot.style.setProperty('--t',
+        'translate(' + x.toFixed(2) + 'px,' + (y + lift).toFixed(2) + 'px) rotate(' + ang.toFixed(3) + 'rad) scale(' + s.toFixed(3) + ',' + (1 / s).toFixed(3) + ') rotate(' + (-ang).toFixed(3) + 'rad) scale(' + (1 + q).toFixed(3) + ',' + (1 - q).toFixed(3) + ')');
+    }
+
+    // 入场：等字母差不多升好再落下（从别的页面切换过来时字母晚 150ms 开始）
+    measure();
+    setTimeout(function () {
+      measure();
+      falling = true; opacity = 0; y = -fs * .9; vy = 0; ang = Math.PI / 2;
+      draw(); dot.classList.add('dropped'); start();
+    }, root.classList.contains('nav-enter') ? 1000 : 850);
+    addEventListener('resize', measure);
+
+    // 交互
+    var px = 0, py = 0, pt = 0, has = false;
+    function poke(clientX, clientY, t) {
+      var pvx = 0, pvy = 0;
+      if (has && t > pt) { var dts = Math.max((t - pt) / 1000, 1 / 240); pvx = (clientX - px) / dts; pvy = (clientY - py) / dts; }
+      px = clientX; py = clientY; pt = t; has = true;
+      if (!dot.classList.contains('dropped')) return;
+      var r = dot.getBoundingClientRect();
+      var dx = r.left + r.width / 2 - clientX, dy = r.top + r.height / 2 - clientY, d = Math.hypot(dx, dy) || 1, R = fs * .22;
+      if (d > R) return;
+      var f = (1 - d / R) * (1 - d / R), sp = Math.hypot(pvx, pvy), cap = sp > fs * 4 ? fs * 4 / sp : 1;
+      vx += (pvx * .3 * cap + dx / d * fs * .5) * f; // 顺着划动方向带走，同时被轻轻推开
+      vy += (pvy * .3 * cap + dy / d * fs * .5) * f;
+      if (!falling) { var lim = fs * .3, m = Math.hypot(x, y); if (m > lim) { x *= lim / m; y *= lim / m; } }
+      start();
+    }
+    addEventListener('pointermove', function (e) { poke(e.clientX, e.clientY, e.timeStamp); }, { passive: true });
+    addEventListener('pointerdown', function (e) { has = false; poke(e.clientX, e.clientY, e.timeStamp); }, { passive: true });
+    addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t) poke(t.clientX, t.clientY, e.timeStamp); }, { passive: true });
     addEventListener('touchend', function () { has = false; }, { passive: true });
   });
 

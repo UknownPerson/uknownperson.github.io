@@ -26,30 +26,20 @@
 .hero-slot:nth-child(2) .hero-letter { animation-delay: 70ms; }
 .hero-slot:nth-child(3) .hero-letter { animation-delay: 140ms; }
 
-/* 圆点是字标墨里的一滴红墨：
-   入场时等字母升起后从上方滴落，落地压扁再回弹停稳；
-   之后和字一样会被手指或鼠标搅动，被带走、拉长，再像液滴一样弹回原位（脚本写 --dx/--dy/--a/--s） */
+/* 圆点是字标墨里的一滴红墨。入场和交互都由脚本按物理计算（见 site.js 的 dot）：
+   字母升起后它从上方落下，落地按冲击压扁、弹一下再回形；之后和字一样会被手指或鼠标搅动，再弹回原位。
+   脚本把整个形变写进 --t；没有脚本（减少动态效果、脚本失败）时它就静静待在原位 */
 .hero-dot {
   flex: none; /* 不能被压缩，否则会变成椭圆 */
   align-self: flex-end;
   width: 0.1em;
   height: 0.1em;
   margin: 0 0 0.11em 0.1em;
-  animation: drip 1100ms 900ms backwards;
 }
+.motion .hero-dot:not(.dropped) { visibility: hidden; }
 .hero-dot::before {
   content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--accent);
-  transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--a, 0rad)) scale(var(--s, 1), calc(1 / var(--s, 1))) rotate(calc(-1 * var(--a, 0rad)));
-}
-/* 滴落：拉长着加速落下，落地压扁（以底边为原点），回弹一下停稳 */
-@keyframes drip {
-  0% { transform: translateY(-1.6em) scale(.75, 1.35); opacity: 0; transform-origin: 50% 100%; animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
-  12% { opacity: 1; }
-  45% { transform: translateY(0) scale(.85, 1.2); transform-origin: 50% 100%; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
-  60% { transform: scale(1.45, .6); transform-origin: 50% 100%; animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
-  78% { transform: scale(.9, 1.12); transform-origin: 50% 100%; }
-  90% { transform: scale(1.04, .96); transform-origin: 50% 100%; }
-  100% { transform: none; transform-origin: 50% 100%; }
+  transform: var(--t, none);
 }
 @keyframes rise { from { transform: translateY(120%); } } /* 120%：k 的竖笔比行高长，100% 时顶端会从遮罩底部露出来 */
 
