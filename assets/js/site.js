@@ -333,7 +333,7 @@
       'void main(){ gl_Position = vec4(pos / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y; px = sa.x * D; gl_PointSize = px; alpha = sa.y; }',
       '#version 300 es\nprecision highp float; in float alpha; in float px; uniform vec3 C; uniform float Soft; out vec4 o;' +
       'void main(){ float r = length(gl_PointCoord - .5) * 2.;' +
-      ' float edge = Soft > .5 ? 1. : 1. - smoothstep(1. - 2.4 / px, 1., r);' +
+      ' float edge = 1. - smoothstep(1. - 2.4 / px, 1., r);' +
       ' float a = alpha * edge; o = vec4(C * a, a); }');
     if (!maskProg || !dotProg) return;
 
@@ -359,7 +359,7 @@
     gl.bindVertexArray(null);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    var host = word.parentNode, dpr = 1, W = 0, H = 0, cell = 2, ink = [0, 0, 0];
+    var host = word.parentNode, dpr = 1, W = 0, H = 0, cell = 2, fontPx = 300, ink = [0, 0, 0];
     var N = 0, cx, cy, hx, hy, x, y, vx, vy, al, wait, on, stir, seed, list = [], dotData, holeData;
 
     function inkColor() {
@@ -414,8 +414,9 @@
       });
 
       // 粒子：每颗占 cell×cell 个 CSS 像素，边长取整数个物理像素，方块之间严丝合缝
-      var px = Math.max(2, Math.round((W * H > 4e5 ? 2 : 1.5) * dpr)); // 每颗粒子的物理像素边长
+      var px = Math.max(2, Math.round((W * H > 4e5 ? 2 : 1.25) * dpr)); // 每颗粒子的物理像素边长；手机上字小，粒子也更细
       cell = px / dpr;
+      fontPx = parseFloat(getComputedStyle(letters[0]).fontSize) || 300; // 影响范围按字号算，手机上字小，范围也跟着小
       var img = g.getImageData(0, 0, mask.width, mask.height).data, mw = mask.width;
       var tmp = [];
       for (var by = 0; by + px <= mask.height; by += px) for (var bx = 0; bx + px <= mw; bx += px) {
@@ -509,7 +510,7 @@
     // 每个网格点被弹簧拉回原位，同时位移在相邻网格点之间慢慢扩散，整块字一起柔和地起伏、回弹一两下再停住。
     // 不用波动方程：那样会出现一圈圈细碎的波纹，看起来像信号干扰
     function wobble(speed) {
-      var i, j, v, n = gw * gh, e = 0, S2 = 2 * 60 * 60, RW = 170;
+      var i, j, v, n = gw * gh, e = 0, S2 = 2 * (fontPx * .15) * (fontPx * .15), RW = fontPx * .45;
       if (ptr.on && speed > .3) {
         var gain = .045 * Math.min(1, 12 / Math.max(speed, 1)); // 快划时字只被带动一点
         var i0 = Math.max(0, ((ptr.x - RW) / G) | 0), i1 = Math.min(gw - 1, ((ptr.x + RW) / G) | 0);
@@ -664,13 +665,13 @@
       var speed = Math.hypot(ptr.vx, ptr.vy);
       // 速度不同，影响不同：慢慢划，范围宽、力道柔，墨被整片带着走；快速划过，范围收窄、像刀一样只切开一道细痕
       var fast = Math.min(1, speed / 36);
-      var R = Math.max(30, cell * 30) * (1 - fast * .5), R2 = R * R, k, i;
+      var R = Math.max(18, fontPx * .15) * (1 - fast * .5), R2 = R * R, k, i;
       var cap = speed > 14 ? 14 / speed : 1; // 给粒子的冲量有上限，快划不会把一大片墨甩得很远
 
       // 1. 手指像搅进一池墨：附近的粒子被带着走（粘滞），同时被推开。
       //    鼠标停住不动时也一直在搅：周围的墨被持续推开、绕着它打转，停留处始终是一个翻涌的空洞
       if (ptr.on) {
-        var Rh = Math.max(40, cell * 22); // 停住时的作用范围
+        var Rh = Math.max(12, fontPx * .1); // 停住时的作用范围
         var RR = Math.max(R, Rh) * 1.6, RR2 = RR * RR;
         // 作用在这一帧手指划过的整条线段上，快划时留下连续的一道，而不是间隔的几个点
         var ax = ptr.x - ptr.vx, ay = ptr.y - ptr.vy, sl2 = ptr.vx * ptr.vx + ptr.vy * ptr.vy;
@@ -732,7 +733,7 @@
         var size = cell * (1.35 - move * (.55 + seed[k] * .25));
         dotData[n * 4] = x[k]; dotData[n * 4 + 1] = y[k]; dotData[n * 4 + 2] = size;
         dotData[n * 4 + 3] = (al[k] + (1 - al[k]) * Math.min(1, od / 4)) * show; // 字边缘的粒子原本半透明，离开后变成实心
-        holeData[n * 4] = cx[k]; holeData[n * 4 + 1] = cy[k]; holeData[n * 4 + 2] = cell; holeData[n * 4 + 3] = show;
+        holeData[n * 4] = cx[k]; holeData[n * 4 + 1] = cy[k]; holeData[n * 4 + 2] = cell * 2; holeData[n * 4 + 3] = show; // 缺口也是圆的，直径 2 格：相邻缺口充分重叠，中间不会漏出网格状的残影；边缘是圆弧，和粒子的形状一致
         n++;
       }
       list = next;
