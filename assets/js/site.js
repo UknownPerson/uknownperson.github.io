@@ -443,10 +443,21 @@
       ink = [c[0] / 255, c[1] / 255, c[2] / 255];
     }
 
+    // 画布依赖的尺寸和位置。窗口尺寸变了但这些都没变（例如 iPhone 地址栏收起、展开，或页内切换回首页时
+    // 浏览器多发的一次 resize）就不用重建：重建要重新读一遍字形像素，会卡一下
+    var built = '';
+    function layoutKey() {
+      var r = word.getBoundingClientRect(), hr = host.getBoundingClientRect();
+      return [Math.min(window.devicePixelRatio || 1, 3), r.width, r.height, r.left, r.top + scrollY, r.left - hr.left, r.top - hr.top,
+        getComputedStyle(letters[0]).fontSize].map(function (v) { return typeof v === 'number' ? v.toFixed(2) : v; }).join();
+    }
+    function rebuild() { if (ready && layoutKey() !== built) setup(); }
+
     function setup() {
       dpr = Math.min(window.devicePixelRatio || 1, 3);
       var r = word.getBoundingClientRect(), hr = host.getBoundingClientRect();
       if (!r.width) return false;
+      built = layoutKey();
       W = Math.ceil(r.width + PAD * 2); H = Math.ceil(r.height + PAD * 2);
       // 画布左上角对齐到整数个物理像素，否则字的边缘会和真实文字错开半个像素
       var sx = Math.round((r.left - PAD) * dpr) / dpr, sy = Math.round((r.top - PAD) * dpr) / dpr;
@@ -460,7 +471,8 @@
       // 入场动画进行中也能量：从量到的位置里减掉字母此刻的上下偏移，就是它静止时的位置
       var mask = document.createElement('canvas');
       mask.width = cv.width; mask.height = cv.height;
-      var g = mask.getContext('2d');
+      // 这几张画布要读回像素：willReadFrequently 让它们留在内存里画，读的时候不用从显卡拷回来
+      var g = mask.getContext('2d', { willReadFrequently: true });
       g.scale(dpr, dpr);
       var lettersImg = [];
       slots.fill(0);
@@ -474,12 +486,19 @@
         var baseline = probe.getBoundingClientRect().top - offs[n] - r.top + PAD + shiftY;
         probe.remove();
         var one = document.createElement('canvas'); one.width = cv.width; one.height = cv.height;
-        var og = one.getContext('2d'); og.scale(dpr, dpr);
+        var og = one.getContext('2d', { willReadFrequently: true }); og.scale(dpr, dpr);
         og.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; og.textBaseline = 'alphabetic';
-        og.fillText(el.textContent, lr.left - r.left + PAD + shiftX, baseline);
+        var tx = lr.left - r.left + PAD + shiftX;
+        og.fillText(el.textContent, tx, baseline);
         gl.activeTexture(gl.TEXTURE0 + [0, 2, 3][n]); gl.bindTexture(gl.TEXTURE_2D, texMasks[n]);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, one);
-        lettersImg[n] = og.getImageData(0, 0, one.width, one.height).data;
+        // 只读回字形墨迹所在的那一块（外面全是空白），不读整张画布
+        var tm = og.measureText(el.textContent), bx0 = 0, by0 = 0, bx1 = one.width, by1 = one.height;
+        if (tm.actualBoundingBoxAscent != null) {
+          bx0 = Math.max(0, Math.floor((tx - tm.actualBoundingBoxLeft) * dpr) - 4); bx1 = Math.min(one.width, Math.ceil((tx + tm.actualBoundingBoxRight) * dpr) + 4);
+          by0 = Math.max(0, Math.floor((baseline - tm.actualBoundingBoxAscent) * dpr) - 4); by1 = Math.min(one.height, Math.ceil((baseline + tm.actualBoundingBoxDescent) * dpr) + 4);
+        }
+        lettersImg[n] = bx1 > bx0 && by1 > by0 ? { x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0, d: og.getImageData(bx0, by0, bx1 - bx0, by1 - by0).data } : null;
         // 槽：字母只在这里面显示（页面上每个字母在自己的槽里被裁切）
         var x0 = sr.left - r.left + PAD + shiftX, y0 = sr.top - r.top + PAD + shiftY;
         slots[n * 4] = x0 / W; slots[n * 4 + 1] = y0 / H; slots[n * 4 + 2] = (x0 + sr.width) / W; slots[n * 4 + 3] = (y0 + sr.height) / H;
@@ -500,8 +519,13 @@
         for (var j = 0; j < px; j++) for (var i = 0; i < px; i++) sum += img[((by + j) * mw + bx + i) * 4 + 3];
         if (sum > 0) {
           // 这颗粒子属于哪个字母：看块中心在哪个字母的遮罩里最实
-          var ci = ((by + (px >> 1)) * mw + bx + (px >> 1)) * 4 + 3, best = 0, bi = 0;
-          for (var t2 = 0; t2 < lettersImg.length; t2++) if (lettersImg[t2] && lettersImg[t2][ci] > best) { best = lettersImg[t2][ci]; bi = t2; }
+          var ccx = bx + (px >> 1), ccy = by + (px >> 1), best = 0, bi = 0;
+          for (var t2 = 0; t2 < lettersImg.length; t2++) {
+            var li2 = lettersImg[t2], lx = ccx - (li2 ? li2.x : 0), ly = ccy - (li2 ? li2.y : 0);
+            if (!li2 || lx < 0 || ly < 0 || lx >= li2.w || ly >= li2.h) continue;
+            var av = li2.d[(ly * li2.w + lx) * 4 + 3];
+            if (av > best) { best = av; bi = t2; }
+          }
           tmp.push(bx / dpr + cell / 2, by / dpr + cell / 2, sum / (px * px * 255), bi);
         }
       }
@@ -686,6 +710,8 @@
     var running = false, ready = false, t = 0;
     var pending = null; // 接管之前鼠标或手指的最后位置，接管后立即生效
     function track(clientX, clientY) {
+      // 首页不在显示（页内切到了文章列表或文章）：不响应，免得鼠标停在原来字标的位置时看不见的画布一直逐帧计算
+      if (word.closest('[inert]')) { ptr.on = false; pending = null; return; }
       if (!ready) {
         pending = [clientX, clientY];
         return;
@@ -843,11 +869,15 @@
     var fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
     fontsReady.then(function () { return document.fonts && document.fonts.load ? document.fonts.load(getComputedStyle(letters[0]).fontWeight + ' 100px ' + getComputedStyle(letters[0]).fontFamily) : null; })
       .catch(function () {})
-      .then(function () { requestAnimationFrame(activate); });
+      .then(function () {
+        // 直接打开文章列表时首页藏着：等页面空闲了再准备，不和列表的进场动画抢时间
+        if (word.closest('[inert]')) (window.requestIdleCallback || function (fn) { return setTimeout(fn, 800); })(activate, { timeout: 1500 });
+        else requestAnimationFrame(activate);
+      });
     // 从浏览器缓存里恢复页面（后退、前进）时重新量一次位置
-    addEventListener('pageshow', function (e) { if (e.persisted && ready) setup(); });
+    addEventListener('pageshow', function (e) { if (e.persisted) rebuild(); });
     var resizeTimer;
-    addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if (ready) setup(); }, 150); });
+    addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(rebuild, 150); });
     // 明暗切换后换颜色
     new MutationObserver(function () { if (ready) { inkColor(); if (!running) render(0); } }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   });
