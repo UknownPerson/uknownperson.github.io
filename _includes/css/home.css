@@ -28,7 +28,7 @@
 
 @keyframes rise { from { transform: translateY(120%); } } /* 120%：k 的竖笔比行高长，100% 时顶端会从遮罩底部露出来 */
 
-/* 液体墨：脚本在字上盖一层画布，静止时与文字逐像素重合；鼠标或手指划过，墨被搅动、拉丝、溅开，再慢慢流回字形 */
+/* 粒子字：脚本在字上盖一层画布，静止时与文字逐像素重合；鼠标或手指划过，字散成细粉，再流回原位 */
 .hero { position: relative; }
 .hero-name.is-liquid .hero-letter { color: transparent; }
 .hero-liquid { position: absolute; z-index: 1; pointer-events: none; }
