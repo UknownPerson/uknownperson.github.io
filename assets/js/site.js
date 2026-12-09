@@ -407,7 +407,10 @@
       vx = new Float32Array(N); vy = new Float32Array(N); al = new Float32Array(N); wait = new Float32Array(N);
       on = new Uint8Array(N); seed = new Float32Array(N); list = [];
       for (var k = 0; k < N; k++) {
-        hx[k] = x[k] = tmp[k * 3]; hy[k] = y[k] = tmp[k * 3 + 1]; al[k] = tmp[k * 3 + 2]; seed[k] = Math.random();
+        // 原位在格子里随机错开：粒子不排成整齐的网格，流动时就不会出现横竖条纹
+        hx[k] = x[k] = tmp[k * 3] + (Math.random() - .5) * cell * .9;
+        hy[k] = y[k] = tmp[k * 3 + 1] + (Math.random() - .5) * cell * .9;
+        al[k] = tmp[k * 3 + 2]; seed[k] = Math.random();
       }
       dotData = new Float32Array(N * 4); holeData = new Float32Array(N * 4);
       gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf); gl.bufferData(gl.ARRAY_BUFFER, dotData.byteLength, gl.DYNAMIC_DRAW);
@@ -479,15 +482,35 @@
     addEventListener('touchend', function () { ptr.on = false; }, { passive: true });
     document.addEventListener('pointerleave', function () { ptr.on = false; });
 
-    // 粘滞：速度摊到粗网格上求平均，每颗粒子向周围的平均速度靠拢，整团粒子像黏稠的液体一起流动
-    var VC = 14, avx, avy, an, VW, VH;
+    // 粘滞：每颗粒子的速度按双线性权重摊到周围 4 个网格点上，再按同样的权重取回平均速度，向它靠拢。
+    // 权重是连续的，相邻粒子的平均速度平滑过渡，不会按格子分成一块块整体移动
+    var VC = 16, avx, avy, an, VW, VH;
     function viscosity() {
-      VW = Math.ceil(W / VC) + 1; VH = Math.ceil(H / VC) + 1;
+      VW = Math.ceil(W / VC) + 2; VH = Math.ceil(H / VC) + 2;
       if (!avx || avx.length !== VW * VH) { avx = new Float32Array(VW * VH); avy = new Float32Array(VW * VH); an = new Float32Array(VW * VH); }
       avx.fill(0); avy.fill(0); an.fill(0);
-      var i, k, c;
-      for (i = 0; i < list.length; i++) { k = list[i]; c = Math.min(VH - 1, Math.max(0, y[k] / VC | 0)) * VW + Math.min(VW - 1, Math.max(0, x[k] / VC | 0)); avx[c] += vx[k]; avy[c] += vy[k]; an[c]++; }
-      for (i = 0; i < list.length; i++) { k = list[i]; c = Math.min(VH - 1, Math.max(0, y[k] / VC | 0)) * VW + Math.min(VW - 1, Math.max(0, x[k] / VC | 0)); if (an[c] > 1) { vx[k] += (avx[c] / an[c] - vx[k]) * .3; vy[k] += (avy[c] / an[c] - vy[k]) * .3; } }
+      var i, k, gx, gy, ix, iy, fx, fy, c, w00, w10, w01, w11;
+      for (i = 0; i < list.length; i++) {
+        k = list[i];
+        gx = Math.min(Math.max(x[k] / VC, 0), VW - 2.001); gy = Math.min(Math.max(y[k] / VC, 0), VH - 2.001);
+        ix = gx | 0; iy = gy | 0; fx = gx - ix; fy = gy - iy; c = iy * VW + ix;
+        w00 = (1 - fx) * (1 - fy); w10 = fx * (1 - fy); w01 = (1 - fx) * fy; w11 = fx * fy;
+        avx[c] += vx[k] * w00; avx[c + 1] += vx[k] * w10; avx[c + VW] += vx[k] * w01; avx[c + VW + 1] += vx[k] * w11;
+        avy[c] += vy[k] * w00; avy[c + 1] += vy[k] * w10; avy[c + VW] += vy[k] * w01; avy[c + VW + 1] += vy[k] * w11;
+        an[c] += w00; an[c + 1] += w10; an[c + VW] += w01; an[c + VW + 1] += w11;
+      }
+      for (i = 0; i < list.length; i++) {
+        k = list[i];
+        gx = Math.min(Math.max(x[k] / VC, 0), VW - 2.001); gy = Math.min(Math.max(y[k] / VC, 0), VH - 2.001);
+        ix = gx | 0; iy = gy | 0; fx = gx - ix; fy = gy - iy; c = iy * VW + ix;
+        w00 = (1 - fx) * (1 - fy); w10 = fx * (1 - fy); w01 = (1 - fx) * fy; w11 = fx * fy;
+        var sx = 0, sy = 0, sw = 0;
+        if (an[c]) { sx += avx[c] / an[c] * w00; sy += avy[c] / an[c] * w00; sw += w00; }
+        if (an[c + 1]) { sx += avx[c + 1] / an[c + 1] * w10; sy += avy[c + 1] / an[c + 1] * w10; sw += w10; }
+        if (an[c + VW]) { sx += avx[c + VW] / an[c + VW] * w01; sy += avy[c + VW] / an[c + VW] * w01; sw += w01; }
+        if (an[c + VW + 1]) { sx += avx[c + VW + 1] / an[c + VW + 1] * w11; sy += avy[c + VW + 1] / an[c + VW + 1] * w11; sw += w11; }
+        if (sw > 0) { vx[k] += (sx / sw - vx[k]) * .25; vy[k] += (sy / sw - vy[k]) * .25; }
+      }
     }
 
     function step() {
@@ -527,12 +550,12 @@
           x[k] = hx[k]; y[k] = hy[k]; vx[k] = vy[k] = 0; on[k] = 0; continue;
         }
         next.push(k);
-        // 圆点：靠近原位时直径约 1.5 格，相邻圆点互相盖住，看不出缝；流动起来逐渐缩成细小的圆粒
+        // 圆点：靠近原位时直径约 2 格，相邻圆点互相盖住，看起来是连成一片的墨；流得越远越缩成细小的圆粒
         var sp = Math.sqrt(vx[k] * vx[k] + vy[k] * vy[k]);
-        var move = Math.min(1, od / 8 + sp * .15);
-        var size = cell * (1.6 - move * (.7 + seed[k] * .35));
+        var move = Math.min(1, od / 26 + sp * .05); // 只挪了一点的墨仍是连成一片的，飞远了才变成细粒
+        var size = cell * (2.2 - move * (1.45 + seed[k] * .35));
         dotData[n * 4] = x[k]; dotData[n * 4 + 1] = y[k]; dotData[n * 4 + 2] = size; dotData[n * 4 + 3] = al[k];
-        holeData[n * 4] = hx[k]; holeData[n * 4 + 1] = hy[k]; holeData[n * 4 + 2] = cell * 2.1; holeData[n * 4 + 3] = move;
+        holeData[n * 4] = hx[k]; holeData[n * 4 + 1] = hy[k]; holeData[n * 4 + 2] = cell * 2.1; holeData[n * 4 + 3] = Math.min(1, od / 3);
         n++;
       }
       list = next;
