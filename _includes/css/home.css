@@ -26,25 +26,30 @@
 .hero-slot:nth-child(2) .hero-letter { animation-delay: 70ms; }
 .hero-slot:nth-child(3) .hero-letter { animation-delay: 140ms; }
 
+/* 圆点是字标墨里的一滴红墨：
+   入场时等字母升起后从上方滴落，落地压扁再回弹停稳；
+   之后和字一样会被手指或鼠标搅动，被带走、拉长，再像液滴一样弹回原位（脚本写 --dx/--dy/--a/--s） */
 .hero-dot {
   flex: none; /* 不能被压缩，否则会变成椭圆 */
   align-self: flex-end;
   width: 0.1em;
   height: 0.1em;
-  margin: 0 0 0.11em 0.04em;
-  animation: pop 900ms var(--ease-out) 700ms backwards;
+  margin: 0 0 0.11em 0.1em;
+  animation: drip 1100ms 900ms backwards;
 }
-/* 外壳负责入场，里面的圆负责悬停跳动，两个动画互不覆盖 */
-.hero-dot::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--accent); transform-origin: 50% 100%; }
-/* 跳动由脚本加 .hop 触发，跳完才移除：移开鼠标不会让它半空中瞬间归位，划过时也不会反复重启 */
-.hero-dot.hop::before { animation: hop 760ms; }
-@keyframes pop { from { transform: scale(0); opacity: 0; } }
-/* 跳一下：先压低蓄力，弹起时拉长，落地压扁，再回弹一点点停稳。以底边为原点缩放，看起来是真的踩在地上 */
-@keyframes hop {
-  14% { transform: scale(1.18, .82); animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
-  48% { transform: translateY(-0.4em) scale(.9, 1.12); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
-  70% { transform: translateY(0) scale(1.2, .8); animation-timing-function: ease-out; }
-  84% { transform: scale(.95, 1.05); }
+.hero-dot::before {
+  content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--accent);
+  transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--a, 0rad)) scale(var(--s, 1), calc(1 / var(--s, 1))) rotate(calc(-1 * var(--a, 0rad)));
+}
+/* 滴落：拉长着加速落下，落地压扁（以底边为原点），回弹一下停稳 */
+@keyframes drip {
+  0% { transform: translateY(-1.6em) scale(.75, 1.35); opacity: 0; transform-origin: 50% 100%; animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  12% { opacity: 1; }
+  45% { transform: translateY(0) scale(.85, 1.2); transform-origin: 50% 100%; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  60% { transform: scale(1.45, .6); transform-origin: 50% 100%; animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
+  78% { transform: scale(.9, 1.12); transform-origin: 50% 100%; }
+  90% { transform: scale(1.04, .96); transform-origin: 50% 100%; }
+  100% { transform: none; transform-origin: 50% 100%; }
 }
 @keyframes rise { from { transform: translateY(120%); } } /* 120%：k 的竖笔比行高长，100% 时顶端会从遮罩底部露出来 */
 

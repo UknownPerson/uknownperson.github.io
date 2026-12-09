@@ -772,25 +772,49 @@
   });
 
   /* ============================== 首页圆点 ==============================
-   * 鼠标移进字标、或在手机上点到字标时，圆点跳一下。
-   * 一次跳完整再接受下一次：跳的途中不会被重启，移开鼠标也不会让它半空中瞬间落回；
-   * 入场还没结束时不跳，避免和弹出动画叠在一起。
+   * 圆点是一滴红墨，和字一样能被搅动：手指或鼠标划过它附近时，它被顺着划动的方向带走、
+   * 沿运动方向拉长，再被弹簧拉回原位，落定前轻轻晃两下。只在有位移时逐帧计算，静止后停止。
    */
   run('dot', function () {
     var word = document.querySelector('.hero-name'), dot = word && word.querySelector('.hero-dot');
     if (!dot || reduceMotion) return;
-    var last = 0;
-    function hop() {
-      if (dot.classList.contains('hop')) return;
-      if (dot.getAnimations && dot.getAnimations().some(function (a) { return a.playState === 'running'; })) return; // 还在弹出
-      if (Date.now() - last < 250) return; // 刚落地，稍等一下再跳，连续划过时不会显得抽搐
-      dot.classList.add('hop');
+    var x = 0, y = 0, vx = 0, vy = 0, running = false, px = 0, py = 0, pvx = 0, pvy = 0, has = false;
+    function size() { return parseFloat(getComputedStyle(word).fontSize) || 300; }
+    function entering() { return dot.getAnimations && dot.getAnimations().some(function (a) { return a.playState === 'running'; }); }
+    function poke(clientX, clientY) {
+      if (has) { pvx = clientX - px; pvy = clientY - py; }
+      px = clientX; py = clientY; has = true;
+      if (entering()) return;
+      var r = dot.getBoundingClientRect(), fs = size();
+      var cx = r.left + r.width / 2 + x, cy = r.top + r.height / 2 + y;
+      var dx = cx - clientX, dy = cy - clientY, d = Math.hypot(dx, dy) || 1, R = fs * .22;
+      if (d > R) return;
+      var f = (1 - d / R) * (1 - d / R), sp = Math.hypot(pvx, pvy), cap = sp > 30 ? 30 / sp : 1;
+      vx += (pvx * .35 * cap + dx / d * 2.2) * f; // 顺着划动方向带走，同时被轻轻推开
+      vy += (pvy * .35 * cap + dy / d * 2.2) * f;
+      if (!running) { running = true; requestAnimationFrame(step); }
     }
-    dot.addEventListener('animationend', function (e) {
-      if (e.animationName === 'hop') { dot.classList.remove('hop'); last = Date.now(); }
-    });
-    word.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') hop(); });
-    word.addEventListener('pointerdown', hop);
+    function step() {
+      var lim = size() * .3;
+      vx = (vx - x * .07) * .86; vy = (vy - y * .07) * .86; // 弹簧 + 阻尼：回原位时略微过冲，像液滴一样晃两下
+      x += vx; y += vy;
+      var d = Math.hypot(x, y); if (d > lim) { x *= lim / d; y *= lim / d; }
+      var sp = Math.hypot(vx, vy), s = 1 + Math.min(sp * .035, .6); // 越快拉得越长
+      dot.style.setProperty('--dx', x.toFixed(2) + 'px');
+      dot.style.setProperty('--dy', y.toFixed(2) + 'px');
+      dot.style.setProperty('--a', (sp > .05 ? Math.atan2(vy, vx) : 0).toFixed(3) + 'rad');
+      dot.style.setProperty('--s', s.toFixed(3));
+      if (Math.abs(x) + Math.abs(y) + sp < .05) {
+        x = y = vx = vy = 0; running = false;
+        ['--dx', '--dy', '--a', '--s'].forEach(function (k) { dot.style.removeProperty(k); });
+        return;
+      }
+      requestAnimationFrame(step);
+    }
+    addEventListener('pointermove', function (e) { poke(e.clientX, e.clientY); }, { passive: true });
+    addEventListener('pointerdown', function (e) { has = false; poke(e.clientX, e.clientY); }, { passive: true });
+    addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t) poke(t.clientX, t.clientY); }, { passive: true });
+    addEventListener('touchend', function () { has = false; }, { passive: true });
   });
 
   /* ============================== 阅读进度 ============================== */
