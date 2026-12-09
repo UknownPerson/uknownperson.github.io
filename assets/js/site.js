@@ -1708,8 +1708,25 @@
       return { anims: anims, ghosts: ghosts, hidden: hidden, plan: plan.sort() };
     }
 
+    // 替身和真字标的交接：替身是 DOM 文字，首页大字是粒子画布里的文字（另一套光栅化：像素对齐、抗锯齿、字距取整都略有不同），
+    // 在终点硬换会看到字形微微一变（高分屏上边缘错开一个物理像素、抗锯齿不同）。所以交接放在飞行的后半段，和飞行一起播完：
+    // 真字标（一直在终点位置，只是被藏着）先淡入，替身此时还完全不透明，字形中间始终是满墨；真字标完全显现后替身再淡出，
+    // 在落定的那一刻正好消失。全程只改 opacity（合成线程），落定时不再有“停住再换”的一步
+    var HAND = { inA: .4, inB: .7, outA: .7 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→1 淡出
+    function handoff(flyer, to, sp) {
+      var T = sp.T, out = [];
+      var real = isHome(to) ? [to.querySelector('.hero-word'), to.querySelector('.hero-liquid') || document.querySelector('.hero-liquid')] : [wordmark];
+      real.forEach(function (r) {
+        if (!r || !r.animate) return;
+        // visibility 也写进关键帧：飞行中真字标被 .brand-flying 藏着，这里让它在淡入期间（以及之前的透明期）算作可见
+        out.push(r.animate([{ opacity: 0, visibility: 'visible' }, { opacity: 1, visibility: 'visible' }],
+          { delay: T * HAND.inA, duration: T * (HAND.inB - HAND.inA), easing: 'linear', fill: 'both' }));
+      });
+      if (flyer.el.animate) out.push(flyer.el.animate([{ opacity: 1 }, { opacity: 0 }], { delay: T * HAND.outA, duration: T * (1 - HAND.outA), easing: 'linear', fill: 'both' }));
+      return out;
+    }
+
     function start(to, sTo) {
-      dropFading(); // 上一次交接的替身还在淡出：直接拿掉（它已经和真字标几乎重合）
       if (window.__theme) window.__theme.finish(); // 墨滴进行中：先让它直接落定，再切换页面
       var old = fx;
       var from = old ? old.to : current; // 从哪儿出发：静止时是当前视图，途中是上一次要去的地方（和等它播完再点一样）
@@ -1823,7 +1840,7 @@
           { offset: 1, opacity: 1, transform: ty(fb) }
         ], opts));
       }
-      if (flyer) anims = anims.concat(flyer.anims);
+      if (flyer) anims = anims.concat(flyer.anims, handoff(flyer, to, sp));
       if (dotFly) anims.push(dotFly.anim);
       anims = anims.concat(mo.anims);
       root.classList.add('scroll-hold'); // 切换途中页面不能滚（见下面 hold）
@@ -1884,40 +1901,13 @@
       return ps[i];
     }
 
-    // 替身和真字标的交接：替身是 DOM 文字，首页大字是粒子画布里的文字（另一套光栅化：像素对齐、抗锯齿、字距取整都略有不同），
-    // 同一帧硬换会看到字形微微一变（边缘错开一个物理像素、粗细差一点）。所以不硬换：替身先停在终点，真字标在它下面淡入（替身完全不透明，
-    // 字形中间始终是满墨，只有边缘那一圈差别渐渐出现），再把替身淡出。两段各一百多毫秒，差别被摊成每帧几级灰度的变化
-    var HAND_IN = 120, HAND_OUT = 120, fading = null;
-    function dropFading() {
-      if (!fading) return;
-      var f = fading; fading = null;
-      f.anims.forEach(function (x) { x.cancel(); });
-      f.flyer.anims.forEach(function (x) { x.cancel(); });
-      f.flyer.el.remove();
-    }
-    function handOff(flyer, real) {
-      dropFading();
-      var el = flyer.el;
-      if (!el.animate) { el.remove(); return; }
-      var anims = real.filter(Boolean).map(function (r) { return r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: HAND_IN, easing: 'linear', fill: 'backwards' }); });
-      var out = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: HAND_OUT, delay: HAND_IN, easing: 'linear', fill: 'both' });
-      anims.push(out);
-      fading = { flyer: flyer, anims: anims };
-      out.onfinish = function () { if (fading && fading.anims === anims) dropFading(); };
-    }
-
     // 停在目的地：撤掉所有动画，把页面整理成那个视图的静止状态
     function settle(keep, scroll) {
       var state = fx;
       fx = null;
       if (state) {
-        var fa = state.flyer ? state.flyer.anims : [];
-        state.anims.forEach(function (a) { if (fa.indexOf(a) < 0) a.cancel(); }); // 替身的动画留着（fill: both 停在终点），等交接完再一起撤
-        if (state.flyer) {
-          // 真字标：首页是大字（字母和粒子画布），其他页面是顶栏小字标
-          var real = isHome(keep) ? [keep.querySelector('.hero-word'), keep.querySelector('.hero-liquid') || document.querySelector('.hero-liquid')] : [wordmark];
-          handOff(state.flyer, real);
-        }
+        state.anims.forEach(function (a) { a.cancel(); });
+        if (state.flyer) state.flyer.el.remove();
         state.ghosts.forEach(function (g) { g.el.remove(); });
         state.hidden.forEach(function (el) { el.classList.remove('morph-src'); });
       }
