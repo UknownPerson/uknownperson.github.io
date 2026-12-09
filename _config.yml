@@ -21,3 +21,4 @@ plugins:
 exclude:
   - README.md
   - LICENSE
+  - scripts
