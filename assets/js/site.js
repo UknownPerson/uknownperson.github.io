@@ -350,7 +350,7 @@
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     var host = word.parentNode, dpr = 1, W = 0, H = 0, cell = 2, ink = [0, 0, 0];
-    var N = 0, hx, hy, x, y, vx, vy, al, wait, on, seed, list = [], dotData, holeData;
+    var N = 0, hx, hy, x, y, vx, vy, al, wait, on, stir, seed, list = [], dotData, holeData;
 
     function inkColor() {
       var c = getComputedStyle(word).color.match(/[\d.]+/g) || [0, 0, 0];
@@ -405,7 +405,7 @@
       N = tmp.length / 3;
       hx = new Float32Array(N); hy = new Float32Array(N); x = new Float32Array(N); y = new Float32Array(N);
       vx = new Float32Array(N); vy = new Float32Array(N); al = new Float32Array(N); wait = new Float32Array(N);
-      on = new Uint8Array(N); seed = new Float32Array(N); list = [];
+      on = new Uint8Array(N); stir = new Uint8Array(N); seed = new Float32Array(N); list = [];
       for (var k = 0; k < N; k++) {
         // 原位在格子里随机错开：粒子不排成整齐的网格，流动时就不会出现横竖条纹
         hx[k] = x[k] = tmp[k * 3] + (Math.random() - .5) * cell * .9;
@@ -539,7 +539,9 @@
           if (!f && !h) continue;
           vx[k] += (ptr.vx * f * .5 + dx / d * (f * .35 + h * .32) - dy / d * h * .22 + (Math.random() - .5) * h * .3) * m;
           vy[k] += (ptr.vy * f * .5 + dy / d * (f * .35 + h * .32) + dx / d * h * .22 + (Math.random() - .5) * h * .3) * m;
-          if (!on[k]) { on[k] = 1; list.push(k); wait[k] = 0; x[k] += (Math.random() - .5) * cell; y[k] += (Math.random() - .5) * cell; vx[k] += (Math.random() - .5) * .8; vy[k] += (Math.random() - .5) * .8; } // 离开原位时错开一点，不留整齐的网格
+          if (!on[k]) { on[k] = 1; list.push(k); vx[k] += (Math.random() - .5) * .8; vy[k] += (Math.random() - .5) * .8; }
+          wait[k] = 0;   // 还在被搅动的粒子不计时，不会被强制归位
+          stir[k] = 2;   // 这一帧和下一帧内不允许落位，避免停在边界的粒子反复“落位—被推开”而跳动
         }
       }
 
@@ -553,7 +555,8 @@
         vy[k] = (vy[k] + oy * pull + Math.min(od / 40, 1) * .06) * .9;
         x[k] += vx[k]; y[k] += vy[k];
         wait[k]++;
-        if ((od < .5 && vx[k] * vx[k] + vy[k] * vy[k] < .04) || wait[k] > 420) {
+        if (stir[k]) stir[k]--;
+        else if ((od < .5 && vx[k] * vx[k] + vy[k] * vy[k] < .04) || wait[k] > 420) {
           x[k] = hx[k]; y[k] = hy[k]; vx[k] = vy[k] = 0; on[k] = 0; continue;
         }
         next.push(k);
