@@ -1127,7 +1127,9 @@
       if (!r.width || r.top < headerBottom() - 1 || r.bottom > innerHeight + 1) return null;
       var f = parseFloat(getComputedStyle(letters[0]).fontSize);
       var xs = Array.prototype.map.call(letters, function (el) { return el.getBoundingClientRect().left; });
-      return { xs: xs, chars: Array.prototype.map.call(letters, function (el) { return el.textContent; }), base: baseline(letters[0]), f: f };
+      // 每个字母能露出来的右边界：槽会把超出的部分裁掉（k 的斜腿比它的字宽长，伸进 n 的位置，在大字里被槽裁平）
+      var clip = Array.prototype.map.call(letters, function (el) { return el.parentNode.getBoundingClientRect().right; });
+      return { xs: xs, clip: clip, chars: Array.prototype.map.call(letters, function (el) { return el.textContent; }), base: baseline(letters[0]), f: f };
     }
     function wordmarkBox() {
       if (!wordmark) return null;
@@ -1144,8 +1146,26 @@
       return { xs: xs, chars: chars, base: baseline(wordmark), f: f };
     }
     var lift = null; // 替身行高为 1 时，基线离顶边的距离 / 字号
-    function frame(box, i) {
-      return { transform: 'translate(' + box.xs[i].toFixed(2) + 'px,' + (box.base - lift * box.f).toFixed(2) + 'px)', fontSize: box.f.toFixed(2) + 'px' };
+    var inkLeft = {}; // 每个字母墨迹左缘离起笔点的距离 / 字号
+    function measureInk(sp) {
+      var c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(sp);
+      c.font = cs.fontStyle + ' ' + cs.fontWeight + ' 1000px ' + cs.fontFamily;
+      return function (ch) {
+        if (!(ch in inkLeft)) inkLeft[ch] = -c.measureText(ch).actualBoundingBoxLeft / 1000;
+        return inkLeft[ch];
+      };
+    }
+    // 替身字母的可见宽度：不能超过下一个字母墨迹的左缘（k 的斜腿伸出字宽，不裁的话途中会压进 n），
+    // 大字那头再按槽的裁切。两头都按真实样子裁，宽度、位置、字号又都随进度线性变化，k 和 n 之间的空隙从头到尾不会变成负的，落地时也没有东西突然消失
+    function widths(box, ink) {
+      return box.xs.map(function (x, i) {
+        var w = box.clip ? box.clip[i] - x : box.f * 2;
+        if (i + 1 < box.xs.length) w = Math.min(w, box.xs[i + 1] + ink(box.chars[i + 1]) * box.f - x);
+        return Math.max(w, 0);
+      });
+    }
+    function frame(box, i, w) {
+      return { transform: 'translate(' + box.xs[i].toFixed(2) + 'px,' + (box.base - lift * box.f).toFixed(2) + 'px)', fontSize: box.f.toFixed(2) + 'px', width: w[i].toFixed(2) + 'px' };
     }
     function makeFlyer(from, to, opts) {
       if (from.chars.join('') !== to.chars.join('')) return null;
@@ -1162,7 +1182,8 @@
       document.body.appendChild(el);
       // 在 1000px 字号下量：基线位置会取整到像素，100px 下量的比例放大到首页大字（400px 以上）会差 2~3px
       if (lift === null) { var sp0 = el.firstChild; sp0.style.fontSize = '1000px'; lift = (baseline(sp0) - sp0.getBoundingClientRect().top) / 1000; sp0.style.fontSize = ''; }
-      Array.prototype.forEach.call(el.children, function (sp, i) { anims.push(sp.animate([frame(from, i), frame(to, i)], opts)); });
+      var ink = measureInk(el.firstChild), wa = widths(from, ink), wb = widths(to, ink);
+      Array.prototype.forEach.call(el.children, function (sp, i) { anims.push(sp.animate([frame(from, i, wa), frame(to, i, wb)], opts)); });
       return { el: el, anims: anims };
     }
 

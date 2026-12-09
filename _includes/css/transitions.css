@@ -95,6 +95,8 @@
   pointer-events: none;
   will-change: transform;
 }
+/* 飞行中的单个字母：右边按 site.js 算的宽度裁掉（k 的斜腿伸出字宽），上下不裁 */
+.brand-flyer-group > .brand-flyer { overflow: hidden; overflow: clip visible; }
 /* 替身在飞的时候，真正的大字（粒子画布）和顶栏小字标都先藏起来 */
 /* 两个视图共有的文章标题、日期、摘要、小标题：替身从旧位置移到新位置，真元素在过程中藏起来。层级低于顶栏，滑到顶栏下面会被盖住 */
 .morph-ghost {
