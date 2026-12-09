@@ -35,6 +35,8 @@
   width: 0.1em;
   height: 0.1em;
   margin: 0 0 0.11em 0.1em;
+  position: relative;
+  z-index: 2; /* 在粒子字画布（z-index: 1）之上：被搅开的墨不会盖住圆点，圆点被带到字上时也压在字上面 */
 }
 .motion .hero-dot:not(.dropped) { visibility: hidden; }
 .hero-dot::before {
