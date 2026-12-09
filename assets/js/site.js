@@ -1318,8 +1318,18 @@
         return Math.max(w, 0);
       });
     }
-    function frame(box, i, w) {
-      return { transform: 'translate(' + box.xs[i].toFixed(2) + 'px,' + (box.base - lift * box.f).toFixed(2) + 'px)', fontSize: box.f.toFixed(2) + 'px', width: w[i].toFixed(2) + 'px' };
+    // 字号不再逐帧变：替身按两头中较大的字号排好版，飞行时只用 transform 缩放（合成线程完成，不触发文字重排和布局）。
+    // 位置、字号、裁切宽度仍然随进度线性变化，所以中间补若干关键帧，和原来逐帧改 fontSize/width 的画面一致
+    var FLY_STEPS = 16;
+    function flyFrames(from, to, i, wa, wb, F) {
+      var K = [];
+      for (var n = 0; n <= FLY_STEPS; n++) {
+        var p = n / FLY_STEPS, f = from.f + (to.f - from.f) * p, k = f / F;
+        var x = from.xs[i] + (to.xs[i] - from.xs[i]) * p, y = (from.base - lift * from.f) + ((to.base - lift * to.f) - (from.base - lift * from.f)) * p;
+        var w = wa[i] + (wb[i] - wa[i]) * p;
+        K.push({ offset: p, transform: 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + k.toFixed(5) + ')', width: (w / k).toFixed(2) + 'px' });
+      }
+      return K;
     }
     function makeFlyer(from, to, opts) {
       if (from.chars.join('') !== to.chars.join('')) return null;
@@ -1337,7 +1347,12 @@
       // 在 1000px 字号下量：基线位置会取整到像素，100px 下量的比例放大到首页大字（400px 以上）会差 2~3px
       if (lift === null) { var sp0 = el.firstChild; sp0.style.fontSize = '1000px'; lift = (baseline(sp0) - sp0.getBoundingClientRect().top) / 1000; sp0.style.fontSize = ''; }
       var ink = measureInk(el.firstChild), wa = widths(from, ink), wb = widths(to, ink);
-      Array.prototype.forEach.call(el.children, function (sp, i) { anims.push(sp.animate([frame(from, i, wa), frame(to, i, wb)], opts)); });
+      var F = Math.max(from.f, to.f);
+      Array.prototype.forEach.call(el.children, function (sp, i) {
+        sp.style.fontSize = F.toFixed(2) + 'px';
+        sp.style.transformOrigin = '0 0';
+        anims.push(sp.animate(flyFrames(from, to, i, wa, wb, F), opts));
+      });
       // 大字那头：顶栏底边以上的部分本来被顶栏盖着，替身在那一刻也从顶栏底边裁起；裁线随进度线性收到 0（顶栏那头不裁）。
       // 大字完整露出时，字母顶端始终在裁线下面，这条裁线不会裁到任何东西
       var cut = function (box) { return { clipPath: 'inset(' + (box.cut || 0).toFixed(2) + 'px 0 0 0)' }; };
