@@ -1139,6 +1139,14 @@
     function flush() {
       var list = batch, vt = window.__vt;
       batch = [];
+      // 观察器回调里的顺序不一定是文档顺序（iPhone 上看到过下面的段落先于上面的浮现）：按文档顺序排好再错开
+      // 同一屏里已经该浮现、观察器却还没报上来的（回调分了两次到）一并带上，保证整屏按从上到下依次出现
+      pending.forEach(function (el) {
+        if (el.classList.contains('in') || list.indexOf(el) >= 0 || !el.offsetParent) return;
+        var r = el.getBoundingClientRect();
+        if (r.bottom > 0 && r.top < innerHeight * .96) { observer.unobserve(el); list.push(el); }
+      });
+      list.sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; });
       // 整页切换（跨文档过渡）进行中：靠前的几个（标题、摘要、日期）照常无模糊地浮现，其余的等过渡播完再浮现，
       // 这样它们能带模糊（iPhone Safari 在过渡中合成模糊图层会画出品红线，所以过渡期间不能模糊；过渡结束后就没这个问题了）
       if (vt && vt.finished && root.classList.contains('nav-enter') && list.length > 4) {
