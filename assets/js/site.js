@@ -1709,6 +1709,7 @@
     }
 
     function start(to, sTo) {
+      dropFading(); // 上一次交接的替身还在淡出：直接拿掉（它已经和真字标几乎重合）
       if (window.__theme) window.__theme.finish(); // 墨滴进行中：先让它直接落定，再切换页面
       var old = fx;
       var from = old ? old.to : current; // 从哪儿出发：静止时是当前视图，途中是上一次要去的地方（和等它播完再点一样）
@@ -1883,13 +1884,40 @@
       return ps[i];
     }
 
+    // 替身和真字标的交接：替身是 DOM 文字，首页大字是粒子画布里的文字（另一套光栅化：像素对齐、抗锯齿、字距取整都略有不同），
+    // 同一帧硬换会看到字形微微一变（边缘错开一个物理像素、粗细差一点）。所以不硬换：替身先停在终点，真字标在它下面淡入（替身完全不透明，
+    // 字形中间始终是满墨，只有边缘那一圈差别渐渐出现），再把替身淡出。两段各一百多毫秒，差别被摊成每帧几级灰度的变化
+    var HAND_IN = 120, HAND_OUT = 120, fading = null;
+    function dropFading() {
+      if (!fading) return;
+      var f = fading; fading = null;
+      f.anims.forEach(function (x) { x.cancel(); });
+      f.flyer.anims.forEach(function (x) { x.cancel(); });
+      f.flyer.el.remove();
+    }
+    function handOff(flyer, real) {
+      dropFading();
+      var el = flyer.el;
+      if (!el.animate) { el.remove(); return; }
+      var anims = real.filter(Boolean).map(function (r) { return r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: HAND_IN, easing: 'linear', fill: 'backwards' }); });
+      var out = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: HAND_OUT, delay: HAND_IN, easing: 'linear', fill: 'both' });
+      anims.push(out);
+      fading = { flyer: flyer, anims: anims };
+      out.onfinish = function () { if (fading && fading.anims === anims) dropFading(); };
+    }
+
     // 停在目的地：撤掉所有动画，把页面整理成那个视图的静止状态
     function settle(keep, scroll) {
       var state = fx;
       fx = null;
       if (state) {
-        state.anims.forEach(function (a) { a.cancel(); });
-        if (state.flyer) state.flyer.el.remove();
+        var fa = state.flyer ? state.flyer.anims : [];
+        state.anims.forEach(function (a) { if (fa.indexOf(a) < 0) a.cancel(); }); // 替身的动画留着（fill: both 停在终点），等交接完再一起撤
+        if (state.flyer) {
+          // 真字标：首页是大字（字母和粒子画布），其他页面是顶栏小字标
+          var real = isHome(keep) ? [keep.querySelector('.hero-word'), keep.querySelector('.hero-liquid') || document.querySelector('.hero-liquid')] : [wordmark];
+          handOff(state.flyer, real);
+        }
         state.ghosts.forEach(function (g) { g.el.remove(); });
         state.hidden.forEach(function (el) { el.classList.remove('morph-src'); });
       }
