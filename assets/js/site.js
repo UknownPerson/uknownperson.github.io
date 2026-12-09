@@ -264,9 +264,11 @@
 
   /* ============================== 文章正文 ============================== */
   run('prose', function () {
-    var prose = document.querySelector('.prose');
-    if (!prose) return;
+    window.__prose = enhance; // 页内打开文章时，新放进来的正文也要处理
+    var first = document.querySelector('.prose');
+    if (first) enhance(first);
 
+    function enhance(prose) {
     prose.querySelectorAll('h2[id], h3[id]').forEach(function (heading) {
       var anchor = document.createElement('a');
       anchor.className = 'heading-anchor';
@@ -292,6 +294,7 @@
       });
       host.appendChild(copy);
     });
+    }
 
     function copyText(text) {
       if (navigator.clipboard && window.isSecureContext) {
@@ -941,7 +944,8 @@
 
     // 正文拆成段落分别浮现：模糊整篇文章面积太大，拆开后每次只处理视口里的几段
     // 拆开时先关掉过渡：段落原本是可见的，直接加 data-reveal 会先“淡出”再淡入，正文反而比标题先露出来
-    Array.prototype.forEach.call(document.querySelectorAll('.prose[data-reveal]'), function (prose) {
+    function split(scope) {
+    Array.prototype.forEach.call(scope.querySelectorAll('.prose[data-reveal]'), function (prose) {
       var children = Array.prototype.slice.call(prose.children);
       children.forEach(function (child) { child.style.transition = 'none'; child.setAttribute('data-reveal', ''); });
       prose.style.transition = 'none';
@@ -950,6 +954,8 @@
       prose.style.transition = '';
       children.forEach(function (child) { child.style.transition = ''; });
     });
+    }
+    split(document);
 
     var pending = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
 
@@ -1000,6 +1006,13 @@
     }
     function onScroll() { if (!checking) { checking = true; requestAnimationFrame(sweep); } }
     addEventListener('scroll', onScroll, { passive: true });
+
+    // 页内打开文章时，新放进来的内容也按同样的方式浮现
+    window.__revealWatch = function (scope) {
+      split(scope);
+      scope.querySelectorAll('[data-reveal]:not(.in)').forEach(function (el) { pending.push(el); observer.observe(el); });
+      addEventListener('scroll', onScroll, { passive: true });
+    };
   });
 
   /* ============================== 首页 ⇄ 文章 ==============================
@@ -1013,12 +1026,53 @@
     if (views.length < 2 || !history.pushState) return;
     var D = 680; // 一次切换的总时长
     var nav = document.querySelector('.site-nav'), wordmark = document.querySelector('.wordmark');
+    var container = views[0].parentNode;
     var current = views.filter(function (v) { return !v.hasAttribute('inert'); })[0] || views[0];
     var fx = null; // { from, to, dir, anims, sFrom, sTo, flyer, p, v }
     try { history.scrollRestoration = 'manual'; } catch (e) {}
 
     function viewFor(path) { return views.filter(function (v) { return v.getAttribute('data-path') === path; })[0] || null; }
     function isHome(v) { return v.getAttribute('data-view') === 'home'; }
+    function isArticle(path) { return /^\/posts\/\d{4}\//.test(path); }
+    function depth(v) { var p = v.getAttribute('data-path'); return p === '/' ? 0 : isArticle(p) ? 2 : 1; }
+
+    // 文章在本页打开：取回文章页，把它 <main> 里的内容放进一个新视图（取过的留着，来回切换不用再取）
+    function load(path) {
+      var have = viewFor(path);
+      if (have) return Promise.resolve(have);
+      return fetch(path, { credentials: 'same-origin' }).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.text();
+      }).then(function (html) {
+        var have2 = viewFor(path);
+        if (have2) return have2;
+        var doc = new DOMParser().parseFromString(html, 'text/html'), main = doc.querySelector('main');
+        if (!main) throw new Error('no main');
+        var v = document.createElement('div');
+        v.className = 'view';
+        v.setAttribute('data-view', 'article');
+        v.setAttribute('data-path', path);
+        v.setAttribute('data-title', doc.title);
+        v.setAttribute('inert', '');
+        while (main.firstChild) v.appendChild(document.adoptNode(main.firstChild));
+        container.appendChild(v);
+        views.push(v);
+        if (window.__prose) v.querySelectorAll('.prose').forEach(window.__prose);
+        if (window.__revealWatch) window.__revealWatch(v);
+        return v;
+      });
+    }
+
+    // 阅读进度条：本页打开的文章用这里的（页面直接打开的文章由 progress 模块负责）
+    var barQueued = false;
+    function bar() {
+      barQueued = false;
+      var b = current && current.querySelector('.read-progress');
+      if (!b) return;
+      var max = root.scrollHeight - innerHeight;
+      b.style.transform = 'scaleX(' + (max > 0 ? Math.min(Math.max(scrollY / max, 0), 1) : 0).toFixed(3) + ')';
+    }
+    addEventListener('scroll', function () { if (!barQueued) { barQueued = true; requestAnimationFrame(bar); } }, { passive: true });
 
     // 标题、导航高亮、body 上的 home 类（顶栏小字标的显隐靠它）跟着“要去的”视图走，倒回时立刻改回来
     function chrome(v, toLeft) {
@@ -1027,7 +1081,8 @@
       if (nav) {
         nav.classList.toggle('to-left', !!toLeft);
         nav.querySelectorAll('a').forEach(function (a) {
-          var on = a.pathname === v.getAttribute('data-path');
+          var path = v.getAttribute('data-path');
+          var on = a.pathname === path || (a.pathname === '/posts/' && isArticle(path));
           if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
         });
       }
@@ -1089,6 +1144,14 @@
     // 旧位置和新位置各复制一份（替身），沿着同一条进度从旧位置移到新位置并交叉淡化；真元素在过程中先藏起来
     function shared(v) {
       var list = [], label = v.querySelector('.section-head .label, .year-group .label');
+      if (v.getAttribute('data-view') === 'article') {
+        var k0 = v.getAttribute('data-path');
+        [['title', '.article-header h1'], ['date', '.article-meta time'], ['desc', '.article-lead']].forEach(function (p) {
+          var el = v.querySelector(p[1]);
+          if (el) list.push({ key: k0 + '|' + p[0], el: el });
+        });
+        return list;
+      }
       if (label) list.push({ key: 'label', el: label });
       v.querySelectorAll('.post-row').forEach(function (row) {
         var k = row.pathname;
@@ -1152,7 +1215,7 @@
     // ---------- 切换 ----------
     function start(from, to, sTo) {
       if (window.__theme) window.__theme.finish(); // 墨滴进行中：先让它直接落定，再切换页面
-      var sFrom = scrollY, forward = !isHome(to); // 往文章走算“前进”：旧内容往上走、新内容从下面上来
+      var sFrom = scrollY, forward = depth(to) > depth(from); // 往深处走（首页 → 文章列表 → 文章）算“前进”：旧内容往上走、新内容从下面上来
       var homeFrom = isHome(from) ? heroBox(from) : null;
       var before = shared(from).map(function (it) { return { key: it.key, el: it.el, rect: it.el.getBoundingClientRect() }; })
         .filter(function (it) { return onScreen(it.rect); });
@@ -1241,6 +1304,7 @@
       var changed = keep !== current;
       current = keep;
       if (changed && isHome(keep)) dispatchEvent(new Event('resize')); // 首页粒子字、圆点重新量一次位置
+      bar();
       var waiting = idle; idle = [];
       waiting.forEach(function (fn) { requestAnimationFrame(fn); });
     }
@@ -1262,9 +1326,10 @@
     function go(target, sTo, animate) {
       if (fx) {
         if (!animate) { settle(target, sTo); return; }
-        if (target === fx.to) reverse(1);
-        else if (target === fx.from) reverse(-1);
-        return;
+        if (target === fx.to) { reverse(1); return; }
+        if (target === fx.from) { reverse(-1); return; }
+        // 去第三个地方（比如切换途中又点了另一篇文章）：当前这次直接落到目的地，再开始新的切换
+        settle(fx.dir > 0 ? fx.to : fx.from, fx.dir > 0 ? fx.sTo : fx.sFrom);
       }
       if (target === current) { if (typeof sTo === 'number' && !animate) scrollTo(0, sTo); return; }
       if (!animate || reduceMotion || !Element.prototype.animate) { settle(target, sTo); return; }
@@ -1277,28 +1342,39 @@
       try { history.replaceState({ view: true, scroll: scrollY }, ''); } catch (e) {}
     }
 
+    var want = null; // 最近一次要去的地址：文章还在取的时候又点了别处，以最后一次为准
+    function navigate(path, push, scroll, animate) {
+      want = path;
+      var have = viewFor(path);
+      (have ? Promise.resolve(have) : load(path)).then(function (target) {
+        if (want !== path) return;
+        var dest = fx ? (fx.dir > 0 ? fx.to : fx.from) : current; // 正在去哪儿
+        if (push) {
+          if (target === dest) {
+            if (!fx && scrollY > 0) scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); // 点当前页：回到顶部
+            return;
+          }
+          if (!fx) remember();
+          history.pushState({ view: true, scroll: 0 }, '', path);
+        }
+        go(target, scroll, animate);
+      }, function () { location.href = path; }); // 取不到就按普通方式跳转
+    }
+
     document.addEventListener('click', function (e) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       var a = e.target.closest && e.target.closest('a[href]');
       if (!a || a.target || a.origin !== location.origin || a.hash) return;
-      var target = viewFor(a.pathname);
-      if (!target) return;
+      if (!viewFor(a.pathname) && !isArticle(a.pathname)) return;
       e.preventDefault();
-      var dest = fx ? (fx.dir > 0 ? fx.to : fx.from) : current; // 正在去哪儿
-      if (target === dest) {
-        if (!fx && scrollY > 0) scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); // 点当前页：回到顶部
-        return;
-      }
-      if (!fx) remember();
-      history.pushState({ view: true, scroll: 0 }, '', a.pathname);
-      go(target, 0, true);
+      navigate(a.pathname, true, 0, true);
     });
 
     addEventListener('popstate', function (e) {
-      var target = viewFor(location.pathname);
-      if (!target) return;
+      var path = location.pathname;
+      if (!viewFor(path) && !isArticle(path)) return;
       var s = e.state && typeof e.state.scroll === 'number' ? e.state.scroll : 0;
-      go(target, s, !e.hasUAVisualTransition);
+      navigate(path, false, s, !e.hasUAVisualTransition);
     });
 
     // 离开去文章页之前记下滚动位置，从文章页后退回来时（没进浏览器缓存的情况）能回到原处

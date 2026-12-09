@@ -36,6 +36,8 @@
       var top = header ? header.getBoundingClientRect().bottom : 0;
       return r.width && r.top >= top - 1 && r.bottom <= innerHeight + 1 ? el : null;
     }
+    // 在显示中的内容里找（首页、文章列表、本页打开的文章都在同一个页面里时，不在显示的那些带 inert）
+    function q(sel) { return document.querySelector('.views') ? document.querySelector('.view:not([inert]) ' + sel) : document.querySelector(sel); }
     function clear() {
       named.forEach(function (el) { el.style.viewTransitionName = ''; });
       named = [];
@@ -59,9 +61,9 @@
       }
       name(hero || document.querySelector('.wordmark'), 'brand', reveal);
       if (here === 2 && there >= 0 && there < 2) {
-        name(inView(document.querySelector('.article-header h1')), 'post-title', reveal);
-        name(inView(document.querySelector('.article-meta time')), 'post-date', reveal);
-        name(inView(document.querySelector('.article-lead')), 'post-desc', reveal);
+        name(inView(q('.article-header h1')), 'post-title', reveal);
+        name(inView(q('.article-meta time')), 'post-date', reveal);
+        name(inView(q('.article-lead')), 'post-desc', reveal);
       } else if (here >= 0 && here < 2 && there === 2) {
         var rows = document.querySelectorAll('.post-row');
         for (var i = 0; i < rows.length; i++) {

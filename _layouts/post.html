@@ -7,7 +7,7 @@ layout: default
 <div class="read-progress" aria-hidden="true"></div>
 <article class="article-page">
   <header class="article-header">
-    <p data-reveal><a class="text-link" href="{{ '/posts/' | relative_url }}"><span class="arrow arrow-back" aria-hidden="true">←</span> 全部文章</a></p>
+    <p data-reveal><a class="text-link back-link" href="{{ '/posts/' | relative_url }}"><span class="arrow arrow-back" aria-hidden="true">←</span> 全部文章</a></p>
     <h1 data-reveal>{{ page.title | escape }}</h1>
     {% if page.description %}<p class="article-lead" data-reveal>{{ page.description | strip_html | escape }}</p>{% endif %}
     <p class="article-meta" data-reveal>

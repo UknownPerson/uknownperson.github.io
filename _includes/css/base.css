@@ -60,3 +60,39 @@ main { flex: 1; padding-block: clamp(2rem, 5vw, 4rem) clamp(4rem, 10vw, 8rem); }
   a:hover > .arrow-back { transform: translateX(-3px); }
   a:hover > .arrow-up { transform: translateY(-3px); }
 }
+
+/* ========== 小链接、小按钮的点击范围和按下反馈 ==========
+   这些链接字小（13px 左右），手指很难点准。每个都用一层看不见的 ::before 向四周扩出点击范围（至少约 44px 高），
+   排版完全不变；按下时这层显出浅底色、整体轻轻缩一下，箭头朝它指的方向跳一下，手指有明确的反馈。 */
+:is(.text-link, .footer-nav a, .site-nav a, .wordmark, .article-end a, .not-found-links a, .article-pager a) {
+  position: relative;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+:is(.text-link, .footer-nav a, .site-nav a, .wordmark, .article-end a, .not-found-links a)::before {
+  content: "";
+  position: absolute;
+  inset: -0.85rem -0.75rem;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--surface);
+  opacity: 0;
+  transform: scale(.8);
+  transition: opacity 220ms, transform 320ms var(--ease-out);
+}
+.copy-code::before { content: ""; position: absolute; inset: -0.6rem; }
+.article-pager a::before { content: ""; position: absolute; inset: -0.75rem -1rem; z-index: -1; border-radius: 12px; background: var(--surface); opacity: 0; transform: scale(.96); transition: opacity 220ms, transform 320ms var(--ease-out); }
+:is(.text-link, .footer-nav a, .wordmark, .article-end a, .not-found-links a, .article-pager a) { transition-property: color, transform, opacity, letter-spacing, text-decoration-color; transition-duration: 160ms, 220ms, 400ms, 500ms, 160ms; }
+:is(.text-link, .footer-nav a, .site-nav a, .wordmark, .article-end a, .not-found-links a, .article-pager a):active { transform: scale(.95); }
+:is(.text-link, .footer-nav a, .site-nav a, .wordmark, .article-end a, .not-found-links a, .article-pager a):active::before { opacity: 1; transform: none; transition-duration: 80ms, 200ms; }
+.text-link:active { color: var(--ink); }
+a:active > .arrow { transform: translateX(3px); }
+a:active > .arrow-back { transform: translateX(-4px); }
+a:active > .arrow-up { transform: translateY(-3px); }
+.article-pager a:active { transform: scale(.98); }
+/* 顶栏的点击范围上下贴着顶栏，不往外溢 */
+.site-nav a::before { inset: -0.2rem -0.7rem; }
+.wordmark::before { inset: -0.7rem -0.8rem; }
+/* 明暗按钮本身 34px，四周再扩一圈到约 46px */
+.theme-toggle::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
