@@ -1129,15 +1129,31 @@
 
     // 同一帧里进入视口的元素依次错开出现
     var batch = [];
-    function show(list) {
+    // 浮现用 Web Animations 按“测一次位置、排好顺序、写死延迟”来播，不依赖 CSS 过渡在 Safari 里何时起算：
+    // 起始样式（透明、下移、模糊）和延迟都明确写在动画里，fill: backwards 让延迟期间就停在起始样式
+    var easeOut = '';
+    function show(list, opts) {
+      opts = opts || {};
+      var navEnter = root.classList.contains('nav-enter');
+      var dir = navEnter && root.classList.contains('vt-back') ? -14 : 14;
+      var blur = !opts.noBlur && !root.classList.contains('lite');
+      var base = opts.base || 0;
+      if (!easeOut) easeOut = getComputedStyle(root).getPropertyValue('--ease-out').trim() || 'cubic-bezier(.2,.8,.2,1)';
       list.forEach(function (el, i) {
         el.style.setProperty('--i', Math.min(i, 8));
-        settle(el);
+        if (!el.animate) { settle(el); el.classList.add('in'); return; }
+        el.style.transition = 'none';
         el.classList.add('in');
+        var from = { opacity: 0, transform: 'translateY(' + dir + 'px)' }, to = { opacity: 1, transform: 'none' };
+        if (blur) { from.filter = 'blur(6px)'; to.filter = 'none'; }
+        var a = el.animate([from, to], { duration: 900, delay: base + Math.min(i, 8) * 60, easing: easeOut, fill: 'backwards' });
+        el.__rv = a;
+        var end = function () { if (el.__rv !== a) return; el.__rv = null; el.style.transition = ''; el.classList.add('done'); };
+        a.onfinish = end; a.oncancel = end;
       });
     }
     function flush() {
-      var list = batch, vt = window.__vt;
+      var vt = window.__vt, list = batch.filter(function (el) { return !el.classList.contains('in'); }); // 已被切换动画直接标为已显示的（共享的标题、摘要、日期）不再浮现
       batch = [];
       // 观察器回调里的顺序不一定是文档顺序（iPhone 上看到过下面的段落先于上面的浮现）：按文档顺序排好再错开
       // 同一屏里已经该浮现、观察器却还没报上来的（回调分了两次到）一并带上，保证整屏按从上到下依次出现
@@ -1149,16 +1165,14 @@
       list.sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; });
       // 整页切换（跨文档过渡）进行中：靠前的几个（标题、摘要、日期）照常无模糊地浮现，其余的等过渡播完再浮现，
       // 这样它们能带模糊（iPhone Safari 在过渡中合成模糊图层会画出品红线，所以过渡期间不能模糊；过渡结束后就没这个问题了）
-      if (vt && vt.finished && root.classList.contains('nav-enter') && list.length > 4) {
-        var later = list.slice(4), go = function () {
-          // 过渡中它们的起始样式是“无模糊”；先在无过渡的情况下按带模糊的样式算一遍，再开始浮现，否则会从“无模糊”浮现
-          later.forEach(function (el) { el.style.transition = 'none'; });
-          void root.offsetHeight;
-          later.forEach(function (el) { el.style.transition = ''; });
-          show(later);
-        };
-        show(list.slice(0, 4));
-        vt.finished.then(go, go);
+      if (vt && vt.finished && root.classList.contains('nav-enter')) {
+        // 过渡中：靠前的几个（标题、摘要、日期）无模糊地浮现；其余的等过渡播完再浮现，并带模糊
+        show(list.slice(0, 4), { noBlur: true, base: 150 });
+        var later = list.slice(4);
+        if (later.length) {
+          var go = function () { show(later); };
+          vt.finished.then(go, go);
+        }
         return;
       }
       show(list);
@@ -1203,6 +1217,7 @@
       var els = Array.prototype.slice.call(scope.querySelectorAll('[data-reveal].in'));
       if (!els.length) return;
       els.forEach(function (el) {
+        if (el.__rv) { el.__rv.oncancel = null; el.__rv.cancel(); el.__rv = null; }
         observer.unobserve(el);
         el.style.transition = 'none';
         el.style.removeProperty('--i');
