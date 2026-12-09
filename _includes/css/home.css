@@ -35,9 +35,17 @@
   animation: pop 900ms var(--ease-out) 700ms backwards;
 }
 /* 外壳负责入场，里面的圆负责悬停跳动，两个动画互不覆盖 */
-.hero-dot::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--accent); }
+.hero-dot::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--accent); transform-origin: 50% 100%; }
+/* 跳动由脚本加 .hop 触发，跳完才移除：移开鼠标不会让它半空中瞬间归位，划过时也不会反复重启 */
+.hero-dot.hop::before { animation: hop 760ms; }
 @keyframes pop { from { transform: scale(0); opacity: 0; } }
-@keyframes hop { 40% { transform: translateY(-0.35em) scale(.92, 1.08); } 70% { transform: translateY(0) scale(1.1, .9); } }
+/* 跳一下：先压低蓄力，弹起时拉长，落地压扁，再回弹一点点停稳。以底边为原点缩放，看起来是真的踩在地上 */
+@keyframes hop {
+  14% { transform: scale(1.18, .82); animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  48% { transform: translateY(-0.4em) scale(.9, 1.12); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  70% { transform: translateY(0) scale(1.2, .8); animation-timing-function: ease-out; }
+  84% { transform: scale(.95, 1.05); }
+}
 @keyframes rise { from { transform: translateY(120%); } } /* 120%：k 的竖笔比行高长，100% 时顶端会从遮罩底部露出来 */
 
 /* 粒子字：脚本在字上盖一层画布，静止时与文字逐像素重合；鼠标或手指划过，字散成细粉，再流回原位 */
@@ -68,6 +76,5 @@
 .not-found-links a { text-underline-offset: 0.4em; text-decoration-thickness: 1px; text-decoration-color: var(--line); }
 
 @media (hover: hover) and (pointer: fine) {
-  .hero-name:hover .hero-dot::before { animation: hop 700ms var(--ease-out); }
   .not-found-links a:hover { color: var(--accent); text-decoration-color: var(--accent); }
 }

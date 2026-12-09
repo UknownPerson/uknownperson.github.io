@@ -484,13 +484,15 @@
         var el = letters[n]; offs[n] = 0;
         if (!el) continue;
         var m = getComputedStyle(el).transform;
-        if (m && m !== 'none') { var v = m.match(/-?[\d.e]+/g); if (v) offs[n] = parseFloat(m.indexOf('3d') > 0 ? v[13] : v[5]) || 0; }
+        // 动画快结束时位移很小，浏览器会写成科学计数法（如 8.1e-05），必须整体解析，否则会被读成 8.1px，字母在结束那一帧闪跳一下
+        if (m && m !== 'none') { var v = m.match(/-?[\d.]+(?:e[-+]?\d+)?/gi); if (v) offs[n] = parseFloat(m.indexOf('3d') > 0 ? v[13] : v[5]) || 0; }
         if (Math.abs(offs[n]) > .01) moving = true;
       }
       return moving;
     }
     function entering() {
-      return word.getAnimations ? word.getAnimations({ subtree: true }).some(function (a) { return a.playState === 'running' || a.playState === 'pending'; }) : false;
+      // 只看字母自己的入场动画（圆点的动画与字形无关）
+      return word.getAnimations ? Array.prototype.some.call(letters, function (el) { return el.getAnimations().some(function (a) { return a.playState === 'running' || a.playState === 'pending'; }); }) : false;
     }
 
     function writeVerts() {
@@ -767,6 +769,28 @@
     addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if (ready) setup(); }, 150); });
     // 明暗切换后换颜色
     new MutationObserver(function () { if (ready) { inkColor(); if (!running) render(0); } }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  });
+
+  /* ============================== 首页圆点 ==============================
+   * 鼠标移进字标、或在手机上点到字标时，圆点跳一下。
+   * 一次跳完整再接受下一次：跳的途中不会被重启，移开鼠标也不会让它半空中瞬间落回；
+   * 入场还没结束时不跳，避免和弹出动画叠在一起。
+   */
+  run('dot', function () {
+    var word = document.querySelector('.hero-name'), dot = word && word.querySelector('.hero-dot');
+    if (!dot || reduceMotion) return;
+    var last = 0;
+    function hop() {
+      if (dot.classList.contains('hop')) return;
+      if (dot.getAnimations && dot.getAnimations().some(function (a) { return a.playState === 'running'; })) return; // 还在弹出
+      if (Date.now() - last < 250) return; // 刚落地，稍等一下再跳，连续划过时不会显得抽搐
+      dot.classList.add('hop');
+    }
+    dot.addEventListener('animationend', function (e) {
+      if (e.animationName === 'hop') { dot.classList.remove('hop'); last = Date.now(); }
+    });
+    word.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') hop(); });
+    word.addEventListener('pointerdown', hop);
   });
 
   /* ============================== 阅读进度 ============================== */
