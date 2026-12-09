@@ -28,10 +28,13 @@
     var KEY = 'vt-nav', named = [], lastClick = '', revealing = false;
     function pathOf(url) { try { return new URL(url, location.href).pathname; } catch (e) { return ''; } }
     function depth(path) { return path === '/' ? 0 : path === '/posts/' ? 1 : /^\/posts\/\d{4}\//.test(path) ? 2 : -1; }
+    // 只有完整露在顶栏下方、屏幕之内的元素才参与衔接：
+    // 页面往下滑过、元素有一部分藏在吸顶的顶栏后面时，飞起来的那张截图是完整的，会突然从顶栏后面“冒”出来
     function inView(el) {
       if (!el) return null;
-      var r = el.getBoundingClientRect();
-      return r.width && r.bottom > 0 && r.top < innerHeight ? el : null;
+      var r = el.getBoundingClientRect(), header = document.querySelector('.site-header');
+      var top = header ? header.getBoundingClientRect().bottom : 0;
+      return r.width && r.top >= top - 1 && r.bottom <= innerHeight + 1 ? el : null;
     }
     function clear() {
       named.forEach(function (el) { el.style.viewTransitionName = ''; });

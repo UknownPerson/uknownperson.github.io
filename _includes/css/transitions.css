@@ -14,6 +14,13 @@
 ::view-transition-old(theme-dock),
 ::view-transition-new(theme-dock) { animation: none; }
 ::view-transition-old(theme-dock) { display: none; }
+/* 层级写死，不交给浏览器按文档顺序排（Safari 和 Chrome 排得不一样）：
+   旧/新页面 < 顶栏 < 飞行中的字标、文章标题 < 导航下划线 < 明暗按钮。字标飞进顶栏时在顶栏上面，不会被顶栏的底色盖住 */
+::view-transition-group(root) { z-index: 0; }
+::view-transition-group(site-header) { z-index: 1; }
+::view-transition-group(brand), ::view-transition-group(post-title) { z-index: 2; }
+::view-transition-group(nav-ink) { z-index: 3; }
+::view-transition-group(theme-dock) { z-index: 4; }
 /* 顶栏原地不动，新旧两张快速交叉淡化：导航文字的深浅、滚动后的底线平滑过渡，不再一下跳变 */
 ::view-transition-old(site-header),
 ::view-transition-new(site-header) { animation-duration: 240ms; }
