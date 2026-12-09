@@ -1301,7 +1301,9 @@
         var u = Math.min(p / LAND, 1);
         y -= hero.f * .16 * g * Math.sin(Math.PI * u); // 跳起的弧线
         var sc = g * Math.min(1, p / .22); // 刚离开顶栏时从一点长出来
-        // 以底边中点为原点缩放：先把缩放前的盒子摆好，缩放后底边中点不动
+        // (x, y) 是此刻按比例缩小后的圆点左上角。替身本身是大字尺寸的盒子、以底边中点为原点缩放，
+        // 所以要把盒子的底边中点对到缩小后圆点的底边中点上，圆点和 n 的距离才会跟着字号一起按比例缩放
+        x += size * (g - 1) / 2; y += size * (g - 1);
         return { offset: p, transform: 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + (sc * sx).toFixed(4) + ',' + (sc * sy).toFixed(4) + ')' };
       }
       var K = [];
