@@ -890,6 +890,15 @@
     measure();
     schedule();
     addEventListener('resize', measure);
+    // 页内切换回首页时（site.js 的 views）：离开前藏起圆点，大字飞回快落定时再滴一次
+    window.__dot = {
+      hide: function () {
+        falling = false; opacity = 1; x = y = vx = vy = q = vq = 0; s = 1;
+        dot.style.removeProperty('--t'); dot.style.opacity = '';
+        dot.classList.remove('dropped');
+      },
+      drop: drop
+    };
 
     // 交互
     var px = 0, py = 0, pt = 0, has = false;
@@ -1151,7 +1160,8 @@
         el.appendChild(sp);
       });
       document.body.appendChild(el);
-      if (lift === null) { var sp0 = el.firstChild; lift = (baseline(sp0) - sp0.getBoundingClientRect().top) / parseFloat(getComputedStyle(sp0).fontSize); }
+      // 在 1000px 字号下量：基线位置会取整到像素，100px 下量的比例放大到首页大字（400px 以上）会差 2~3px
+      if (lift === null) { var sp0 = el.firstChild; sp0.style.fontSize = '1000px'; lift = (baseline(sp0) - sp0.getBoundingClientRect().top) / 1000; sp0.style.fontSize = ''; }
       Array.prototype.forEach.call(el.children, function (sp, i) { anims.push(sp.animate([frame(from, i), frame(to, i)], opts)); });
       return { el: el, anims: anims };
     }
@@ -1189,6 +1199,12 @@
       document.body.appendChild(c);
       return c;
     }
+    // 只比可见文字：列表标题末尾的 → 是装饰（aria-hidden），文章页大标题没有它，不能因此判为“文字不同”
+    function words(el) {
+      var c = el.cloneNode(true);
+      c.querySelectorAll('[aria-hidden="true"]').forEach(function (x) { x.remove(); });
+      return c.textContent.replace(/\s+/g, ' ').trim();
+    }
     function morphs(from, to, before, opts) {
       var anims = [], made = [];
       var byKey = {};
@@ -1200,11 +1216,11 @@
         if (host && !host.classList.contains('in')) { host.style.transition = 'none'; host.classList.add('in', 'done'); }
         // 两头文字不一样的（2026.12.09 ⇄ 12.09、最近文章 ⇄ 2026）不飞：两段不同的字叠在一起交叉淡化，中途看起来像重影。
         // 它们跟着各自的视图淡出、浮现就好
-        if (it.el.textContent.trim() !== b.textContent.trim()) return;
+        if (words(it.el) !== words(b)) return;
         var ra = it.rect, rb = b.getBoundingClientRect();
         if (!onScreen(rb)) return;
         var fa = parseFloat(getComputedStyle(it.el).fontSize) || 16, fb = parseFloat(getComputedStyle(b).fontSize) || 16;
-        var same = it.el.textContent === b.textContent && Math.abs(ra.width - rb.width) < 1 && Math.abs(ra.height - rb.height) < 1;
+        var same = it.el.innerHTML === b.innerHTML && Math.abs(ra.width - rb.width) < 1 && Math.abs(ra.height - rb.height) < 1;
         function tf(r, k) { return 'translate(' + r.left.toFixed(2) + 'px,' + r.top.toFixed(2) + 'px) scale(' + k.toFixed(4) + ')'; }
         var ga = ghost(it.el, ra);
         anims.push(ga.animate(same ? [
@@ -1247,11 +1263,14 @@
       var mark = wordmarkBox(), homeTo = isHome(to) ? heroBox(to) : null;
       var flyFrom = homeFrom ? homeFrom : homeTo ? mark : null, flyTo = homeFrom ? mark : homeTo;
       if (!(flyFrom && flyTo)) { root.classList.remove('brand-flying'); flyFrom = flyTo = null; }
+      if (isHome(to) && window.__dot) window.__dot.hide();
 
       // 关键帧只描述“形状”（谁在进度的哪一段动、怎么动），整体进度 p 由下面的弹簧推动：
       // 起步、停下都自然，中途倒回时保留当前速度、平滑掉头，不会一下反向
       var d = sTo - sFrom, m = forward ? -1 : 1, rise = 18;
       var opts = { duration: D, fill: 'both' };
+      // 先量新位置、做好替身，再给两个视图加位移动画：否则量到的是新视图起始帧（还偏着 18px）的位置，替身落地后差一截
+      var mo = morphs(from, to, before, opts);
       var anims = [];
       anims.push(from.animate([
         { offset: 0, opacity: 1, transform: 'translateY(' + d + 'px)', easing: 'cubic-bezier(.33, 0, .67, 1)' },
@@ -1270,7 +1289,6 @@
         if (flyer) anims = anims.concat(flyer.anims);
         else root.classList.remove('brand-flying');
       }
-      var mo = morphs(from, to, before, opts);
       anims = anims.concat(mo.anims);
       anims.forEach(function (an) { an.pause(); an.currentTime = 0; });
       fx = { from: from, to: to, dir: 1, anims: anims, sFrom: sFrom, sTo: sTo, flyer: flyer, forward: forward, p: 0, v: 0, last: 0, made: mo.made };
@@ -1297,6 +1315,8 @@
       if (state.p < 0) { state.p = 0; state.v = Math.max(state.v, 0); }
       var t = state.p * D;
       state.anims.forEach(function (an) { an.currentTime = t; });
+      // 去首页：大字快落定时圆点开始往下滴（下落约 0.6 秒，正好在字停稳后着地）
+      if (state.dir > 0 && state.p > .85 && isHome(state.to) && window.__dot) window.__dot.drop();
       if (Math.abs(target - state.p) < .0005 && Math.abs(state.v) < .02) {
         settle(target ? state.to : state.from, target ? state.sTo : state.sFrom);
         return;
@@ -1325,6 +1345,7 @@
       var changed = keep !== current;
       current = keep;
       if (changed && isHome(keep)) dispatchEvent(new Event('resize')); // 首页粒子字、圆点重新量一次位置
+      if (isHome(keep) && window.__dot) window.__dot.drop(); // 已经滴过的不会再滴
       bar();
       var waiting = idle; idle = [];
       waiting.forEach(function (fn) { requestAnimationFrame(fn); });
