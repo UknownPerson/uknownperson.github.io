@@ -323,7 +323,7 @@
       'void main(){ gl_Position = vec4(pos / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y; px = sa.x * D; gl_PointSize = px; alpha = sa.y; }',
       '#version 300 es\nprecision highp float; in float alpha; in float px; uniform vec3 C; uniform float Soft; out vec4 o;' +
       'void main(){ float r = length(gl_PointCoord - .5) * 2.;' +
-      ' float edge = mix(1. - smoothstep(1. - 2.4 / px, 1., r), pow(1. - smoothstep(0., 1., r), .6), Soft);' +
+      ' float edge = Soft > .5 ? 1. : 1. - smoothstep(1. - 2.4 / px, 1., r);' +
       ' float a = alpha * edge; o = vec4(C * a, a); }');
     if (!maskProg || !dotProg) return;
 
@@ -350,7 +350,7 @@
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     var host = word.parentNode, dpr = 1, W = 0, H = 0, cell = 2, ink = [0, 0, 0];
-    var N = 0, hx, hy, x, y, vx, vy, al, wait, on, stir, seed, list = [], dotData, holeData;
+    var N = 0, cx, cy, hx, hy, x, y, vx, vy, al, wait, on, stir, seed, list = [], dotData, holeData;
 
     function inkColor() {
       var c = getComputedStyle(word).color.match(/[\d.]+/g) || [0, 0, 0];
@@ -405,9 +405,12 @@
       N = tmp.length / 3;
       hx = new Float32Array(N); hy = new Float32Array(N); x = new Float32Array(N); y = new Float32Array(N);
       vx = new Float32Array(N); vy = new Float32Array(N); al = new Float32Array(N); wait = new Float32Array(N);
+      cx = new Float32Array(N); cy = new Float32Array(N);
       on = new Uint8Array(N); stir = new Uint8Array(N); seed = new Float32Array(N); list = [];
       for (var k = 0; k < N; k++) {
-        // 原位在格子里随机错开：粒子不排成整齐的网格，流动时就不会出现横竖条纹
+        // 原位在格子里随机错开：粒子不排成整齐的网格，流动时就不会出现横竖条纹。
+        // 缺口仍按格子挖（cx、cy），方块边长 2 像素左右、严丝合缝，挖得干净又细，不会出现大块的模糊圆斑
+        cx[k] = tmp[k * 3]; cy[k] = tmp[k * 3 + 1];
         hx[k] = x[k] = tmp[k * 3] + (Math.random() - .5) * cell * .9;
         hy[k] = y[k] = tmp[k * 3 + 1] + (Math.random() - .5) * cell * .9;
         al[k] = tmp[k * 3 + 2]; seed[k] = Math.random();
@@ -574,12 +577,14 @@
         // 交界处的过渡交给字形本身：粒子刚离开一点时，字上只淡淡地开一点口、粒子也很淡，
         // 离开得越远，字上的缺口越实、粒子越清楚。这样交界处是字慢慢“化开”成细粉，而不是一圈粗大的圆点
         var sp = Math.sqrt(vx[k] * vx[k] + vy[k] * vy[k]);
-        var show = Math.min(1, Math.max(0, (od - .3) / 3.5)); show = show * show * (3 - 2 * show);
+        var show = Math.min(1, Math.max(0, (od - .3) / 3.5));
+        // 每颗粒子在不同的时刻“脱离”：要么还在字上，要么已经是一颗实心的粒子，没有半透明的中间态，交界处是细碎的颗粒而不是灰色的方块
+        show = show > seed[k] * .9 + .05 ? 1 : 0;
         var move = Math.min(1, od / 20 + sp * .05);
         var size = cell * (1.35 - move * (.55 + seed[k] * .25));
         dotData[n * 4] = x[k]; dotData[n * 4 + 1] = y[k]; dotData[n * 4 + 2] = size;
         dotData[n * 4 + 3] = (al[k] + (1 - al[k]) * Math.min(1, od / 4)) * show; // 字边缘的粒子原本半透明，离开后变成实心
-        holeData[n * 4] = hx[k]; holeData[n * 4 + 1] = hy[k]; holeData[n * 4 + 2] = cell * 3.4; holeData[n * 4 + 3] = show; // 缺口比粒子间距大得多，原位随机错开后也能完全盖住，不留字形底影
+        holeData[n * 4] = cx[k]; holeData[n * 4 + 1] = cy[k]; holeData[n * 4 + 2] = cell; holeData[n * 4 + 3] = show;
         n++;
       }
       list = next;
