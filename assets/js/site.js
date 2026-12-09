@@ -208,15 +208,19 @@
         return at(t, y1, y2);
       };
     }
+    // 开头的几帧（刚点下的那一刻）仍然像以前一样读 --r：这样每一帧都在绘制之前把墨滴的样式算好，首帧不会出现整张浅色副本露出来的闪烁。
+    // 之后墨滴已经稳稳在动，改成按进度直接算，省掉每帧重算整份页面副本的样式
+    var SAFE_FRAMES = 14;
     function inkRadius(state) {
       var p = state.animation.effect && state.animation.effect.getComputedTiming().progress;
-      if (p == null || !state.ease) return parseFloat(getComputedStyle(state.overlay).getPropertyValue('--r')) || 0;
+      if (p == null || !state.ease || state.frames++ < SAFE_FRAMES) return parseFloat(getComputedStyle(state.overlay).getPropertyValue('--r')) || 0;
       var e = state.ease(p);
       return state.rMax * (state.growing ? e : 1 - e);
     }
 
     function followInk(state) {
       button.classList.add('is-following');
+      state.frames = 0;
       var m = getComputedStyle(root).getPropertyValue('--ease-theme').match(/cubic-bezier\(([^)]+)\)/);
       var tr = parseFloat(state.overlay.style.getPropertyValue('--tr'));
       if (m && tr >= 0) { var v = m[1].split(',').map(parseFloat); if (v.length === 4 && v.every(isFinite)) { state.ease = bezier(v[0], v[1], v[2], v[3]); state.rMax = tr * 1.25 + 40; } }
