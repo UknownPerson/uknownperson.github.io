@@ -1264,7 +1264,10 @@
       c.removeAttribute('id');
       c.removeAttribute('data-reveal');
       c.classList.add('morph-ghost');
-      ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'color', 'letterSpacing', 'lineHeight', 'textAlign', 'whiteSpace', 'textTransform', 'fontVariantNumeric'].forEach(function (k) { c.style[k] = cs[k]; });
+      ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'color', 'letterSpacing', 'lineHeight', 'textAlign', 'whiteSpace', 'textTransform', 'fontVariantNumeric',
+        // 换行方式也要一样：文章大标题、摘要用 text-wrap: balance，替身不带它会按满宽换行（“……开源协 / 议”），落地后又突然变成均衡的两行
+        'textWrap', 'textWrapMode', 'textWrapStyle', 'wordBreak', 'overflowWrap', 'lineBreak', 'hyphens', 'textIndent', 'fontFeatureSettings', 'fontKerning', 'textRendering', 'wordSpacing'].forEach(function (k) { if (cs[k]) c.style[k] = cs[k]; });
+      c.style.boxSizing = 'border-box'; ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].forEach(function (k) { c.style[k] = cs[k]; });
       c.style.width = r.width + 'px';
       document.body.appendChild(c);
       return c;
