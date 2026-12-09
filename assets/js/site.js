@@ -299,6 +299,7 @@
    * 只在有粒子离开原位时逐帧计算，全部归位后停止。
    */
   run('particles', function () {
+    return; // 关闭首页粒子字（形变）效果
     var word = document.querySelector('.hero-name');
     if (!word || reduceMotion || !window.WebGL2RenderingContext) return;
     var letters = word.querySelectorAll('.hero-letter');
