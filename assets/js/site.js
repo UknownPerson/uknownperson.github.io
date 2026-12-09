@@ -286,6 +286,7 @@
   /* ============================== 首页粒子字 ==============================
    * 字上盖一层 WebGL 画布。字形被切成几万个 2 像素左右的小方块，每块是一颗粒子。
    * 静止时画布直接画字形本身，与页面文字重合，看起来就是普通文字。
+   * 整个字贴在一张有弹性的网格上，划过时波纹传遍整个字，字整体跟着起伏，再慢慢平静。
    * 鼠标或手指划过时，字像一池墨被搅动：粒子被带着流动，相邻的粒子一起走（粘滞），
    * 能拉出长长的墨丝、坠下墨滴，再慢慢流回原位重新拼成字；鼠标停在字上时，周围的墨也会一直被推开、打转。
    * 整团墨由细小的圆形粒子组成，边缘是颗粒，没有切口。
@@ -313,7 +314,7 @@
     }
     // 字形：整张遮罩纹理，减去被粒子带走的方块
     var maskProg = program(
-      '#version 300 es\nin vec2 p; out vec2 uv; void main(){ uv = p * .5 + .5; uv.y = 1. - uv.y; gl_Position = vec4(p, 0., 1.); }',
+      '#version 300 es\nin vec2 p; in vec2 tex; uniform vec2 S; out vec2 uv; void main(){ uv = tex; gl_Position = vec4(p / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y; }',
       '#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D M, Hole; uniform vec3 C; out vec4 o;' +
       'void main(){ float a = texture(M, uv).a * (1. - texture(Hole, vec2(uv.x, 1. - uv.y)).a); o = vec4(C * a, a); }');
     // 粒子：边缘抗锯齿的圆点，透明度取它原本那一小块字形的平均值（字的边缘处半透明）。
@@ -335,10 +336,9 @@
       return t;
     }
     var texMask = texture(0), texHole = texture(1), fbo = gl.createFramebuffer();
-    var quad = gl.createBuffer(), quadVao = gl.createVertexArray();
-    gl.bindVertexArray(quadVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    var lq = gl.getAttribLocation(maskProg, 'p'); gl.enableVertexAttribArray(lq); gl.vertexAttribPointer(lq, 2, gl.FLOAT, false, 0, 0);
+    // 字形贴在一张细网格上：网格点可以晃动，字跟着整体起伏
+    var meshBuf = gl.createBuffer(), uvBuf = gl.createBuffer(), idxBuf = gl.createBuffer(), quadVao = gl.createVertexArray();
+    var G = 10, gw = 0, gh = 0, mx, my, mvx, mvy, verts, indexCount = 0;
     var dotBuf = gl.createBuffer(), dotVao = gl.createVertexArray(), holeBuf = gl.createBuffer(), holeVao = gl.createVertexArray();
     var lp = gl.getAttribLocation(dotProg, 'pos'), ls = gl.getAttribLocation(dotProg, 'sa');
     [[dotVao, dotBuf], [holeVao, holeBuf]].forEach(function (pair) {
@@ -425,9 +425,74 @@
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texHole, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      // 网格
+      gw = Math.ceil(W / G) + 1; gh = Math.ceil(H / G) + 1;
+      var nv = gw * gh;
+      mx = new Float32Array(nv); my = new Float32Array(nv); mvx = new Float32Array(nv); mvy = new Float32Array(nv);
+      verts = new Float32Array(nv * 2);
+      var uvs = new Float32Array(nv * 2), idx = new Uint32Array((gw - 1) * (gh - 1) * 6), q = 0;
+      for (var j2 = 0; j2 < gh; j2++) for (var i2 = 0; i2 < gw; i2++) {
+        var v = j2 * gw + i2;
+        uvs[v * 2] = Math.min(i2 * G, W) / W; uvs[v * 2 + 1] = Math.min(j2 * G, H) / H;
+        if (i2 < gw - 1 && j2 < gh - 1) { idx[q++] = v; idx[q++] = v + 1; idx[q++] = v + gw; idx[q++] = v + 1; idx[q++] = v + gw + 1; idx[q++] = v + gw; }
+      }
+      indexCount = q;
+      writeVerts();
+      gl.bindVertexArray(quadVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+      var lq = gl.getAttribLocation(maskProg, 'p'); gl.enableVertexAttribArray(lq); gl.vertexAttribPointer(lq, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf); gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+      var lt = gl.getAttribLocation(maskProg, 'tex'); gl.enableVertexAttribArray(lt); gl.vertexAttribPointer(lt, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
       inkColor();
       render(0);
       return true;
+    }
+
+    function writeVerts() {
+      for (var j = 0, v = 0; j < gh; j++) for (var i = 0; i < gw; i++, v++) {
+        verts[v * 2] = Math.min(i * G, W) + mx[v]; verts[v * 2 + 1] = Math.min(j * G, H) + my[v];
+      }
+    }
+    // 液面在某点的位移（双线性插值）
+    var dsp = [0, 0];
+    function disp(px, py) {
+      var fx = Math.min(Math.max(px / G, 0), gw - 1.001), fy = Math.min(Math.max(py / G, 0), gh - 1.001);
+      var i = fx | 0, j = fy | 0, tx = fx - i, ty = fy - j, v = j * gw + i;
+      dsp[0] = (mx[v] * (1 - tx) + mx[v + 1] * tx) * (1 - ty) + (mx[v + gw] * (1 - tx) + mx[v + gw + 1] * tx) * ty;
+      dsp[1] = (my[v] * (1 - tx) + my[v + 1] * tx) * (1 - ty) + (my[v + gw] * (1 - tx) + my[v + gw + 1] * tx) * ty;
+    }
+    // 整个字的晃动：推动鼠标附近的网格点，网格点之间像弹簧一样互相牵引，波纹传遍整个字，再慢慢平静
+    function wobble(speed) {
+      var i, j, v, n = gw * gh, e = 0, RW = 90;
+      if (ptr.on && speed > .3) {
+        var i0 = Math.max(0, ((ptr.x - RW) / G) | 0), i1 = Math.min(gw - 1, ((ptr.x + RW) / G) | 0);
+        var j0 = Math.max(0, ((ptr.y - RW) / G) | 0), j1 = Math.min(gh - 1, ((ptr.y + RW) / G) | 0);
+        var gain = .06 * Math.min(1, 10 / Math.max(speed, 1)) * Math.min(1, speed / 3); // 快划时字只被带动一点，不会剧烈扭曲
+        for (j = j0; j <= j1; j++) for (i = i0; i <= i1; i++) {
+          var dx = i * G - ptr.x, dy = j * G - ptr.y, d = Math.sqrt(dx * dx + dy * dy);
+          if (d > RW) continue;
+          var f = 1 - d / RW; f *= f; v = j * gw + i;
+          mvx[v] += ptr.vx * f * gain; mvy[v] += ptr.vy * f * gain;
+        }
+      }
+      for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) {
+        v = j * gw + i;
+        var c = mx[v], d2 = my[v];
+        var lx = (i > 0 ? mx[v - 1] : c) + (i < gw - 1 ? mx[v + 1] : c) + (j > 0 ? mx[v - gw] : c) + (j < gh - 1 ? mx[v + gw] : c) - 4 * c;
+        var ly = (i > 0 ? my[v - 1] : d2) + (i < gw - 1 ? my[v + 1] : d2) + (j > 0 ? my[v - gw] : d2) + (j < gh - 1 ? my[v + gw] : d2) - 4 * d2;
+        mvx[v] = (mvx[v] + lx * .2 - c * .014) * .962;
+        mvy[v] = (mvy[v] + ly * .2 - d2 * .014) * .962;
+      }
+      for (v = 0; v < n; v++) {
+        mx[v] = Math.max(-16, Math.min(16, mx[v] + mvx[v]));
+        my[v] = Math.max(-16, Math.min(16, my[v] + mvy[v]));
+        e += Math.abs(mx[v]) + Math.abs(my[v]) + Math.abs(mvx[v]) + Math.abs(mvy[v]);
+      }
+      if (e / n < .002) { mx.fill(0); my.fill(0); mvx.fill(0); mvy.fill(0); e = 0; }
+      writeVerts();
+      return e;
     }
 
     function render(n) {
@@ -452,8 +517,10 @@
       gl.uniform1i(gl.getUniformLocation(maskProg, 'M'), 0);
       gl.uniform1i(gl.getUniformLocation(maskProg, 'Hole'), 1);
       gl.uniform3f(gl.getUniformLocation(maskProg, 'C'), ink[0], ink[1], ink[2]);
+      gl.uniform2f(gl.getUniformLocation(maskProg, 'S'), W, H);
       gl.bindVertexArray(quadVao);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts);
+      gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_INT, 0);
       // 粒子
       if (n) {
         gl.useProgram(dotProg);
@@ -548,7 +615,7 @@
           var drag = .5 * cap, side = .35 + fast * .5; // 快划时更多是往两边劈开，而不是整片带走
           vx[k] += (ptr.vx * f * drag + dx / d * (f * side + h * .32) - dy / d * h * .22 + (Math.random() - .5) * h * .3) * m;
           vy[k] += (ptr.vy * f * drag + dy / d * (f * side + h * .32) + dx / d * h * .22 + (Math.random() - .5) * h * .3) * m;
-          if (!on[k]) { on[k] = 1; list.push(k); vx[k] += (Math.random() - .5) * .8; vy[k] += (Math.random() - .5) * .8; }
+          if (!on[k]) { on[k] = 1; list.push(k); disp(hx[k], hy[k]); x[k] = hx[k] + dsp[0]; y[k] = hy[k] + dsp[1]; vx[k] += (Math.random() - .5) * .8; vy[k] += (Math.random() - .5) * .8; }
           wait[k] = 0;   // 还在被搅动的粒子不计时，不会被强制归位
           stir[k] = 2;   // 这一帧和下一帧内不允许落位，避免停在边界的粒子反复“落位—被推开”而跳动
         }
@@ -558,7 +625,8 @@
       var n = 0, next = [];
       for (i = 0; i < list.length; i++) {
         k = list[i];
-        var ox = hx[k] - x[k], oy = hy[k] - y[k], od = Math.sqrt(ox * ox + oy * oy);
+        disp(hx[k], hy[k]); // 原位随液面一起晃
+        var ox = hx[k] + dsp[0] - x[k], oy = hy[k] + dsp[1] - y[k], od = Math.sqrt(ox * ox + oy * oy);
         var pull = .021 / (1 + od / 60);
         // 离开原位的粒子一直在缓慢翻涌（随位置和时间变化的细小流动），不会停在某处一动不动；
         // 快回到原位时这股流动逐渐消失，保证能干净地落回去
@@ -571,7 +639,7 @@
         wait[k]++;
         if (stir[k]) stir[k]--;
         else if ((od < .5 && vx[k] * vx[k] + vy[k] * vy[k] < .04) || wait[k] > 420) {
-          x[k] = hx[k]; y[k] = hy[k]; vx[k] = vy[k] = 0; on[k] = 0; continue;
+          x[k] = hx[k] + dsp[0]; y[k] = hy[k] + dsp[1]; vx[k] = vy[k] = 0; on[k] = 0; continue;
         }
         next.push(k);
         // 交界处的过渡交给字形本身：粒子刚离开一点时，字上只淡淡地开一点口、粒子也很淡，
@@ -589,9 +657,10 @@
       }
       list = next;
       if (list.length) viscosity();
+      var waves = wobble(speed);
       ptr.vx *= .6; ptr.vy *= .6;
       render(n);
-      if (!n && !ptr.on) { running = false; return; }
+      if (!n && !ptr.on && !waves) { running = false; return; }
       requestAnimationFrame(step);
     }
 
