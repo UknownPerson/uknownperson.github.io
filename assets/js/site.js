@@ -326,14 +326,18 @@
       'float L(sampler2D m, vec4 sl, float off){ if (uv.x < sl.x || uv.x > sl.z || uv.y < sl.y || uv.y > sl.w) return 0.;' +
       ' vec2 q = vec2(uv.x, uv.y - off); return texture(m, q).a * (1. - texture(Hole, vec2(q.x, 1. - q.y)).a); }' +
       'void main(){ float a = 1. - (1. - L(M0, SL[0], OF.x)) * (1. - L(M1, SL[1], OF.y)) * (1. - L(M2, SL[2], OF.z)); o = vec4(C * a, a); }');
-    // 粒子：边缘抗锯齿的圆点，透明度取它原本那一小块字形的平均值（字的边缘处半透明）。
-    // 画缺口时用同一个程序，但画成边缘渐隐的软圆，相邻缺口叠在一起，字被带走处的边缘是柔和的渐变，没有方块台阶
+    // 粒子：透明度取它原本那一小块字形的平均值（字的边缘处半透明）。
+    // 形状由 rd 决定：0 是正好占满一格的方块（刚离开时和字严丝合缝，看不出接缝），1 是圆点（飞散开以后）。
+    // 中间是圆角方块，粒子离开得越远越圆。圆点的抗锯齿只留 1 个物理像素，手机上的小圆点不会糊成中间深、外圈浅的“空心圈”。
+    // 画缺口时用同一个程序，rd 恒为 0：每个缺口是正好一格的硬边方块，按物理像素对齐，拼在一起没有缝隙，也不会多挖
     var dotProg = program(
-      '#version 300 es\nin vec2 pos; in vec2 sa; uniform vec2 S; uniform float D; out float alpha; out float px;' +
-      'void main(){ gl_Position = vec4(pos / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y; px = sa.x * D; gl_PointSize = px; alpha = sa.y; }',
-      '#version 300 es\nprecision highp float; in float alpha; in float px; uniform vec3 C; uniform float Soft; out vec4 o;' +
-      'void main(){ float r = length(gl_PointCoord - .5) * 2.;' +
-      ' float edge = 1. - smoothstep(1. - 2.4 / px, 1., r);' +
+      '#version 300 es\nin vec2 pos; in vec2 sa; in float round; uniform vec2 S; uniform float D; out float alpha; out float px; out float rd;' +
+      'void main(){ gl_Position = vec4(pos / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y; px = sa.x * D; gl_PointSize = px; alpha = sa.y; rd = round; }',
+      '#version 300 es\nprecision highp float; in float alpha; in float px; in float rd; uniform vec3 C; out vec4 o;' +
+      'void main(){ vec2 q = abs(gl_PointCoord - .5) * 2.;' +
+      ' float r = mix(max(q.x, q.y), length(q), rd);' +
+      ' float aa = rd * min(.5, 1.6 / px);' +
+      ' float edge = aa > 0. ? 1. - smoothstep(1. - aa, 1., r) : 1.;' +
       ' float a = alpha * edge; o = vec4(C * a, a); }');
     if (!maskProg || !dotProg) return;
 
@@ -350,11 +354,12 @@
     var meshBuf = gl.createBuffer(), uvBuf = gl.createBuffer(), idxBuf = gl.createBuffer(), quadVao = gl.createVertexArray();
     var G = 10, gw = 0, gh = 0, mx, my, mvx, mvy, verts, indexCount = 0;
     var dotBuf = gl.createBuffer(), dotVao = gl.createVertexArray(), holeBuf = gl.createBuffer(), holeVao = gl.createVertexArray();
-    var lp = gl.getAttribLocation(dotProg, 'pos'), ls = gl.getAttribLocation(dotProg, 'sa');
+    var lp = gl.getAttribLocation(dotProg, 'pos'), ls = gl.getAttribLocation(dotProg, 'sa'), lr = gl.getAttribLocation(dotProg, 'round');
     [[dotVao, dotBuf], [holeVao, holeBuf]].forEach(function (pair) {
       gl.bindVertexArray(pair[0]); gl.bindBuffer(gl.ARRAY_BUFFER, pair[1]);
-      gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 16, 0);
-      gl.enableVertexAttribArray(ls); gl.vertexAttribPointer(ls, 2, gl.FLOAT, false, 16, 8);
+      gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(ls); gl.vertexAttribPointer(ls, 2, gl.FLOAT, false, 20, 8);
+      gl.enableVertexAttribArray(lr); gl.vertexAttribPointer(lr, 1, gl.FLOAT, false, 20, 16);
     });
     gl.bindVertexArray(null);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -442,7 +447,7 @@
         hy[k] = y[k] = tmp[k * 4 + 1] + (Math.random() - .5) * cell * .9;
         al[k] = tmp[k * 4 + 2]; li[k] = tmp[k * 4 + 3]; seed[k] = Math.random();
       }
-      dotData = new Float32Array(N * 4); holeData = new Float32Array(N * 4);
+      dotData = new Float32Array(N * 5); holeData = new Float32Array(N * 5);
       gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf); gl.bufferData(gl.ARRAY_BUFFER, dotData.byteLength, gl.DYNAMIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER, holeBuf); gl.bufferData(gl.ARRAY_BUFFER, holeData.byteLength, gl.DYNAMIC_DRAW);
 
@@ -573,9 +578,8 @@
         gl.uniform2f(gl.getUniformLocation(dotProg, 'S'), W, H);
         gl.uniform1f(gl.getUniformLocation(dotProg, 'D'), dpr);
         gl.uniform3f(gl.getUniformLocation(dotProg, 'C'), 1, 1, 1);
-        gl.uniform1f(gl.getUniformLocation(dotProg, 'Soft'), 1);
         gl.bindVertexArray(holeVao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, holeBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, holeData, 0, n * 4);
+        gl.bindBuffer(gl.ARRAY_BUFFER, holeBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, holeData, 0, n * 5);
         gl.drawArrays(gl.POINTS, 0, n);
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -599,9 +603,8 @@
         gl.uniform2f(gl.getUniformLocation(dotProg, 'S'), W, H);
         gl.uniform1f(gl.getUniformLocation(dotProg, 'D'), dpr);
         gl.uniform3f(gl.getUniformLocation(dotProg, 'C'), ink[0], ink[1], ink[2]);
-        gl.uniform1f(gl.getUniformLocation(dotProg, 'Soft'), 0);
         gl.bindVertexArray(dotVao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, dotData, 0, n * 4);
+        gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, dotData, 0, n * 5);
         gl.drawArrays(gl.POINTS, 0, n);
       }
       gl.bindVertexArray(null);
@@ -731,11 +734,18 @@
         var show = Math.min(1, Math.max(0, (od - .3) / 3.5));
         // 每颗粒子在不同的时刻“脱离”：要么还在字上，要么已经是一颗实心的粒子，没有半透明的中间态，交界处是细碎的颗粒而不是灰色的方块
         show = show > seed[k] * .9 + .05 ? 1 : 0;
-        var move = Math.min(1, od / 20 + sp * .05);
-        var size = cell * (1.35 - move * (.55 + seed[k] * .25));
-        dotData[n * 4] = x[k]; dotData[n * 4 + 1] = y[k]; dotData[n * 4 + 2] = size;
-        dotData[n * 4 + 3] = (al[k] + (1 - al[k]) * Math.min(1, od / 4)) * show; // 字边缘的粒子原本半透明，离开后变成实心
-        holeData[n * 4] = cx[k]; holeData[n * 4 + 1] = cy[k]; holeData[n * 4 + 2] = cell * 2; holeData[n * 4 + 3] = show; // 缺口也是圆的，直径 2 格：相邻缺口充分重叠，中间不会漏出网格状的残影；边缘是圆弧，和粒子的形状一致
+        // 离开得越远、动得越快，越接近圆点；刚离开或快落回时是一格方块，正好填回自己的缺口
+        var move = Math.min(1, od / 14 + sp * .06);
+        var rd = move * move * (3 - 2 * move);
+        // 大小大致保持墨量：圆点比方块略大一点（直径约 1.1～1.4 格），被搅开的地方不会显得发白、变淡
+        var size = cell * (1 + rd * (.1 + seed[k] * .3));
+        // 画的位置：靠近原位时向格子中心靠拢，方块和缺口完全重合；离开后才是它真实的（错开的）位置
+        var o = (1 - rd) * (1 - Math.min(1, od / 3));
+        var j5 = n * 5;
+        dotData[j5] = x[k] + (cx[k] - hx[k]) * o; dotData[j5 + 1] = y[k] + (cy[k] - hy[k]) * o; dotData[j5 + 2] = size;
+        dotData[j5 + 3] = (al[k] + (1 - al[k]) * Math.min(1, od / 4)) * show; // 字边缘的粒子原本半透明，离开后变成实心
+        dotData[j5 + 4] = rd;
+        holeData[j5] = cx[k]; holeData[j5 + 1] = cy[k]; holeData[j5 + 2] = cell; holeData[j5 + 3] = show; holeData[j5 + 4] = 0; // 缺口：正好一格的方块
         n++;
       }
       list = next;
