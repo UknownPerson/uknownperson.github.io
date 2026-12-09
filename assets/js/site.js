@@ -841,13 +841,27 @@
         'translate(' + x.toFixed(2) + 'px,' + (y + lift).toFixed(2) + 'px) rotate(' + ang.toFixed(3) + 'rad) scale(' + s.toFixed(3) + ',' + (1 / s).toFixed(3) + ') rotate(' + (-ang).toFixed(3) + 'rad) scale(' + (1 + q).toFixed(3) + ',' + (1 - q).toFixed(3) + ')');
     }
 
-    // 入场：等字母差不多升好再落下（从别的页面切换过来时字母晚 150ms 开始）
-    measure();
-    setTimeout(function () {
+    // 入场：u、k、n、圆点依次落地，间隔 STAGGER（与 CSS 里字母的延迟间隔一致）。
+    // 字母冲过头后在 rise 动画的 86% 处落回地面；圆点下落要 FALL 毫秒，所以提前 FALL 毫秒松手
+    var FALL = Math.sqrt(2 * .9 / 9) * 1000, STAGGER = 120;
+    function drop() {
+      if (dot.classList.contains('dropped')) return;
       measure();
       falling = true; opacity = 0; y = -fs * .9; vy = 0; ang = Math.PI / 2;
       draw(); dot.classList.add('dropped'); start();
-    }, root.classList.contains('nav-enter') ? 1000 : 850);
+    }
+    function schedule() {
+      var letters = word.querySelectorAll('.hero-letter'), el = letters[letters.length - 1];
+      if (el) getComputedStyle(el).transform; // 先让浏览器算一次样式，入场动画才会被创建出来
+      var a = el && el.getAnimations ? el.getAnimations()[0] : null;
+      if (!a) return setTimeout(drop, root.classList.contains('nav-enter') ? 1180 : 1030);
+      var t = a.effect.getComputedTiming();
+      if (a.currentTime == null) return a.ready.then(schedule, drop);
+      var land = t.delay + t.duration * .86 + STAGGER; // n 落回地面后再过一个间隔（相对动画开始）
+      setTimeout(drop, Math.max(0, land - a.currentTime - FALL));
+    }
+    measure();
+    schedule();
     addEventListener('resize', measure);
 
     // 交互

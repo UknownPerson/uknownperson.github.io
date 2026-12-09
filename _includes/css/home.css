@@ -21,10 +21,10 @@
 .hero-word { display: flex; align-items: baseline; }
 
 /* 每个字母在自己的遮罩里从下方升起，依次错开 */
-.hero-slot { display: inline-block; overflow: clip; margin-right: -0.04em; padding: 0.06em 0.05em 0.1em 0.03em; }
-.hero-letter { display: block; animation: rise 1200ms var(--ease-out) backwards; }
-.hero-slot:nth-child(2) .hero-letter { animation-delay: 70ms; }
-.hero-slot:nth-child(3) .hero-letter { animation-delay: 140ms; }
+.hero-slot { display: inline-block; overflow: clip; margin: -0.14em -0.04em 0 0; padding: 0.2em 0.05em 0.1em 0.03em; } /* 上方多留 0.14em（再用负外边距抵消），字母冲过头时不会被裁掉 */
+.hero-letter { display: block; animation: rise 1300ms backwards; }
+.hero-slot:nth-child(2) .hero-letter { animation-delay: 120ms; } /* u、k、n 依次落地，间隔 120ms，圆点再晚 120ms */
+.hero-slot:nth-child(3) .hero-letter { animation-delay: 240ms; }
 
 /* 圆点是字标墨里的一滴红墨。入场和交互都由脚本按物理计算（见 site.js 的 dot）：
    字母升起后它从上方落下，落地按冲击压扁、弹一下再回形；之后和字一样会被手指或鼠标搅动，再弹回原位。
@@ -41,7 +41,14 @@
   content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--accent);
   transform: var(--t, none);
 }
-@keyframes rise { from { transform: translateY(120%); } } /* 120%：k 的竖笔比行高长，100% 时顶端会从遮罩底部露出来 */
+/* 升起：从遮罩下方（120%：k 的竖笔比行高长，100% 时顶端会从遮罩底部露出来）快速升起，冲过头一点，
+   再像被重力拉回一样落回原位、轻轻停稳。最后一个字母 n 落地的那一刻，圆点也正好落到地面（脚本按这个动画算时间） */
+@keyframes rise {
+  0% { transform: translateY(120%); animation-timing-function: cubic-bezier(.2, .75, .35, 1); }
+  58% { transform: translateY(-13%); animation-timing-function: cubic-bezier(.5, 0, .75, .3); }
+  86% { transform: translateY(1.2%); animation-timing-function: cubic-bezier(.3, .6, .5, 1); }
+  100% { transform: none; }
+}
 
 /* 粒子字：脚本在字上盖一层画布，静止时与文字逐像素重合；鼠标或手指划过，字散成细粉，再流回原位 */
 .hero { position: relative; }
