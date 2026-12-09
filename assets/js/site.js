@@ -286,8 +286,8 @@
   /* ============================== 首页粒子字 ==============================
    * 字上盖一层 WebGL 画布。字形被切成几万个 2 像素左右的小方块，每块是一颗粒子。
    * 静止时画布直接画字形本身，与页面文字重合，看起来就是普通文字。
-   * 鼠标或手指划过时，经过的地方散成细粉：粒子被推开，再被一股缓慢旋转的气流带着飘散，
-   * 停留片刻后沿着平滑的路径流回原位，重新拼成字。粒子很小，散开和拼回的边界看不出切口。
+   * 鼠标或手指划过时，字像一池墨被搅动：粒子被带着流动，相邻的粒子一起走（粘滞），
+   * 能拉出长长的墨丝、坠下墨滴，再慢慢流回原位重新拼成字。整团墨由细小的粒子组成，边缘是颗粒，没有切口。
    * 只在有粒子离开原位时逐帧计算，全部归位后停止。
    */
   run('particles', function () {
@@ -472,64 +472,61 @@
     addEventListener('touchend', function () { ptr.on = false; }, { passive: true });
     document.addEventListener('pointerleave', function () { ptr.on = false; });
 
+    // 粘滞：速度摊到粗网格上求平均，每颗粒子向周围的平均速度靠拢，整团粒子像黏稠的液体一起流动
+    var VC = 14, avx, avy, an, VW, VH;
+    function viscosity() {
+      VW = Math.ceil(W / VC) + 1; VH = Math.ceil(H / VC) + 1;
+      if (!avx || avx.length !== VW * VH) { avx = new Float32Array(VW * VH); avy = new Float32Array(VW * VH); an = new Float32Array(VW * VH); }
+      avx.fill(0); avy.fill(0); an.fill(0);
+      var i, k, c;
+      for (i = 0; i < list.length; i++) { k = list[i]; c = Math.min(VH - 1, Math.max(0, y[k] / VC | 0)) * VW + Math.min(VW - 1, Math.max(0, x[k] / VC | 0)); avx[c] += vx[k]; avy[c] += vy[k]; an[c]++; }
+      for (i = 0; i < list.length; i++) { k = list[i]; c = Math.min(VH - 1, Math.max(0, y[k] / VC | 0)) * VW + Math.min(VW - 1, Math.max(0, x[k] / VC | 0)); if (an[c] > 1) { vx[k] += (avx[c] / an[c] - vx[k]) * .3; vy[k] += (avy[c] / an[c] - vy[k]) * .3; } }
+    }
+
     function step() {
       t += 1 / 60;
       var speed = Math.hypot(ptr.vx, ptr.vy);
-      var R = Math.max(40, Math.min(110, 28 + speed * 5)), R2 = R * R, k, i;
+      var R = Math.max(64, cell * 34), R2 = R * R, k, i;
 
-      // 1. 被划到的粒子离开原位
-      if (ptr.on && speed > .6) {
+      // 1. 手指像搅进一池墨：附近的粒子被带着走（粘滞），同时被轻轻推开
+      if (ptr.on && speed > .3) {
         for (k = 0; k < N; k++) {
-          if (on[k]) continue;
-          var dx = hx[k] - ptr.x, dy = hy[k] - ptr.y, d2 = dx * dx + dy * dy;
+          var dx = x[k] - ptr.x, dy = y[k] - ptr.y, d2 = dx * dx + dy * dy;
           if (d2 > R2) continue;
-          var d = Math.sqrt(d2) || 1, f = 1 - d / R;
-          if (seed[k] > f * 1.6) continue; // 边缘处只带走一部分，散开的边界是渐变的颗粒，不是一条线
-          on[k] = 1; list.push(k);
-          var push = (.6 + seed[k] * 1.4) * f;
-          vx[k] = dx / d * push * 2.2 + ptr.vx * (.25 + .35 * f);
-          vy[k] = dy / d * push * 2.2 + ptr.vy * (.25 + .35 * f) - .4 * f;
-          wait[k] = 18 + seed[k] * 40 + f * 20; // 在空中停留的帧数
+          var d = Math.sqrt(d2) || 1, f = 1 - d / R; f *= f;
+          var m = .7 + seed[k] * .6; // 每颗粒子的“轻重”略有不同，流动时不会保持整齐的方格
+          vx[k] += (ptr.vx * f * .5 + dx / d * f * .35) * m;
+          vy[k] += (ptr.vy * f * .5 + dy / d * f * .35) * m;
+          if (!on[k]) { on[k] = 1; list.push(k); wait[k] = 0; vx[k] += (Math.random() - .5) * .8; vy[k] += (Math.random() - .5) * .8; }
         }
       }
 
-      // 2. 飘散与归位
+      // 2. 液体：离原位越远拉力越弱，能拉出长长的墨丝；离开字形的墨略往下坠；靠近后很快收回
       var n = 0, next = [];
       for (i = 0; i < list.length; i++) {
         k = list[i];
-        var X = x[k], Y = y[k];
-        // 缓慢旋转的气流（由两组正弦叠成，近似无散度的涡旋场）
-        var q = .75 + seed[k] * .5; // 每颗粒子的气流尺度略有不同，避免整齐的条纹
-        var cx = Math.sin(Y * .021 * q + t * .9 + seed[k] * 6.3) + Math.sin((X + Y) * .013 * q - t * .6);
-        var cy = Math.cos(X * .019 * q - t * .8 + seed[k] * 6.3) - Math.sin((X - Y) * .011 * q + t * .5);
-        if (wait[k] > 0) {
-          wait[k]--;
-          vx[k] = vx[k] * .94 + cx * .06;
-          vy[k] = vy[k] * .94 + cy * .06 - .01;
-        } else {
-          // 归位：弹簧加阻尼，越近越慢，最后轻轻落回去
-          var ox = hx[k] - X, oy = hy[k] - Y, od = Math.sqrt(ox * ox + oy * oy);
-          var drift = .02 * Math.min(1, od / 24); // 气流只在远处起作用，靠近原位时完全由弹簧收回，保证能精确落位
-          vx[k] = (vx[k] + ox * .05 + cx * drift) * .8;
-          vy[k] = (vy[k] + oy * .05 + cy * drift) * .8;
-          wait[k]--;
-          if ((od < .6 && vx[k] * vx[k] + vy[k] * vy[k] < .09) || wait[k] < -240) {
-            x[k] = hx[k]; y[k] = hy[k]; vx[k] = vy[k] = 0; on[k] = 0; continue;
-          }
+        var ox = hx[k] - x[k], oy = hy[k] - y[k], od = Math.sqrt(ox * ox + oy * oy);
+        var pull = .021 / (1 + od / 60);
+        vx[k] = (vx[k] + ox * pull) * .9;
+        vy[k] = (vy[k] + oy * pull + Math.min(od / 40, 1) * .06) * .9;
+        x[k] += vx[k]; y[k] += vy[k];
+        wait[k]++;
+        if ((od < .5 && vx[k] * vx[k] + vy[k] * vy[k] < .04) || wait[k] > 420) {
+          x[k] = hx[k]; y[k] = hy[k]; vx[k] = vy[k] = 0; on[k] = 0; continue;
         }
-        x[k] = X + vx[k]; y[k] = Y + vy[k];
         next.push(k);
-        // 飞行中的粒子略缩小，彼此之间露出缝隙，看起来是细粉；回到原位时恢复原大小
-        var gap = Math.min(1, Math.hypot(hx[k] - x[k], hy[k] - y[k]) / 6);
-        var size = cell * (1 - gap * (.25 + seed[k] * .3));
-        dotData[n * 4] = x[k]; dotData[n * 4 + 1] = y[k]; dotData[n * 4 + 2] = size; dotData[n * 4 + 3] = Math.min(1, al[k] * (1 + gap * .15));
+        // 粒子在静止的字里严丝合缝；流动时随速度略微缩小，露出颗粒感
+        var sp = Math.sqrt(vx[k] * vx[k] + vy[k] * vy[k]);
+        var size = cell * (1 - Math.min(.4, sp * .06 + Math.min(1, od / 30) * .12) * (.6 + seed[k] * .8));
+        dotData[n * 4] = x[k]; dotData[n * 4 + 1] = y[k]; dotData[n * 4 + 2] = size; dotData[n * 4 + 3] = al[k];
         holeData[n * 4] = hx[k]; holeData[n * 4 + 1] = hy[k]; holeData[n * 4 + 2] = cell; holeData[n * 4 + 3] = 1;
         n++;
       }
       list = next;
-      ptr.vx *= .5; ptr.vy *= .5;
+      if (list.length) viscosity();
+      ptr.vx *= .6; ptr.vy *= .6;
       render(n);
-      if (!n && !(ptr.on && speed > .6)) { running = false; return; }
+      if (!n && !(ptr.on && speed > .3)) { running = false; return; }
       requestAnimationFrame(step);
     }
 
