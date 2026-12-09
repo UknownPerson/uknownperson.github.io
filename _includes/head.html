@@ -67,6 +67,13 @@
         }
       }
     }
+    // 经页面切换进入的新页面：在任何样式计算之前就加上 nav-enter 和方向，进场内容从第一帧起就用切换时的样式
+    // （等 pagereveal 再加的话，Safari 可能已经按普通进场的样式算过一遍，带着模糊开始过渡）
+    var pending = null;
+    try { pending = JSON.parse(sessionStorage.getItem(KEY)); } catch (x) {}
+    if (pending && Date.now() - (pending.t || 0) < 5000 && (!pending.to || pending.to === location.pathname)) {
+      root.classList.add('nav-enter', depth(pending.from || '') > depth(location.pathname) ? 'vt-back' : 'vt-fwd');
+    }
     addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('a[href]');
       lastClick = a ? pathOf(a.href) : '';
@@ -78,7 +85,7 @@
       var entry = e.activation && e.activation.entry;
       var to = entry && entry.url ? pathOf(entry.url) : lastClick;
       mark(to, false);
-      try { sessionStorage.setItem(KEY, JSON.stringify({ from: location.pathname, to: to })); } catch (x) {}
+      try { sessionStorage.setItem(KEY, JSON.stringify({ from: location.pathname, to: to, t: Date.now() })); } catch (x) {}
     });
     // 从浏览器缓存恢复（例如 iPhone 上滑动返回，Safari 用自己的动画，不走上面的衔接）：撤掉离开时留下的命名和临时状态
     addEventListener('pageshow', function (e) { if (e.persisted && !revealing) { clear(); lastClick = ''; } });
@@ -88,7 +95,7 @@
       lastClick = '';
       var info = null;
       try { info = JSON.parse(sessionStorage.getItem(KEY)); sessionStorage.removeItem(KEY); } catch (x) {}
-      if (!e.viewTransition) return;
+      if (!e.viewTransition) { root.classList.remove('nav-enter', 'vt-back', 'vt-fwd'); return; }
       var from = info && (!info.to || info.to === location.pathname) ? info.from : '';
       var back = depth(from) > depth(location.pathname);
       root.classList.add('nav-enter', back ? 'vt-back' : 'vt-fwd');
