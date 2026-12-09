@@ -26,6 +26,18 @@
 .hero-slot:nth-child(2) .hero-letter { animation-delay: 70ms; }
 .hero-slot:nth-child(3) .hero-letter { animation-delay: 140ms; }
 
+.hero-dot {
+  flex: none; /* 不能被压缩，否则会变成椭圆 */
+  align-self: flex-end;
+  width: 0.1em;
+  height: 0.1em;
+  margin: 0 0 0.11em 0.04em;
+  animation: pop 900ms var(--ease-out) 700ms backwards;
+}
+/* 外壳负责入场，里面的圆负责悬停跳动，两个动画互不覆盖 */
+.hero-dot::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--accent); }
+@keyframes pop { from { transform: scale(0); opacity: 0; } }
+@keyframes hop { 40% { transform: translateY(-0.35em) scale(.92, 1.08); } 70% { transform: translateY(0) scale(1.1, .9); } }
 @keyframes rise { from { transform: translateY(120%); } } /* 120%：k 的竖笔比行高长，100% 时顶端会从遮罩底部露出来 */
 
 /* 粒子字：脚本在字上盖一层画布，静止时与文字逐像素重合；鼠标或手指划过，字散成细粉，再流回原位 */
@@ -56,5 +68,6 @@
 .not-found-links a { text-underline-offset: 0.4em; text-decoration-thickness: 1px; text-decoration-color: var(--line); }
 
 @media (hover: hover) and (pointer: fine) {
+  .hero-name:hover .hero-dot::before { animation: hop 700ms var(--ease-out); }
   .not-found-links a:hover { color: var(--accent); text-decoration-color: var(--accent); }
 }
