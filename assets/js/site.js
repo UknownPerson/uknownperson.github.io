@@ -1129,13 +1129,31 @@
 
     // 同一帧里进入视口的元素依次错开出现
     var batch = [];
-    function flush() {
-      batch.forEach(function (el, i) {
+    function show(list) {
+      list.forEach(function (el, i) {
         el.style.setProperty('--i', Math.min(i, 8));
         settle(el);
         el.classList.add('in');
       });
+    }
+    function flush() {
+      var list = batch, vt = window.__vt;
       batch = [];
+      // 整页切换（跨文档过渡）进行中：靠前的几个（标题、摘要、日期）照常无模糊地浮现，其余的等过渡播完再浮现，
+      // 这样它们能带模糊（iPhone Safari 在过渡中合成模糊图层会画出品红线，所以过渡期间不能模糊；过渡结束后就没这个问题了）
+      if (vt && vt.finished && root.classList.contains('nav-enter') && list.length > 4) {
+        var later = list.slice(4), go = function () {
+          // 过渡中它们的起始样式是“无模糊”；先在无过渡的情况下按带模糊的样式算一遍，再开始浮现，否则会从“无模糊”浮现
+          later.forEach(function (el) { el.style.transition = 'none'; });
+          void root.offsetHeight;
+          later.forEach(function (el) { el.style.transition = ''; });
+          show(later);
+        };
+        show(list.slice(0, 4));
+        vt.finished.then(go, go);
+        return;
+      }
+      show(list);
     }
 
     var observer = new IntersectionObserver(function (entries) {

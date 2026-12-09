@@ -132,9 +132,9 @@
       revealing = true;
       window.__vt = e.viewTransition; // 首页 ⇄ 文章的页内切换开始前，会先让这段动画直接播完
       root.classList.add('scroll-hold'); // 过渡期间页面不能滚：新页面在过渡画面下面滚动，结束时会一下跳到别处
-      var cleanup = function () { revealing = false; window.__vt = null; root.classList.remove('scroll-hold'); clear(); };
+      var cleanup = function () { revealing = false; window.__vt = null; root.classList.remove('scroll-hold'); root.classList.add('vt-done'); clear(); };
       e.viewTransition.finished.then(cleanup, cleanup);
-      setTimeout(function () { root.classList.remove('nav-enter', 'vt-back', 'vt-fwd'); }, 1600);
+      setTimeout(function () { root.classList.remove('nav-enter', 'vt-back', 'vt-fwd', 'vt-done'); }, 1600);
     });
   })();
 </script>

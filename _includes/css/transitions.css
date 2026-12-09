@@ -79,6 +79,10 @@
 .motion.nav-enter [data-reveal]:not(.in) { filter: none; }
 .motion.nav-enter [data-reveal] { transition-property: opacity, transform; }
 .motion.nav-enter [data-reveal].in:not(.done) { will-change: opacity, transform; }
+/* 过渡播完以后（.vt-done）才开始浮现的内容照常带模糊，和刷新进入时一样 */
+.motion.nav-enter.vt-done:not(.lite) [data-reveal]:not(.in) { filter: blur(6px); }
+.motion.nav-enter.vt-done [data-reveal] { transition-property: opacity, transform, filter; transition-delay: calc(var(--i, 0) * 60ms); }
+.motion.nav-enter.vt-done [data-reveal].in:not(.done) { will-change: opacity, transform, filter; }
 /* 返回上一级时，新内容从上方落下（和旧页下移的方向一致） */
 .motion.vt-back [data-reveal]:not(.in) { transform: translateY(-14px); }
 /* 页脚不在 data-reveal 里，原来跟着新页面直接出现。现在跟在正文后面淡入、轻轻上移（返回时从上方落下）；同样不加模糊 */
