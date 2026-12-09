@@ -1182,6 +1182,9 @@
         if (!b) return;
         var host = b.closest('[data-reveal]');
         if (host && !host.classList.contains('in')) { host.style.transition = 'none'; host.classList.add('in', 'done'); }
+        // 两头文字不一样的（2026.12.09 ⇄ 12.09、最近文章 ⇄ 2026）不飞：两段不同的字叠在一起交叉淡化，中途看起来像重影。
+        // 它们跟着各自的视图淡出、浮现就好
+        if (it.el.textContent.trim() !== b.textContent.trim()) return;
         var ra = it.rect, rb = b.getBoundingClientRect();
         if (!onScreen(rb)) return;
         var fa = parseFloat(getComputedStyle(it.el).fontSize) || 16, fb = parseFloat(getComputedStyle(b).fontSize) || 16;
@@ -1236,12 +1239,13 @@
       var anims = [];
       anims.push(from.animate([
         { offset: 0, opacity: 1, transform: 'translateY(' + d + 'px)', easing: 'cubic-bezier(.33, 0, .67, 1)' },
-        { offset: .5, opacity: 0, transform: 'translateY(' + (d + rise * m) + 'px)' },
+        { offset: .3, opacity: 0, transform: 'translateY(' + (d + rise * m) + 'px)' },
         { offset: 1, opacity: 0, transform: 'translateY(' + (d + rise * m) + 'px)' }
       ], opts));
       anims.push(to.animate([
         { offset: 0, opacity: 0, transform: 'translateY(' + (-rise * m) + 'px)' },
-        { offset: .22, opacity: 0, transform: 'translateY(' + (-rise * m) + 'px)', easing: 'cubic-bezier(.25, .6, .35, 1)' },
+        // 有字标飞行时，新内容等大字差不多飞走、缩小了再出现，两者不叠在一起
+        { offset: flyFrom && homeFrom ? .42 : .2, opacity: 0, transform: 'translateY(' + (-rise * m) + 'px)', easing: 'cubic-bezier(.25, .6, .35, 1)' },
         { offset: 1, opacity: 1, transform: 'none' }
       ], opts));
       var flyer = null;
@@ -1276,7 +1280,7 @@
       if (state.p < 0) { state.p = 0; state.v = Math.max(state.v, 0); }
       var t = state.p * D;
       state.anims.forEach(function (an) { an.currentTime = t; });
-      if (Math.abs(target - state.p) < .003 && Math.abs(state.v) < .08) {
+      if (Math.abs(target - state.p) < .0005 && Math.abs(state.v) < .02) {
         settle(target ? state.to : state.from, target ? state.sTo : state.sFrom);
         return;
       }
