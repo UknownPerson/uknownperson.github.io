@@ -994,7 +994,7 @@
     var D = 680; // 一次切换的总时长
     var nav = document.querySelector('.site-nav'), wordmark = document.querySelector('.wordmark');
     var current = views.filter(function (v) { return !v.hasAttribute('inert'); })[0] || views[0];
-    var fx = null; // { from, to, dir, anims, master, sFrom, sTo, flyer }
+    var fx = null; // { from, to, dir, anims, sFrom, sTo, flyer, p, v }
     try { history.scrollRestoration = 'manual'; } catch (e) {}
 
     function viewFor(path) { return views.filter(function (v) { return v.getAttribute('data-path') === path; })[0] || null; }
@@ -1079,29 +1079,50 @@
       var flyFrom = homeFrom ? homeFrom : homeTo ? mark : null, flyTo = homeFrom ? mark : homeTo;
       if (!(flyFrom && flyTo)) { root.classList.remove('brand-flying'); flyFrom = flyTo = null; }
 
-      var d = sTo - sFrom, m = forward ? -1 : 1, ease = 'cubic-bezier(.16, 1, .3, 1)';
+      // 关键帧只描述“形状”（谁在进度的哪一段动、怎么动），整体进度 p 由下面的弹簧推动：
+      // 起步、停下都自然，中途倒回时保留当前速度、平滑掉头，不会一下反向
+      var d = sTo - sFrom, m = forward ? -1 : 1, rise = 18;
       var opts = { duration: D, fill: 'both' };
       var anims = [];
       anims.push(from.animate([
-        { offset: 0, opacity: 1, transform: 'translateY(' + d + 'px)', easing: 'cubic-bezier(.4, 0, .9, .6)' },
-        { offset: .38, opacity: 0, transform: 'translateY(' + (d + 22 * m) + 'px)' },
-        { offset: 1, opacity: 0, transform: 'translateY(' + (d + 22 * m) + 'px)' }
+        { offset: 0, opacity: 1, transform: 'translateY(' + d + 'px)', easing: 'cubic-bezier(.33, 0, .67, 1)' },
+        { offset: .5, opacity: 0, transform: 'translateY(' + (d + rise * m) + 'px)' },
+        { offset: 1, opacity: 0, transform: 'translateY(' + (d + rise * m) + 'px)' }
       ], opts));
-      var master = to.animate([
-        { offset: 0, opacity: 0, transform: 'translateY(' + (-22 * m) + 'px)' },
-        { offset: .28, opacity: 0, transform: 'translateY(' + (-22 * m) + 'px)', easing: ease },
+      anims.push(to.animate([
+        { offset: 0, opacity: 0, transform: 'translateY(' + (-rise * m) + 'px)' },
+        { offset: .22, opacity: 0, transform: 'translateY(' + (-rise * m) + 'px)', easing: 'cubic-bezier(.25, .6, .35, 1)' },
         { offset: 1, opacity: 1, transform: 'none' }
-      ], opts);
-      anims.push(master);
+      ], opts));
       var flyer = null;
       if (flyFrom) {
         flyer = makeFlyer(flyFrom, flyTo);
-        flyer.frames[0].easing = 'cubic-bezier(.3, 1.2, .5, 1)';
         anims.push(flyer.el.animate(flyer.frames, opts));
       }
-      fx = { from: from, to: to, dir: 1, anims: anims, sFrom: sFrom, sTo: sTo, flyer: flyer, forward: forward };
+      anims.forEach(function (an) { an.pause(); an.currentTime = 0; });
+      fx = { from: from, to: to, dir: 1, anims: anims, sFrom: sFrom, sTo: sTo, flyer: flyer, forward: forward, p: 0, v: 0, last: 0 };
+      requestAnimationFrame(step);
+    }
+
+    // 弹簧：临界阻尼，约 0.6 秒到位。dir 决定目标是 1（去新视图）还是 0（回旧视图）
+    var W = 9.5;
+    function step(now) {
       var state = fx;
-      master.addEventListener('finish', function () { if (fx === state) settle(state.dir > 0 ? state.to : state.from, state.dir > 0 ? state.sTo : state.sFrom); });
+      if (!state) return;
+      var dt = state.last ? Math.min((now - state.last) / 1000, 1 / 30) : 1 / 60;
+      state.last = now;
+      var target = state.dir > 0 ? 1 : 0;
+      for (var n = 4, h = dt / n; n > 0; n--) {
+        state.v += (W * W * (target - state.p) - 2 * W * state.v) * h;
+        state.p += state.v * h;
+      }
+      var t = Math.min(Math.max(state.p, 0), 1) * D;
+      state.anims.forEach(function (an) { an.currentTime = t; });
+      if (Math.abs(target - state.p) < .002 && Math.abs(state.v) < .02) {
+        settle(target ? state.to : state.from, target ? state.sTo : state.sFrom);
+        return;
+      }
+      requestAnimationFrame(step);
     }
 
     // 停在某一头：撤掉所有动画，把页面整理成那个视图的静止状态
@@ -1125,8 +1146,7 @@
 
     function reverse(dir) {
       if (!fx || fx.dir === dir) return;
-      fx.dir = dir;
-      fx.anims.forEach(function (a) { a.updatePlaybackRate(dir); });
+      fx.dir = dir; // 弹簧换个目标，速度保留
       var target = dir > 0 ? fx.to : fx.from;
       chrome(target, dir > 0 ? !fx.forward : fx.forward);
     }
