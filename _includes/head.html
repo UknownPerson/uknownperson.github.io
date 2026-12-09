@@ -21,7 +21,7 @@
      * 页面切换（样式见 _includes/css/transitions.css）。
      * 旧页面在 pageswap 里、新页面在 pagereveal 里，各自给“两页都有的东西”起同一个名字，浏览器就把它从旧位置平滑移到新位置：
      *   brand       首页的大字标 ⇄ 其他页面顶栏的小字标（首页滚过大字标后，用顶栏那个）
-     *   post-title  列表里的文章标题 ⇄ 文章页的大标题
+     *   post-title  列表里的文章标题 ⇄ 文章页的大标题（日期 post-date、摘要 post-desc 也一起过去）
      * 导航下划线（nav-ink）直接在 CSS 里命名。
      * pagereveal 必须在首帧前注册，所以写在这里。
      */
@@ -60,10 +60,17 @@
       name(hero || document.querySelector('.wordmark'), 'brand', reveal);
       if (here === 2 && there >= 0 && there < 2) {
         name(inView(document.querySelector('.article-header h1')), 'post-title', reveal);
+        name(inView(document.querySelector('.article-meta time')), 'post-date', reveal);
+        name(inView(document.querySelector('.article-lead')), 'post-desc', reveal);
       } else if (here >= 0 && here < 2 && there === 2) {
         var rows = document.querySelectorAll('.post-row');
         for (var i = 0; i < rows.length; i++) {
-          if (!rows[i].closest('[inert]') && pathOf(rows[i].href) === other) { name(inView(rows[i].querySelector('.post-title')), 'post-title', reveal); break; }
+          if (!rows[i].closest('[inert]') && pathOf(rows[i].href) === other) {
+            name(inView(rows[i].querySelector('.post-title')), 'post-title', reveal);
+            name(inView(rows[i].querySelector('time')), 'post-date', reveal);
+            name(inView(rows[i].querySelector('.post-desc')), 'post-desc', reveal);
+            break;
+          }
         }
       }
     }

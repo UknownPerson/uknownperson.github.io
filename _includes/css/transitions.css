@@ -18,7 +18,8 @@
    旧/新页面 < 顶栏 < 飞行中的字标、文章标题 < 导航下划线 < 明暗按钮。字标飞进顶栏时在顶栏上面，不会被顶栏的底色盖住 */
 ::view-transition-group(root) { z-index: 0; }
 ::view-transition-group(site-header) { z-index: 1; }
-::view-transition-group(brand), ::view-transition-group(post-title) { z-index: 2; }
+::view-transition-group(brand), ::view-transition-group(post-title),
+::view-transition-group(post-date), ::view-transition-group(post-desc) { z-index: 2; }
 ::view-transition-group(nav-ink) { z-index: 3; }
 ::view-transition-group(theme-dock) { z-index: 4; }
 /* 顶栏原地不动，新旧两张快速交叉淡化：导航文字的深浅、滚动后的底线平滑过渡，不再一下跳变 */
@@ -35,10 +36,14 @@
 
 /* 字标、文章标题：位置和大小带一点回弹地过去；新旧两张图快速交叉淡化，看起来是同一个东西在变形 */
 ::view-transition-group(brand),
-::view-transition-group(post-title) { animation-duration: 640ms; animation-delay: 40ms; animation-timing-function: cubic-bezier(.3, 1.25, .5, 1); }
+::view-transition-group(post-title),
+::view-transition-group(post-date),
+::view-transition-group(post-desc) { animation-duration: 640ms; animation-delay: 40ms; animation-timing-function: cubic-bezier(.3, 1.25, .5, 1); }
 /* 新旧两张图用浏览器默认的交叉淡化（两者叠加始终是满的，不会中途变灰），只是时长对齐到飞行的前大半段 */
 ::view-transition-old(brand), ::view-transition-new(brand),
-::view-transition-old(post-title), ::view-transition-new(post-title) {
+::view-transition-old(post-title), ::view-transition-new(post-title),
+::view-transition-old(post-date), ::view-transition-new(post-date),
+::view-transition-old(post-desc), ::view-transition-new(post-desc) {
   height: 100%;
   object-fit: contain;
   object-position: left bottom; /* 字标和标题都是左对齐的文字，缩放时贴着左下角，基线附近不会上下乱跳 */
@@ -88,6 +93,20 @@
   will-change: transform;
 }
 /* 替身在飞的时候，真正的大字（粒子画布）和顶栏小字标都先藏起来 */
+/* 两个视图共有的文章标题、日期、摘要、小标题：替身从旧位置移到新位置，真元素在过程中藏起来。层级低于顶栏，滑到顶栏下面会被盖住 */
+.morph-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  display: block;
+  margin: 0;
+  padding: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.morph-src { visibility: hidden; }
 .brand-flying .wordmark { visibility: hidden; transform: none !important; transition: none !important; }
 .brand-flying .view .hero-word,
 .brand-flying .view .hero-liquid { visibility: hidden; }

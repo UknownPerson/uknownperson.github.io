@@ -1065,10 +1065,75 @@
       return { el: el, frames: [frame(from), frame(to)] };
     }
 
+    // ---------- 两个视图共有的元素：同一篇文章的标题、日期、摘要，区块小标题 ----------
+    // 旧位置和新位置各复制一份（替身），沿着同一条进度从旧位置移到新位置并交叉淡化；真元素在过程中先藏起来
+    function shared(v) {
+      var list = [], label = v.querySelector('.section-head .label, .year-group .label');
+      if (label) list.push({ key: 'label', el: label });
+      v.querySelectorAll('.post-row').forEach(function (row) {
+        var k = row.pathname;
+        [['title', '.post-title'], ['date', 'time'], ['desc', '.post-desc']].forEach(function (p) {
+          var el = row.querySelector(p[1]);
+          if (el) list.push({ key: k + '|' + p[0], el: el });
+        });
+      });
+      return list;
+    }
+    function onScreen(r) { return r.width > 0 && r.bottom > 0 && r.top < innerHeight; }
+    function ghost(el, r) {
+      var c = el.cloneNode(true), cs = getComputedStyle(el);
+      c.removeAttribute('id');
+      c.classList.add('morph-ghost');
+      ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'color', 'letterSpacing', 'lineHeight', 'textAlign', 'whiteSpace', 'textTransform', 'fontVariantNumeric'].forEach(function (k) { c.style[k] = cs[k]; });
+      c.style.width = r.width + 'px';
+      document.body.appendChild(c);
+      return c;
+    }
+    function morphs(from, to, before, opts) {
+      var anims = [], made = [];
+      var byKey = {};
+      shared(to).forEach(function (it) { byKey[it.key] = it.el; });
+      before.forEach(function (it) {
+        var b = byKey[it.key];
+        if (!b) return;
+        var host = b.closest('[data-reveal]');
+        if (host && !host.classList.contains('in')) { host.style.transition = 'none'; host.classList.add('in', 'done'); }
+        var ra = it.rect, rb = b.getBoundingClientRect();
+        if (!onScreen(rb)) return;
+        var fa = parseFloat(getComputedStyle(it.el).fontSize) || 16, fb = parseFloat(getComputedStyle(b).fontSize) || 16;
+        var same = it.el.textContent === b.textContent && Math.abs(ra.width - rb.width) < 1 && Math.abs(ra.height - rb.height) < 1;
+        function tf(r, k) { return 'translate(' + r.left.toFixed(2) + 'px,' + r.top.toFixed(2) + 'px) scale(' + k.toFixed(4) + ')'; }
+        var ga = ghost(it.el, ra);
+        anims.push(ga.animate(same ? [
+          { transform: tf(ra, 1) }, { transform: tf(rb, fb / fa) }
+        ] : [
+          { offset: 0, transform: tf(ra, 1), opacity: 1 },
+          { offset: .55, opacity: 0 },
+          { offset: 1, transform: tf(rb, fb / fa), opacity: 0 }
+        ], opts));
+        made.push(ga);
+        if (!same) {
+          var gb = ghost(b, rb);
+          anims.push(gb.animate([
+            { offset: 0, transform: tf(ra, fa / fb), opacity: 0 },
+            { offset: .3, opacity: 0 },
+            { offset: 1, transform: tf(rb, 1), opacity: 1 }
+          ], opts));
+          made.push(gb);
+        }
+        it.el.classList.add('morph-src');
+        b.classList.add('morph-src');
+        made.push({ src: [it.el, b] });
+      });
+      return { anims: anims, made: made };
+    }
+
     // ---------- 切换 ----------
     function start(from, to, sTo) {
       var sFrom = scrollY, forward = !isHome(to); // 往文章走算“前进”：旧内容往上走、新内容从下面上来
       var homeFrom = isHome(from) ? heroBox(from) : null;
+      var before = shared(from).map(function (it) { return { key: it.key, el: it.el, rect: it.el.getBoundingClientRect() }; })
+        .filter(function (it) { return onScreen(it.rect); });
       root.classList.add('brand-flying'); // 先藏起小字标并去掉它的位移，量到的才是它静止时的位置
       chrome(to, !forward);
       to.removeAttribute('inert');
@@ -1099,26 +1164,34 @@
         flyer = makeFlyer(flyFrom, flyTo);
         anims.push(flyer.el.animate(flyer.frames, opts));
       }
+      var mo = morphs(from, to, before, opts);
+      anims = anims.concat(mo.anims);
       anims.forEach(function (an) { an.pause(); an.currentTime = 0; });
-      fx = { from: from, to: to, dir: 1, anims: anims, sFrom: sFrom, sTo: sTo, flyer: flyer, forward: forward, p: 0, v: 0, last: 0 };
+      fx = { from: from, to: to, dir: 1, anims: anims, sFrom: sFrom, sTo: sTo, flyer: flyer, forward: forward, p: 0, v: 0, last: 0, made: mo.made };
       requestAnimationFrame(step);
     }
 
-    // 弹簧：临界阻尼，约 0.6 秒到位。dir 决定目标是 1（去新视图）还是 0（回旧视图）
-    var W = 9.5;
+    // 弹簧：略过阻尼，约 0.6 秒到位，不会冲过头。dir 决定目标是 1（去新视图）还是 0（回旧视图）。
+    // 连续打断时只换目标、速度原样保留，所以不管打断多少次，运动始终是连续的；
+    // 进度也不会越过两头（越过就意味着画面要硬停在端点上），到了目标就自然停住
+    var W = 11, ZETA = 1.1;
     function step(now) {
       var state = fx;
       if (!state) return;
       var dt = state.last ? Math.min((now - state.last) / 1000, 1 / 30) : 1 / 60;
       state.last = now;
       var target = state.dir > 0 ? 1 : 0;
-      for (var n = 4, h = dt / n; n > 0; n--) {
-        state.v += (W * W * (target - state.p) - 2 * W * state.v) * h;
+      for (var n = 8, h = dt / n; n > 0; n--) {
+        state.v += (W * W * (target - state.p) - 2 * ZETA * W * state.v) * h;
         state.p += state.v * h;
+        if ((target === 1 && state.p > 1) || (target === 0 && state.p < 0)) { state.p = target; state.v = 0; }
       }
-      var t = Math.min(Math.max(state.p, 0), 1) * D;
+      // 反方向那头：正在掉头时速度还朝着旧目标，可能短暂越过它；软性收住，不硬截
+      if (state.p > 1) { state.p = 1; state.v = Math.min(state.v, 0); }
+      if (state.p < 0) { state.p = 0; state.v = Math.max(state.v, 0); }
+      var t = state.p * D;
       state.anims.forEach(function (an) { an.currentTime = t; });
-      if (Math.abs(target - state.p) < .002 && Math.abs(state.v) < .02) {
+      if (Math.abs(target - state.p) < .001 && Math.abs(state.v) < .05) {
         settle(target ? state.to : state.from, target ? state.sTo : state.sFrom);
         return;
       }
@@ -1132,6 +1205,10 @@
       if (state) {
         state.anims.forEach(function (a) { a.cancel(); });
         if (state.flyer) state.flyer.el.remove();
+        (state.made || []).forEach(function (g) {
+          if (g.src) g.src.forEach(function (el) { el.classList.remove('morph-src'); });
+          else g.remove();
+        });
         state.from.classList.remove('is-leaving');
         state.to.classList.remove('is-leaving');
       }
@@ -1148,7 +1225,8 @@
       if (!fx || fx.dir === dir) return;
       fx.dir = dir; // 弹簧换个目标，速度保留
       var target = dir > 0 ? fx.to : fx.from;
-      chrome(target, dir > 0 ? !fx.forward : fx.forward);
+      // 下划线擦过去的方向沿用这次切换开始时的设定：中途改变方向会让正在伸缩的下划线一下跳到另一头
+      chrome(target, nav && nav.classList.contains('to-left'));
     }
 
     function go(target, sTo, animate) {
