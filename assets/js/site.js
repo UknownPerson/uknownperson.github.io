@@ -187,7 +187,21 @@
       button.style.removeProperty('--cover');
     }
 
+    /*
+     * 和首页 ⇄ 文章的页内切换互不打架：墨滴动画要复制整个页面，页面正在切换时复制出来的是一张静止的半成品。
+     *   切换进行中点了明暗按钮：图标先变，墨滴等页面切换停稳后再开始；停稳前再点一次就取消
+     *   墨滴进行中开始切换页面：墨滴直接走到终点（见 views 里的 window.__theme.finish）
+     */
+    var queued = false;
     function toggle() {
+      var views = window.__views;
+      if (queued) { queued = false; button.setAttribute('data-mode', current()); return; }
+      if (!fx && views && views.busy()) {
+        queued = true;
+        button.setAttribute('data-mode', opposite(current()));
+        views.whenIdle(function () { if (queued) { queued = false; start(); } });
+        return;
+      }
       if (!fx) { start(); return; }
       // 动画进行中：原路倒回。不用 reverse()，动画停在起点时它会先跳到终点再倒放
       fx.direction = -fx.direction;
@@ -197,6 +211,12 @@
     }
 
     button.addEventListener('click', toggle);
+    window.__theme = {
+      finish: function () {
+        if (queued) { queued = false; button.setAttribute('data-mode', current()); }
+        if (fx && fx.animation) fx.animation.finish(); // 触发 finish 回调，按当前方向落定主题
+      }
+    };
 
     /* 没手动选过主题时跟随系统；后退回到缓存页面或别的标签页改过主题时同步 */
     function sync() {
@@ -1130,6 +1150,7 @@
 
     // ---------- 切换 ----------
     function start(from, to, sTo) {
+      if (window.__theme) window.__theme.finish(); // 墨滴进行中：先让它直接落定，再切换页面
       var sFrom = scrollY, forward = !isHome(to); // 往文章走算“前进”：旧内容往上走、新内容从下面上来
       var homeFrom = isHome(from) ? heroBox(from) : null;
       var before = shared(from).map(function (it) { return { key: it.key, el: it.el, rect: it.el.getBoundingClientRect() }; })
@@ -1219,6 +1240,8 @@
       var changed = keep !== current;
       current = keep;
       if (changed && isHome(keep)) dispatchEvent(new Event('resize')); // 首页粒子字、圆点重新量一次位置
+      var waiting = idle; idle = [];
+      waiting.forEach(function (fn) { requestAnimationFrame(fn); });
     }
 
     function reverse(dir) {
@@ -1228,6 +1251,12 @@
       // 下划线擦过去的方向沿用这次切换开始时的设定：中途改变方向会让正在伸缩的下划线一下跳到另一头
       chrome(target, nav && nav.classList.contains('to-left'));
     }
+
+    var idle = [];
+    window.__views = {
+      busy: function () { return !!fx; },
+      whenIdle: function (fn) { if (!fx) fn(); else idle.push(fn); }
+    };
 
     function go(target, sTo, animate) {
       if (fx) {
