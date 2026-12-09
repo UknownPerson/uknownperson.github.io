@@ -323,7 +323,7 @@
       'void main(){ gl_Position = vec4(pos / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y; px = sa.x * D; gl_PointSize = px; alpha = sa.y; }',
       '#version 300 es\nprecision highp float; in float alpha; in float px; uniform vec3 C; uniform float Soft; out vec4 o;' +
       'void main(){ float r = length(gl_PointCoord - .5) * 2.;' +
-      ' float edge = mix(1. - smoothstep(1. - 2.4 / px, 1., r), 1. - smoothstep(.55, 1., r), Soft);' +
+      ' float edge = mix(1. - smoothstep(1. - 2.4 / px, 1., r), 1. - smoothstep(.8, 1., r), Soft);' +
       ' float a = alpha * edge; o = vec4(C * a, a); }');
     if (!maskProg || !dotProg) return;
 
@@ -575,8 +575,8 @@
         var sp = Math.sqrt(vx[k] * vx[k] + vy[k] * vy[k]);
         var move = Math.min(1, od / 26 + sp * .05); // 只挪了一点的墨仍是连成一片的，飞远了才变成细粒
         var size = cell * (2.2 - move * (1.45 + seed[k] * .35));
-        dotData[n * 4] = x[k]; dotData[n * 4 + 1] = y[k]; dotData[n * 4 + 2] = size; dotData[n * 4 + 3] = al[k];
-        holeData[n * 4] = hx[k]; holeData[n * 4 + 1] = hy[k]; holeData[n * 4 + 2] = cell * 2.1; holeData[n * 4 + 3] = Math.min(1, od / 3);
+        dotData[n * 4] = x[k]; dotData[n * 4 + 1] = y[k]; dotData[n * 4 + 2] = size; dotData[n * 4 + 3] = al[k] + (1 - al[k]) * Math.min(1, od / 4); // 字边缘的粒子原本半透明，离开后变成实心，不会留下一圈灰影
+        holeData[n * 4] = hx[k]; holeData[n * 4 + 1] = hy[k]; holeData[n * 4 + 2] = cell * 2.8; holeData[n * 4 + 3] = Math.min(1, od / 2); // 缺口要比粒子间距大得多，原位随机错开后也能完全盖住，不留淡淡的字形底影
         n++;
       }
       list = next;
