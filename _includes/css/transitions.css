@@ -112,6 +112,9 @@
 .brand-flyer-group > .brand-flyer { overflow: hidden; overflow: clip visible; }
 /* 三个字母的容器铺满屏幕：脚本给它加 clip-path，把首页大字被顶栏盖住的那截裁掉（contain: paint 让里面的 fixed 字母也受它裁切） */
 .brand-flyer-group { position: fixed; inset: 0; z-index: 30; pointer-events: none; contain: paint; }
+/* 跟着字标飞的圆点替身（site.js 的 flyDot）：以底边为原点缩放，落地压扁时贴着地面 */
+.dot-flyer { position: absolute; left: 0; top: 0; border-radius: 50%; background: var(--accent); transform-origin: 50% 100%; will-change: transform; }
+.hero-dot.dot-away { visibility: hidden; }
 /* 替身在飞的时候，真正的大字（粒子画布）和顶栏小字标都先藏起来 */
 /* 两个视图共有的文章标题、日期、摘要、小标题：替身从旧位置移到新位置，真元素在过程中藏起来。层级低于顶栏，滑到顶栏下面会被盖住 */
 .morph-ghost {

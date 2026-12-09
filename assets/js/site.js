@@ -942,7 +942,9 @@
         dot.style.removeProperty('--t'); dot.style.opacity = '';
         dot.classList.remove('dropped');
       },
-      drop: drop
+      drop: drop,
+      // 圆点跟着飞行的字标一起回来（见 views 的 flyDot）：落定时替身已经停在这里，真圆点直接接上，不再滴一次
+      show: function () { dot.classList.add('dropped'); }
     };
 
     // 交互
@@ -1217,7 +1219,8 @@
       var xs = Array.prototype.map.call(letters, function (el) { return el.getBoundingClientRect().left; });
       // 每个字母能露出来的右边界：槽会把超出的部分裁掉（k 的斜腿比它的字宽长，伸进 n 的位置，在大字里被槽裁平）
       var clip = Array.prototype.map.call(letters, function (el) { return el.parentNode.getBoundingClientRect().right; });
-      return { xs: xs, clip: clip, cut: hb, chars: Array.prototype.map.call(letters, function (el) { return el.textContent; }), base: baseline(letters[0]), f: f };
+      var dot = v.querySelector('.hero-dot'), dr = dot ? dot.getBoundingClientRect() : null;
+      return { xs: xs, clip: clip, cut: hb, chars: Array.prototype.map.call(letters, function (el) { return el.textContent; }), base: baseline(letters[0]), f: f, dot: dr && dr.width ? dr : null };
     }
     function wordmarkBox() {
       if (!wordmark) return null;
@@ -1277,6 +1280,40 @@
       var cut = function (box) { return { clipPath: 'inset(' + (box.cut || 0).toFixed(2) + 'px 0 0 0)' }; };
       anims.push(el.animate([cut(from), cut(to)], opts));
       return { el: el, anims: anims };
+    }
+
+    // ---------- 圆点跟着字标飞 ----------
+    // 顶栏的小字标没有圆点。回首页时，圆点从顶栏 n 的右下角冒出来，始终待在“句号”的位置上跟着字母一起飞、一起长大，
+    // 途中往上跳起一道小弧线，在字母落定前一点落回原位、压扁回弹停稳；离开首页时正好倒过来：先蹲一下起跳，飞向顶栏、缩小消失。
+    // 它是字标替身里的一员，和字母共用同一条进度，所以随时可以打断、原路倒回
+    function flyDot(group, hero, mark, opts, toHome) {
+      if (!hero.dot || !mark) return null;
+      var d = hero.dot, n = hero.xs.length - 1, size = d.width;
+      var k = mark.f / hero.f; // 顶栏一端按字号等比缩小
+      // 圆点在两头的位置（左上角）：大字这头量真圆点；顶栏这头按字号把它相对 n 的位置等比缩小
+      var hx = d.left, hy = d.top;
+      var tx = mark.xs[n] + (d.left - hero.xs[n]) * k, ty = mark.base + (d.top - hero.base) * k;
+      var LAND = .86; // 圆点在这一刻落回原位（字母还差一点才完全停稳）
+      function lerp(a, b, t) { return a + (b - a) * t; }
+      function f(p, sx, sy) {
+        var g = lerp(k, 1, p); // 此刻字号相对大字的比例：圆点跟着字母一起长大
+        var x = lerp(tx, hx, p), y = lerp(ty, hy, p);
+        var u = Math.min(p / LAND, 1);
+        y -= hero.f * .16 * g * Math.sin(Math.PI * u); // 跳起的弧线
+        var sc = g * Math.min(1, p / .22); // 刚离开顶栏时从一点长出来
+        // 以底边中点为原点缩放：先把缩放前的盒子摆好，缩放后底边中点不动
+        return { offset: p, transform: 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + (sc * sx).toFixed(4) + ',' + (sc * sy).toFixed(4) + ')' };
+      }
+      var K = [];
+      for (var i = 0; i <= 12; i++) K.push(f(LAND * i / 12, 1, 1));
+      // 落地：压扁、回弹、停稳
+      K.push(f(.91, 1.32, .72), f(.955, .92, 1.08), f(1, 1, 1));
+      if (!toHome) K = K.map(function (x) { return { offset: +(1 - x.offset).toFixed(4), transform: x.transform }; }).reverse();
+      var el = document.createElement('span');
+      el.className = 'dot-flyer';
+      el.style.width = el.style.height = size.toFixed(2) + 'px';
+      group.appendChild(el);
+      return el.animate(K, opts);
     }
 
     // ---------- 两个视图共有的元素：同一篇文章的标题、日期、摘要，区块小标题 ----------
@@ -1429,6 +1466,7 @@
       var flyFrom = homeFrom ? homeFrom : homeTo ? mark : null, flyTo = homeFrom ? mark : homeTo;
       if (!(flyFrom && flyTo)) { root.classList.remove('brand-flying'); flyFrom = flyTo = null; }
       if (isHome(to) && window.__dot) window.__dot.hide();
+      var heroDots = Array.prototype.slice.call(document.querySelectorAll('.view .hero-dot'));
 
       // 关键帧只描述“形状”（谁在进度的哪一段动、怎么动），整体进度 p 由下面的弹簧推动：
       // 起步、停下都自然，中途倒回时保留当前速度、平滑掉头，不会一下反向
@@ -1466,10 +1504,12 @@
         if (flyer) anims = anims.concat(flyer.anims);
         else root.classList.remove('brand-flying');
       }
+      var dotFly = flyer ? flyDot(flyer.el, homeFrom || homeTo, homeFrom ? flyTo : flyFrom, opts, !homeFrom) : null;
+      if (dotFly) { anims.push(dotFly); heroDots.forEach(function (x) { x.classList.add('dot-away'); }); } // 飞行途中真圆点让位给替身
       anims = anims.concat(mo.anims);
       anims.forEach(function (an) { an.pause(); an.currentTime = 0; });
       root.classList.add('scroll-hold'); // 切换途中页面不能滚（见下面 hold）
-      fx = { from: from, to: to, dir: 1, anims: anims, sFrom: sFrom, sTo: sTo, flyer: flyer, forward: forward, p: 0, v: 0, last: 0, made: mo.made };
+      fx = { dotFly: !!dotFly, from: from, to: to, dir: 1, anims: anims, sFrom: sFrom, sTo: sTo, flyer: flyer, forward: forward, p: 0, v: 0, last: 0, made: mo.made };
       requestAnimationFrame(step);
     }
 
@@ -1494,7 +1534,7 @@
       var t = state.p * D;
       state.anims.forEach(function (an) { an.currentTime = t; });
       // 去首页：大字快落定时圆点开始往下滴（下落约 0.6 秒，正好在字停稳后着地）
-      if (state.dir > 0 && state.p > .85 && isHome(state.to) && window.__dot) window.__dot.drop();
+      if (!state.dotFly && state.dir > 0 && state.p > .85 && isHome(state.to) && window.__dot) window.__dot.drop();
       if (Math.abs(target - state.p) < .0005 && Math.abs(state.v) < .02) {
         settle(target ? state.to : state.from, target ? state.sTo : state.sFrom);
         return;
@@ -1523,7 +1563,9 @@
       var changed = keep !== current;
       current = keep;
       if (changed && isHome(keep)) dispatchEvent(new Event('resize')); // 首页粒子字、圆点重新量一次位置
-      if (isHome(keep) && window.__dot) window.__dot.drop(); // 已经滴过的不会再滴
+      document.querySelectorAll('.hero-dot.dot-away').forEach(function (x) { x.classList.remove('dot-away'); });
+      // 圆点跟着字标飞回来的：替身已经停在原位，真圆点直接接上；否则滴一次（已经滴过的不会再滴）
+      if (isHome(keep) && window.__dot) { if (state && state.dotFly) window.__dot.show(); else window.__dot.drop(); }
       bar();
       var waiting = idle; idle = [];
       waiting.forEach(function (fn) { requestAnimationFrame(fn); });
