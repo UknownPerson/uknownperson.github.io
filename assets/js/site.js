@@ -312,11 +312,14 @@
       gl.linkProgram(p);
       return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null;
     }
-    // 字形：整张遮罩纹理，减去被粒子带走的方块
+    // 字形：每个字母一张遮罩纹理，各自减去被粒子带走的方块。
+    // 每个字母可以单独上下错开（入场时从下往上升起），并且只在自己的槽里显示，和页面上的入场动画一模一样
     var maskProg = program(
       '#version 300 es\nin vec2 p; in vec2 tex; uniform vec2 S; out vec2 uv; void main(){ uv = tex; gl_Position = vec4(p / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y; }',
-      '#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D M, Hole; uniform vec3 C; out vec4 o;' +
-      'void main(){ float a = texture(M, uv).a * (1. - texture(Hole, vec2(uv.x, 1. - uv.y)).a); o = vec4(C * a, a); }');
+      '#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D M0, M1, M2, Hole; uniform vec4 SL[3]; uniform vec3 OF; uniform vec3 C; out vec4 o;' +
+      'float L(sampler2D m, vec4 sl, float off){ if (uv.x < sl.x || uv.x > sl.z || uv.y < sl.y || uv.y > sl.w) return 0.;' +
+      ' vec2 q = vec2(uv.x, uv.y - off); return texture(m, q).a * (1. - texture(Hole, vec2(q.x, 1. - q.y)).a); }' +
+      'void main(){ float a = 1. - (1. - L(M0, SL[0], OF.x)) * (1. - L(M1, SL[1], OF.y)) * (1. - L(M2, SL[2], OF.z)); o = vec4(C * a, a); }');
     // 粒子：边缘抗锯齿的圆点，透明度取它原本那一小块字形的平均值（字的边缘处半透明）。
     // 画缺口时用同一个程序，但画成边缘渐隐的软圆，相邻缺口叠在一起，字被带走处的边缘是柔和的渐变，没有方块台阶
     var dotProg = program(
@@ -335,7 +338,8 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return t;
     }
-    var texMask = texture(0), texHole = texture(1), fbo = gl.createFramebuffer();
+    var texMasks = [texture(0), texture(2), texture(3)], texHole = texture(1), fbo = gl.createFramebuffer();
+    var slots = new Float32Array(12), offs = [0, 0, 0], li; // 每个字母的槽（纹理坐标）、当前的上下偏移（CSS 像素）、每颗粒子属于哪个字母
     // 字形贴在一张细网格上：网格点可以晃动，字跟着整体起伏
     var meshBuf = gl.createBuffer(), uvBuf = gl.createBuffer(), idxBuf = gl.createBuffer(), quadVao = gl.createVertexArray();
     var G = 10, gw = 0, gh = 0, mx, my, mvx, mvy, verts, indexCount = 0;
@@ -370,27 +374,38 @@
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       W = cv.width / dpr; H = cv.height / dpr;
 
-      // 字形遮罩：逐个字母按页面上的实际位置、字体、裁切范围画
+      // 字形遮罩：每个字母单独画一张，按它静止时在页面上的位置、字体画。
+      // 入场动画进行中也能量：从量到的位置里减掉字母此刻的上下偏移，就是它静止时的位置
       var mask = document.createElement('canvas');
       mask.width = cv.width; mask.height = cv.height;
       var g = mask.getContext('2d');
       g.scale(dpr, dpr);
-      Array.prototype.forEach.call(letters, function (el) {
+      var lettersImg = [];
+      slots.fill(0);
+      readOffsets();
+      Array.prototype.forEach.call(letters, function (el, n) {
+        if (n > 2) return;
         var cs = getComputedStyle(el), lr = el.getBoundingClientRect(), sr = el.parentNode.getBoundingClientRect();
         var probe = document.createElement('span'); // 贴着基线的零尺寸元素，直接量出基线
         probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
         el.appendChild(probe);
-        var baseline = probe.getBoundingClientRect().top - r.top + PAD + shiftY;
+        var baseline = probe.getBoundingClientRect().top - offs[n] - r.top + PAD + shiftY;
         probe.remove();
-        g.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-        g.textBaseline = 'alphabetic';
-        g.save(); g.beginPath();
-        g.rect(sr.left - r.left + PAD + shiftX, sr.top - r.top + PAD + shiftY, sr.width, sr.height); g.clip();
-        g.fillText(el.textContent, lr.left - r.left + PAD + shiftX, baseline);
+        var one = document.createElement('canvas'); one.width = cv.width; one.height = cv.height;
+        var og = one.getContext('2d'); og.scale(dpr, dpr);
+        og.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; og.textBaseline = 'alphabetic';
+        og.fillText(el.textContent, lr.left - r.left + PAD + shiftX, baseline);
+        gl.activeTexture(gl.TEXTURE0 + [0, 2, 3][n]); gl.bindTexture(gl.TEXTURE_2D, texMasks[n]);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, one);
+        lettersImg[n] = og.getImageData(0, 0, one.width, one.height).data;
+        // 槽：字母只在这里面显示（页面上每个字母在自己的槽里被裁切）
+        var x0 = sr.left - r.left + PAD + shiftX, y0 = sr.top - r.top + PAD + shiftY;
+        slots[n * 4] = x0 / W; slots[n * 4 + 1] = y0 / H; slots[n * 4 + 2] = (x0 + sr.width) / W; slots[n * 4 + 3] = (y0 + sr.height) / H;
+        // 合成一张总的遮罩，用来切粒子
+        g.save(); g.beginPath(); g.rect(x0, y0, sr.width, sr.height); g.clip();
+        g.drawImage(one, 0, 0, one.width / dpr, one.height / dpr);
         g.restore();
       });
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texMask);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mask);
 
       // 粒子：每颗占 cell×cell 个 CSS 像素，边长取整数个物理像素，方块之间严丝合缝
       var px = Math.max(2, Math.round((W * H > 4e5 ? 2 : 1.5) * dpr)); // 每颗粒子的物理像素边长
@@ -400,20 +415,25 @@
       for (var by = 0; by + px <= mask.height; by += px) for (var bx = 0; bx + px <= mw; bx += px) {
         var sum = 0;
         for (var j = 0; j < px; j++) for (var i = 0; i < px; i++) sum += img[((by + j) * mw + bx + i) * 4 + 3];
-        if (sum > 0) tmp.push(bx / dpr + cell / 2, by / dpr + cell / 2, sum / (px * px * 255));
+        if (sum > 0) {
+          // 这颗粒子属于哪个字母：看块中心在哪个字母的遮罩里最实
+          var ci = ((by + (px >> 1)) * mw + bx + (px >> 1)) * 4 + 3, best = 0, bi = 0;
+          for (var t2 = 0; t2 < lettersImg.length; t2++) if (lettersImg[t2] && lettersImg[t2][ci] > best) { best = lettersImg[t2][ci]; bi = t2; }
+          tmp.push(bx / dpr + cell / 2, by / dpr + cell / 2, sum / (px * px * 255), bi);
+        }
       }
-      N = tmp.length / 3;
+      N = tmp.length / 4;
       hx = new Float32Array(N); hy = new Float32Array(N); x = new Float32Array(N); y = new Float32Array(N);
       vx = new Float32Array(N); vy = new Float32Array(N); al = new Float32Array(N); wait = new Float32Array(N);
       cx = new Float32Array(N); cy = new Float32Array(N);
-      on = new Uint8Array(N); stir = new Uint8Array(N); seed = new Float32Array(N); list = [];
+      on = new Uint8Array(N); stir = new Uint8Array(N); seed = new Float32Array(N); li = new Uint8Array(N); list = [];
       for (var k = 0; k < N; k++) {
         // 原位在格子里随机错开：粒子不排成整齐的网格，流动时就不会出现横竖条纹。
         // 缺口仍按格子挖（cx、cy），方块边长 2 像素左右、严丝合缝，挖得干净又细，不会出现大块的模糊圆斑
-        cx[k] = tmp[k * 3]; cy[k] = tmp[k * 3 + 1];
-        hx[k] = x[k] = tmp[k * 3] + (Math.random() - .5) * cell * .9;
-        hy[k] = y[k] = tmp[k * 3 + 1] + (Math.random() - .5) * cell * .9;
-        al[k] = tmp[k * 3 + 2]; seed[k] = Math.random();
+        cx[k] = tmp[k * 4]; cy[k] = tmp[k * 4 + 1];
+        hx[k] = x[k] = tmp[k * 4] + (Math.random() - .5) * cell * .9;
+        hy[k] = y[k] = tmp[k * 4 + 1] + (Math.random() - .5) * cell * .9;
+        al[k] = tmp[k * 4 + 2]; li[k] = tmp[k * 4 + 3]; seed[k] = Math.random();
       }
       dotData = new Float32Array(N * 4); holeData = new Float32Array(N * 4);
       gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf); gl.bufferData(gl.ARRAY_BUFFER, dotData.byteLength, gl.DYNAMIC_DRAW);
@@ -448,6 +468,22 @@
       inkColor();
       render(0);
       return true;
+    }
+
+    // 读页面上每个字母此刻的上下偏移（入场动画里的 translateY），画布按同样的偏移画，入场动画和粒子可以同时进行
+    function readOffsets() {
+      var moving = false;
+      for (var n = 0; n < 3; n++) {
+        var el = letters[n]; offs[n] = 0;
+        if (!el) continue;
+        var m = getComputedStyle(el).transform;
+        if (m && m !== 'none') { var v = m.match(/-?[\d.e]+/g); if (v) offs[n] = parseFloat(m.indexOf('3d') > 0 ? v[13] : v[5]) || 0; }
+        if (Math.abs(offs[n]) > .01) moving = true;
+      }
+      return moving;
+    }
+    function entering() {
+      return word.getAnimations ? word.getAnimations({ subtree: true }).some(function (a) { return a.playState === 'running' || a.playState === 'pending'; }) : false;
     }
 
     function writeVerts() {
@@ -517,7 +553,11 @@
       // 字形
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(maskProg);
-      gl.uniform1i(gl.getUniformLocation(maskProg, 'M'), 0);
+      gl.uniform1i(gl.getUniformLocation(maskProg, 'M0'), 0);
+      gl.uniform1i(gl.getUniformLocation(maskProg, 'M1'), 2);
+      gl.uniform1i(gl.getUniformLocation(maskProg, 'M2'), 3);
+      gl.uniform4fv(gl.getUniformLocation(maskProg, 'SL'), slots);
+      gl.uniform3f(gl.getUniformLocation(maskProg, 'OF'), offs[0] / H, offs[1] / H, offs[2] / H);
       gl.uniform1i(gl.getUniformLocation(maskProg, 'Hole'), 1);
       gl.uniform3f(gl.getUniformLocation(maskProg, 'C'), ink[0], ink[1], ink[2]);
       gl.uniform2f(gl.getUniformLocation(maskProg, 'S'), W, H);
@@ -544,9 +584,6 @@
     function track(clientX, clientY) {
       if (!ready) {
         pending = [clientX, clientY];
-        var wr = word.getBoundingClientRect();
-        // 字还在入场动画里，鼠标就已经碰到它了：直接结束入场动画、马上接管，不让人等
-        if (fontsLoaded && clientX > wr.left - 40 && clientX < wr.right + 40 && clientY > wr.top - 40 && clientY < wr.bottom + 40) activate(true);
         return;
       }
       var r = cv.getBoundingClientRect(), px = clientX - r.left, py = clientY - r.top;
@@ -593,8 +630,10 @@
       }
     }
 
+    var intro = false;
     function step() {
       t += 1 / 60;
+      if (intro) { intro = readOffsets() || entering(); } else if (offs[0] || offs[1] || offs[2]) { offs[0] = offs[1] = offs[2] = 0; }
       var speed = Math.hypot(ptr.vx, ptr.vy);
       // 速度不同，影响不同：慢慢划，范围宽、力道柔，墨被整片带着走；快速划过，范围收窄、像刀一样只切开一道细痕
       var fast = Math.min(1, speed / 36);
@@ -625,7 +664,7 @@
           var drag = .5 * cap, side = .35 + fast * .5; // 快划时更多是往两边劈开，而不是整片带走
           vx[k] += (ptr.vx * f * drag + dx / d * (f * side + h * .32) - dy / d * h * .22 + (Math.random() - .5) * h * .3) * m;
           vy[k] += (ptr.vy * f * drag + dy / d * (f * side + h * .32) + dx / d * h * .22 + (Math.random() - .5) * h * .3) * m;
-          if (!on[k]) { on[k] = 1; list.push(k); disp(hx[k], hy[k]); x[k] = hx[k] + dsp[0]; y[k] = hy[k] + dsp[1]; vx[k] += (Math.random() - .5) * .8; vy[k] += (Math.random() - .5) * .8; }
+          if (!on[k]) { on[k] = 1; list.push(k); disp(hx[k], hy[k]); x[k] = hx[k] + dsp[0]; y[k] = hy[k] + dsp[1] + offs[li[k]]; vx[k] += (Math.random() - .5) * .8; vy[k] += (Math.random() - .5) * .8; }
           wait[k] = 0;   // 还在被搅动的粒子不计时，不会被强制归位
           stir[k] = 2;   // 这一帧和下一帧内不允许落位，避免停在边界的粒子反复“落位—被推开”而跳动
         }
@@ -635,8 +674,8 @@
       var n = 0, next = [];
       for (i = 0; i < list.length; i++) {
         k = list[i];
-        disp(hx[k], hy[k]); // 原位随液面一起晃
-        var ox = hx[k] + dsp[0] - x[k], oy = hy[k] + dsp[1] - y[k], od = Math.sqrt(ox * ox + oy * oy);
+        disp(hx[k], hy[k]); // 原位随液面一起晃，入场时还随字母一起升起
+        var ox = hx[k] + dsp[0] - x[k], oy = hy[k] + dsp[1] + offs[li[k]] - y[k], od = Math.sqrt(ox * ox + oy * oy);
         var pull = .021 / (1 + od / 60);
         // 离开原位的粒子一直在缓慢翻涌（随位置和时间变化的细小流动），不会停在某处一动不动；
         // 快回到原位时这股流动逐渐消失，保证能干净地落回去
@@ -649,7 +688,7 @@
         wait[k]++;
         if (stir[k]) stir[k]--;
         else if ((od < .5 && vx[k] * vx[k] + vy[k] * vy[k] < .04) || wait[k] > 420) {
-          x[k] = hx[k] + dsp[0]; y[k] = hy[k] + dsp[1]; vx[k] = vy[k] = 0; on[k] = 0; continue;
+          x[k] = hx[k] + dsp[0]; y[k] = hy[k] + dsp[1] + offs[li[k]]; vx[k] = vy[k] = 0; on[k] = 0; continue;
         }
         next.push(k);
         // 交界处的过渡交给字形本身：粒子刚离开一点时，字上只淡淡地开一点口、粒子也很淡，
@@ -670,31 +709,26 @@
       var waves = wobble(speed);
       ptr.vx *= .6; ptr.vy *= .6;
       render(n);
-      if (!n && !ptr.on && !waves) { running = false; return; }
+      if (!n && !ptr.on && !waves && !intro) { running = false; return; }
       requestAnimationFrame(step);
     }
 
-    var fontsLoaded = false;
-    function activate(now) {
+    function activate() {
       if (ready) return;
-      var anims = word.getAnimations ? word.getAnimations({ subtree: true }) : [];
-      if (now) anims.forEach(function (a) { try { a.finish(); } catch (e) {} });
       if (!cv.parentNode) host.appendChild(cv);
       if (!setup()) { cv.remove(); return; }
       word.classList.add('is-liquid');
       ready = true;
+      // 入场动画还在进行：画布逐帧跟着字母升起，期间粒子效果照常可用
+      intro = readOffsets() || entering();
+      if (intro && !running) { running = true; requestAnimationFrame(step); }
       if (pending) { var p0 = pending; pending = null; track(p0[0] - 1, p0[1]); track(p0[0], p0[1]); }
     }
-    // 等字体加载完、字母升起的入场动画结束后再接管；入场期间一碰到字就立即接管（见 track）
+    // 字体一加载好就接管（不用等入场动画结束）
     var fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
     fontsReady.then(function () { return document.fonts && document.fonts.load ? document.fonts.load(getComputedStyle(letters[0]).fontWeight + ' 100px ' + getComputedStyle(letters[0]).fontFamily) : null; })
       .catch(function () {})
-      .then(function () {
-        fontsLoaded = true;
-        if (pending) { activate(true); return; }
-        var anims = word.getAnimations ? word.getAnimations({ subtree: true }) : [];
-        Promise.all(anims.map(function (a) { return a.finished.catch(function () {}); })).then(function () { setTimeout(activate, 30); });
-      });
+      .then(function () { requestAnimationFrame(activate); });
     // 从浏览器缓存里恢复页面（后退、前进）时重新量一次位置
     addEventListener('pageshow', function (e) { if (e.persisted && ready) setup(); });
     var resizeTimer;
