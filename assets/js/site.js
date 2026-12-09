@@ -1433,10 +1433,12 @@
         el.appendChild(sp);
       });
       document.body.appendChild(el);
-      // 在 1000px 字号下量：基线位置会取整到像素，100px 下量的比例放大到首页大字（400px 以上）会差 2~3px
-      if (lift === null) { var sp0 = el.firstChild; sp0.style.fontSize = '1000px'; lift = (baseline(sp0) - sp0.getBoundingClientRect().top) / 1000; sp0.style.fontSize = ''; }
+      // 基线离顶边的距离按替身实际排版的字号（两头较大的那个）量：基线位置会取整到像素，换个字号量再按比例换算会差零点几到几像素，
+      // 落定时就是一次小瞬移（手机上首页大字落地差近 1px）。这样大字那头缩放系数为 1，基线和真元素一致
+      var F = Math.max(from.f, to.f), sp0 = el.firstChild;
+      sp0.style.fontSize = F.toFixed(2) + 'px';
+      lift = (baseline(sp0) - sp0.getBoundingClientRect().top) / F;
       var ink = measureInk(el.firstChild), wa = widths(from, ink), wb = widths(to, ink);
-      var F = Math.max(from.f, to.f);
       Array.prototype.forEach.call(el.children, function (sp, i) {
         sp.style.fontSize = F.toFixed(2) + 'px';
         sp.style.transformOrigin = '0 0';
@@ -1619,7 +1621,11 @@
         }
         plan.push(key);
         var host = b.closest('[data-reveal]');
-        if (host && !host.classList.contains('in')) { host.style.transition = 'none'; host.classList.add('in', 'done'); }
+        if (host && !host.classList.contains('in')) {
+          // 替身会替它浮现：先让真元素到位再量落点。浮现前的元素带着偏移（约 14px），在偏移状态下量会让替身落在偏掉的位置，落定时瞬移
+          host.style.transition = 'none'; host.classList.add('in', 'done');
+          rb = b.getBoundingClientRect();
+        }
         var fb = num(getComputedStyle(b).fontSize, 16);
         // 起点：替身里最显眼的那个，或者旧视图的真元素
         var lead = olds.slice().sort(function (p, q) { return q.op - p.op; })[0];
