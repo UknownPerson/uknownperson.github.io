@@ -17,8 +17,8 @@
 /* 通过页面切换进入时（<head> 里的脚本加 .nav-enter），等旧页面淡出（约 150ms）再开始浮现 */
 .nav-enter [data-reveal] { transition-delay: calc(150ms + var(--i, 0) * 60ms); }
 .nav-enter .hero-slot:nth-child(1) .hero-letter { animation-delay: 150ms; }
-.nav-enter .hero-slot:nth-child(2) .hero-letter { animation-delay: 270ms; }
-.nav-enter .hero-slot:nth-child(3) .hero-letter { animation-delay: 390ms; }
+.nav-enter .hero-slot:nth-child(2) .hero-letter { animation-delay: 230ms; }
+.nav-enter .hero-slot:nth-child(3) .hero-letter { animation-delay: 310ms; }
 
 /* 系统开启“减少动态效果”时，关掉全部动画 */
 @media (prefers-reduced-motion: reduce) {

@@ -811,7 +811,7 @@
     }
     function integrate(h) {
       if (falling) {
-        vy += fs * 9 * h; // 重力：从 0.9 个字高处落下约 0.45 秒
+        vy += fs * GRAV * h; // 重力
         if (opacity < 1) opacity = Math.min(1, opacity + h / .12);
       } else {
         // 弹簧拉回原位，略欠阻尼：回去时轻微过冲一下
@@ -822,11 +822,11 @@
         var impact = vy;
         y = 0; vx = 0;
         vq += impact / fs * 3.2; // 冲击越大压得越扁
-        vy = -impact * .16;      // 小小地弹起一次
+        vy = -impact * .12;      // 小小地弹起一次
         if (impact < fs * .6) { falling = false; vy = 0; } // 第二次落地基本没力气了，交给弹簧停稳
       }
       // 压扁：自己的弹簧，像果冻一样来回一两下
-      vq += (-900 * q - 15 * vq) * h; q += vq * h;
+      vq += (-1400 * q - 24 * vq) * h; q += vq * h; // 回形快、晃一下就停
       if (q > .5) { q = .5; vq = Math.min(vq, 0); } else if (q < -.35) { q = -.35; vq = Math.max(vq, 0); }
       // 拉长：跟着速度平滑变化，不会在落地或转向时突然变形
       var sp = Math.hypot(vx, vy), target = 1 + Math.min(sp / fs * .12, .4);
@@ -843,22 +843,23 @@
     }
 
     // 入场：u、k、n、圆点依次落地，间隔 STAGGER（与 CSS 里字母的延迟间隔一致）。
-    // 字母冲过头后在 rise 动画的 86% 处落回地面；圆点下落要 FALL 毫秒，所以提前 FALL 毫秒松手
-    var FALL = Math.sqrt(2 * .9 / 9) * 1000, STAGGER = 120;
+    // 字母冲过头后在 rise 动画的 LAND 处落回地面（与 CSS 的 82% 一致）；
+    // 圆点从 HEIGHT 个字高处落下，用时 FALL 毫秒，所以提前 FALL 毫秒松手，字母还在上升时它就出现了
+    var STAGGER = 80, LAND = .82, HEIGHT = 1.3, FALL = 600, GRAV = 2 * HEIGHT / (FALL / 1000) / (FALL / 1000);
     function drop() {
       if (dot.classList.contains('dropped')) return;
       measure();
-      falling = true; opacity = 0; y = -fs * .9; vy = 0; ang = Math.PI / 2;
+      falling = true; opacity = 0; y = -fs * HEIGHT; vy = 0; ang = Math.PI / 2;
       draw(); dot.classList.add('dropped'); start();
     }
     function schedule() {
       var letters = word.querySelectorAll('.hero-letter'), el = letters[letters.length - 1];
       if (el) getComputedStyle(el).transform; // 先让浏览器算一次样式，入场动画才会被创建出来
       var a = el && el.getAnimations ? el.getAnimations()[0] : null;
-      if (!a) return setTimeout(drop, root.classList.contains('nav-enter') ? 1180 : 1030);
+      if (!a) return setTimeout(drop, root.classList.contains('nav-enter') ? 570 : 420);
       var t = a.effect.getComputedTiming();
       if (a.currentTime == null) return a.ready.then(schedule, drop);
-      var land = t.delay + t.duration * .86 + STAGGER; // n 落回地面后再过一个间隔（相对动画开始）
+      var land = t.delay + t.duration * LAND + STAGGER; // n 落回地面后再过一个间隔（相对动画开始）
       setTimeout(drop, Math.max(0, land - a.currentTime - FALL));
     }
     measure();
