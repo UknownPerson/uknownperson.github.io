@@ -287,7 +287,8 @@
    * 字上盖一层 WebGL 画布。字形被切成几万个 2 像素左右的小方块，每块是一颗粒子。
    * 静止时画布直接画字形本身，与页面文字重合，看起来就是普通文字。
    * 鼠标或手指划过时，字像一池墨被搅动：粒子被带着流动，相邻的粒子一起走（粘滞），
-   * 能拉出长长的墨丝、坠下墨滴，再慢慢流回原位重新拼成字。整团墨由细小的粒子组成，边缘是颗粒，没有切口。
+   * 能拉出长长的墨丝、坠下墨滴，再慢慢流回原位重新拼成字；鼠标停在字上时，周围的墨也会一直被推开、打转。
+   * 整团墨由细小的圆形粒子组成，边缘是颗粒，没有切口。
    * 只在有粒子离开原位时逐帧计算，全部归位后停止。
    */
   run('particles', function () {
@@ -494,15 +495,20 @@
       var speed = Math.hypot(ptr.vx, ptr.vy);
       var R = Math.max(64, cell * 34), R2 = R * R, k, i;
 
-      // 1. 手指像搅进一池墨：附近的粒子被带着走（粘滞），同时被轻轻推开
-      if (ptr.on && speed > .3) {
+      // 1. 手指像搅进一池墨：附近的粒子被带着走（粘滞），同时被推开。
+      //    鼠标停住不动时也一直在搅：周围的墨被持续推开、绕着它打转，停留处始终是一个翻涌的空洞
+      if (ptr.on) {
+        var Rh = Math.max(40, cell * 22); // 停住时的作用范围
+        var RR = Math.max(R, Rh), RR2 = RR * RR;
         for (k = 0; k < N; k++) {
           var dx = x[k] - ptr.x, dy = y[k] - ptr.y, d2 = dx * dx + dy * dy;
-          if (d2 > R2) continue;
-          var d = Math.sqrt(d2) || 1, f = 1 - d / R; f *= f;
-          var m = .7 + seed[k] * .6; // 每颗粒子的“轻重”略有不同，流动时不会保持整齐的方格
-          vx[k] += (ptr.vx * f * .5 + dx / d * f * .35) * m;
-          vy[k] += (ptr.vy * f * .5 + dy / d * f * .35) * m;
+          if (d2 > RR2) continue;
+          var d = Math.sqrt(d2) || 1, m = .7 + seed[k] * .6; // 每颗粒子的“轻重”略有不同，流动时不会保持整齐的网格
+          var f = d < R ? (1 - d / R) * (1 - d / R) : 0;
+          var h = d < Rh ? (1 - d / Rh) : 0;
+          if (!f && !h) continue;
+          vx[k] += (ptr.vx * f * .5 + dx / d * (f * .35 + h * .32) - dy / d * h * .22 + (Math.random() - .5) * h * .3) * m;
+          vy[k] += (ptr.vy * f * .5 + dy / d * (f * .35 + h * .32) + dx / d * h * .22 + (Math.random() - .5) * h * .3) * m;
           if (!on[k]) { on[k] = 1; list.push(k); wait[k] = 0; x[k] += (Math.random() - .5) * cell; y[k] += (Math.random() - .5) * cell; vx[k] += (Math.random() - .5) * .8; vy[k] += (Math.random() - .5) * .8; } // 离开原位时错开一点，不留整齐的网格
         }
       }
@@ -533,7 +539,7 @@
       if (list.length) viscosity();
       ptr.vx *= .6; ptr.vy *= .6;
       render(n);
-      if (!n && !(ptr.on && speed > .3)) { running = false; return; }
+      if (!n && !ptr.on) { running = false; return; }
       requestAnimationFrame(step);
     }
 
