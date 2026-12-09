@@ -822,7 +822,7 @@
       }
     }
 
-    var intro = false;
+    var intro = false, hdx = 0, hdy = 0, trav = 0;
     function step() {
       t += 1 / 60;
       if (ptr.on && word.closest('[inert]')) ptr.on = false; // 首页已经切走（藏起来了）：鼠标还停在原处也不再搅，否则会一直逐帧空转
@@ -832,12 +832,18 @@
       var fast = Math.min(1, speed / 36);
       var R = Math.max(18, fontPx * .15) * (1 - fast * .5), R2 = R * R, k, i;
       var cap = speed > 14 ? 14 / speed : 1; // 给粒子的冲量有上限，快划不会把一大片墨甩得很远
+      // 扰动的形状跟着鼠标的实际运动走，而不是随时间播放：边界起伏的相位按走过的路程推进（停住就不再变，只剩极缓的呼吸），
+      // 角度相对于前进方向，身后拖出一条随速度变长的尾巴，边界还叠一层固定在页面上的空间起伏，慢慢划时形状连贯、稳定
+      if (speed > .4) { var hl = Math.hypot(ptr.vx, ptr.vy); hdx += (ptr.vx / hl - hdx) * .25; hdy += (ptr.vy / hl - hdy) * .25; }
+      trav += speed;
+      var ph = trav * .035 + t * .15, hang = Math.atan2(hdy, hdx), hn = Math.hypot(hdx, hdy) || 1, hux = hdx / hn, huy = hdy / hn;
+      var tail = Math.min(1.6, speed / 14); // 身后影响范围的延长倍数
 
       // 1. 手指像搅进一池墨：附近的粒子被带着走（粘滞），同时被推开。
       //    鼠标停住不动时也一直在搅：周围的墨被持续推开、绕着它打转，停留处始终是一个翻涌的空洞
       if (ptr.on) {
         var Rh = Math.max(12, fontPx * .1); // 停住时的作用范围
-        var RR = Math.max(R, Rh) * 1.6, RR2 = RR * RR;
+        var RR = Math.max(R, Rh) * 1.6 * (1 + tail), RR2 = RR * RR;
         // 作用在这一帧手指划过的整条线段上，快划时留下连续的一道，而不是间隔的几个点
         var ax = ptr.x - ptr.vx, ay = ptr.y - ptr.vy, sl2 = ptr.vx * ptr.vx + ptr.vy * ptr.vy;
         var minX = Math.min(ax, ptr.x) - RR, maxX = Math.max(ax, ptr.x) + RR, minY = Math.min(ay, ptr.y) - RR, maxY = Math.max(ay, ptr.y) + RR;
@@ -852,9 +858,13 @@
           if (d2 > RR2) continue;
           var d = Math.sqrt(d2) || 1, m = .7 + seed[k] * .6; // 每颗粒子的“轻重”略有不同，流动时不会保持整齐的网格
           // 作用范围不是正圆：边界随角度和时间起伏，像墨被搅开时不规则的边
-          var th = Math.atan2(dy, dx);
-          var shape = 1 + .16 * Math.sin(2 * th + t * .9) + .13 * Math.sin(3 * th - t * 1.3 + 2.1) + .11 * Math.sin(5 * th + t * 1.7 + .6) + .07 * Math.sin(7 * th - t * 2.2) + (seed[k] - .5) * .4;
-          var de = d / shape;
+          var th = Math.atan2(dy, dx) - hang;
+          var shape = 1 + .16 * Math.sin(2 * th + ph * .9) + .13 * Math.sin(3 * th - ph * 1.3 + 2.1) + .11 * Math.sin(5 * th + ph * 1.7 + .6) + .07 * Math.sin(7 * th - ph * 2.2)
+            + .1 * Math.sin(PX * .043 + PY * .029) + (seed[k] - .5) * .4;
+          // 沿前进方向：在鼠标身后（al<0）距离按尾巴压缩，影响范围向后拉长成拖尾
+          var al_ = dx * hux + dy * huy;
+          var dd = al_ < 0 ? Math.sqrt(d2 - al_ * al_ + al_ * al_ / ((1 + tail) * (1 + tail))) : d;
+          var de = dd / shape;
           var f = de < R ? (1 - de / R) * (1 - de / R) : 0;
           var h = de < Rh ? (1 - de / Rh) : 0;
           if (!f && !h) continue;
