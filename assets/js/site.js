@@ -1132,19 +1132,21 @@
       m.remove();
       return w;
     }
-    // 首页大字：完整露在顶栏下方、屏幕之内才飞，否则不飞（会从顶栏后面突然冒出来）
+    // 首页大字：只要还有一部分露在顶栏下方、屏幕之内就飞（用户要求）。被顶栏挡住的那截在替身上也先裁掉（见 makeFlyer 的 cut），
+    // 不会从顶栏后面突然冒出来；整个藏在顶栏后面或滚出屏幕时才不飞
     // 每个字母单独量位置：大字的字母各在自己的槽里（不参与字距调整），顶栏小字标是一整段文字（k 和 n 之间有字距调整），
     // 用一个统一字距的替身去飞，k 和 n 会在途中粘在一起、落地时再突然分开。所以替身也拆成三个字母，各飞各的
     function heroBox(v) {
       var letters = v.querySelectorAll('.hero-letter'), word = v.querySelector('.hero-word');
       if (letters.length < 2 || !word) return null;
       var r = word.getBoundingClientRect();
-      if (!r.width || r.top < headerBottom() - 1 || r.bottom > innerHeight + 1) return null;
+      var hb = headerBottom();
+      if (!r.width || r.bottom <= hb + 2 || r.top >= innerHeight - 2) return null;
       var f = parseFloat(getComputedStyle(letters[0]).fontSize);
       var xs = Array.prototype.map.call(letters, function (el) { return el.getBoundingClientRect().left; });
       // 每个字母能露出来的右边界：槽会把超出的部分裁掉（k 的斜腿比它的字宽长，伸进 n 的位置，在大字里被槽裁平）
       var clip = Array.prototype.map.call(letters, function (el) { return el.parentNode.getBoundingClientRect().right; });
-      return { xs: xs, clip: clip, chars: Array.prototype.map.call(letters, function (el) { return el.textContent; }), base: baseline(letters[0]), f: f };
+      return { xs: xs, clip: clip, cut: hb, chars: Array.prototype.map.call(letters, function (el) { return el.textContent; }), base: baseline(letters[0]), f: f };
     }
     function wordmarkBox() {
       if (!wordmark) return null;
@@ -1199,6 +1201,10 @@
       if (lift === null) { var sp0 = el.firstChild; sp0.style.fontSize = '1000px'; lift = (baseline(sp0) - sp0.getBoundingClientRect().top) / 1000; sp0.style.fontSize = ''; }
       var ink = measureInk(el.firstChild), wa = widths(from, ink), wb = widths(to, ink);
       Array.prototype.forEach.call(el.children, function (sp, i) { anims.push(sp.animate([frame(from, i, wa), frame(to, i, wb)], opts)); });
+      // 大字那头：顶栏底边以上的部分本来被顶栏盖着，替身在那一刻也从顶栏底边裁起；裁线随进度线性收到 0（顶栏那头不裁）。
+      // 大字完整露出时，字母顶端始终在裁线下面，这条裁线不会裁到任何东西
+      var cut = function (box) { return { clipPath: 'inset(' + (box.cut || 0).toFixed(2) + 'px 0 0 0)' }; };
+      anims.push(el.animate([cut(from), cut(to)], opts));
       return { el: el, anims: anims };
     }
 
@@ -1225,7 +1231,7 @@
       return list;
     }
     function docTop(el) { return el.getBoundingClientRect().top + scrollY; }
-    function onScreen(r) { return r.width > 0 && r.bottom > 0 && r.top < innerHeight; }
+    function onScreen(r) { return r.width > 0 && r.bottom > headerBottom() + 2 && r.top < innerHeight - 2; } // 露出一部分就飞（替身在顶栏下面，被挡住的那截照样挡着）
     function ghost(el, r) {
       var c = el.cloneNode(true), cs = getComputedStyle(el);
       c.removeAttribute('id');

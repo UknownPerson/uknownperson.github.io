@@ -15,13 +15,14 @@
 ::view-transition-new(theme-dock) { animation: none; }
 ::view-transition-old(theme-dock) { display: none; }
 /* 层级写死，不交给浏览器按文档顺序排（Safari 和 Chrome 排得不一样）：
-   旧/新页面 < 顶栏 < 飞行中的字标、文章标题 < 导航下划线 < 明暗按钮。字标飞进顶栏时在顶栏上面，不会被顶栏的底色盖住 */
+   旧/新页面 < 文章标题、日期、摘要 < 顶栏 < 飞行中的字标 < 导航下划线 < 明暗按钮。
+   字标飞进顶栏时在顶栏上面，不会被顶栏的底色盖住；标题等只要露出一部分就飞，在顶栏下面，被顶栏挡住的那截飞的时候也挡着 */
 ::view-transition-group(root) { z-index: 0; }
-::view-transition-group(site-header) { z-index: 1; }
-::view-transition-group(brand), ::view-transition-group(post-title),
-::view-transition-group(post-date), ::view-transition-group(post-desc) { z-index: 2; }
-::view-transition-group(nav-ink) { z-index: 3; }
-::view-transition-group(theme-dock) { z-index: 4; }
+::view-transition-group(post-title), ::view-transition-group(post-date), ::view-transition-group(post-desc) { z-index: 1; }
+::view-transition-group(site-header) { z-index: 2; }
+::view-transition-group(brand) { z-index: 3; }
+::view-transition-group(nav-ink) { z-index: 4; }
+::view-transition-group(theme-dock) { z-index: 5; }
 /* 顶栏原地不动，新旧两张快速交叉淡化：导航文字的深浅、滚动后的底线平滑过渡，不再一下跳变 */
 ::view-transition-old(site-header),
 ::view-transition-new(site-header) { animation-duration: 240ms; }
@@ -42,6 +43,13 @@
   object-position: left bottom; /* 字标是左对齐的文字，缩放时贴着左下角，基线附近不会上下乱跳 */
   animation-duration: 340ms;
   animation-timing-function: ease-in-out;
+}
+/* 首页大字有一截被顶栏盖着时，飞行中的字标也把那截裁掉，裁线随飞行收到 0（另一头反过来），不会从顶栏后面突然冒出来。
+   比例由 head.html 写进 --brand-cut-a/b；裁线按字标框的百分比算，跟着字标一起缩放、移动 */
+.vt-brand-cut::view-transition-image-pair(brand) { animation: brand-cut 520ms cubic-bezier(.3, 1, .5, 1) both; }
+@keyframes brand-cut {
+  from { clip-path: inset(var(--brand-cut-a, 0%) 0 0 0); }
+  to { clip-path: inset(var(--brand-cut-b, 0%) 0 0 0); }
 }
 /* 文章标题、日期、摘要：不回弹，快进慢停。图片按默认方式贴左上角、按宽度缩放（元素的框紧贴文字，见 post-list.css、article.css），
    两头的文字左上角始终对齐，不会错位 */
@@ -102,6 +110,8 @@
 }
 /* 飞行中的单个字母：右边按 site.js 算的宽度裁掉（k 的斜腿伸出字宽），上下不裁 */
 .brand-flyer-group > .brand-flyer { overflow: hidden; overflow: clip visible; }
+/* 三个字母的容器铺满屏幕：脚本给它加 clip-path，把首页大字被顶栏盖住的那截裁掉（contain: paint 让里面的 fixed 字母也受它裁切） */
+.brand-flyer-group { position: fixed; inset: 0; z-index: 30; pointer-events: none; contain: paint; }
 /* 替身在飞的时候，真正的大字（粒子画布）和顶栏小字标都先藏起来 */
 /* 两个视图共有的文章标题、日期、摘要、小标题：替身从旧位置移到新位置，真元素在过程中藏起来。层级低于顶栏，滑到顶栏下面会被盖住 */
 .morph-ghost {
