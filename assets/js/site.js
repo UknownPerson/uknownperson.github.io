@@ -162,6 +162,9 @@
       var growing = to === 'light';
       root.classList.add('theme-switching');
       var overlay = makeOverlay(growing);
+      // 深 → 浅：墨滴从 0 开始长，开头几十毫秒什么也看不到。这段时间把整个动画层先藏起来，等动画跑起来了再亮出来，
+      // 这样不管浏览器第一帧有没有把遮罩套上（iPhone Safari 在页面滚动过之后偶尔会漏），那张整张的浅色副本都不会露出来
+      if (growing) overlay.style.visibility = 'hidden';
       var animation = overlay.getAnimations()[0];
       if (!animation) { overlay.remove(); withoutTransitions(function () { apply(to, true); }); return; }
 
@@ -226,6 +229,10 @@
       if (m && tr >= 0) { var v = m[1].split(',').map(parseFloat); if (v.length === 4 && v.every(isFinite)) { state.ease = bezier(v[0], v[1], v[2], v[3]); state.rMax = tr * 1.25 + 40; } }
       function frame() {
         if (fx !== state) return;
+        if (state.overlay.style.visibility === 'hidden') {
+          var ct = state.animation.currentTime;
+          if (ct != null && ct >= 60 || state.animation.playState === 'finished') state.overlay.style.visibility = '';
+        }
         var r = inkRadius(state);
         var cover = Math.max(0, Math.min(1, r / (0.2 * r + 28)));
         button.style.setProperty('--cover', cover.toFixed(3));
