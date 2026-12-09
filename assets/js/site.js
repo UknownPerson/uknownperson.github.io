@@ -315,11 +315,15 @@
       '#version 300 es\nin vec2 p; out vec2 uv; void main(){ uv = p * .5 + .5; uv.y = 1. - uv.y; gl_Position = vec4(p, 0., 1.); }',
       '#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D M, Hole; uniform vec3 C; out vec4 o;' +
       'void main(){ float a = texture(M, uv).a * (1. - texture(Hole, vec2(uv.x, 1. - uv.y)).a); o = vec4(C * a, a); }');
-    // 粒子：方块，透明度取它原本那一小块字形的平均值（字的边缘处半透明，和抗锯齿一致）
+    // 粒子：边缘抗锯齿的圆点，透明度取它原本那一小块字形的平均值（字的边缘处半透明）。
+    // 画缺口时用同一个程序，但画成边缘渐隐的软圆，相邻缺口叠在一起，字被带走处的边缘是柔和的渐变，没有方块台阶
     var dotProg = program(
-      '#version 300 es\nin vec2 pos; in vec2 sa; uniform vec2 S; uniform float D; out float alpha;' +
-      'void main(){ gl_Position = vec4(pos / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y; gl_PointSize = sa.x * D; alpha = sa.y; }',
-      '#version 300 es\nprecision highp float; in float alpha; uniform vec3 C; out vec4 o; void main(){ o = vec4(C * alpha, alpha); }');
+      '#version 300 es\nin vec2 pos; in vec2 sa; uniform vec2 S; uniform float D; out float alpha; out float px;' +
+      'void main(){ gl_Position = vec4(pos / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y; px = sa.x * D; gl_PointSize = px; alpha = sa.y; }',
+      '#version 300 es\nprecision highp float; in float alpha; in float px; uniform vec3 C; uniform float Soft; out vec4 o;' +
+      'void main(){ float r = length(gl_PointCoord - .5) * 2.;' +
+      ' float edge = mix(1. - smoothstep(1. - 2.4 / px, 1., r), 1. - smoothstep(.55, 1., r), Soft);' +
+      ' float a = alpha * edge; o = vec4(C * a, a); }');
     if (!maskProg || !dotProg) return;
 
     function texture(unit) {
@@ -429,6 +433,7 @@
         gl.uniform2f(gl.getUniformLocation(dotProg, 'S'), W, H);
         gl.uniform1f(gl.getUniformLocation(dotProg, 'D'), dpr);
         gl.uniform3f(gl.getUniformLocation(dotProg, 'C'), 1, 1, 1);
+        gl.uniform1f(gl.getUniformLocation(dotProg, 'Soft'), 1);
         gl.bindVertexArray(holeVao);
         gl.bindBuffer(gl.ARRAY_BUFFER, holeBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, holeData, 0, n * 4);
         gl.drawArrays(gl.POINTS, 0, n);
@@ -448,6 +453,7 @@
         gl.uniform2f(gl.getUniformLocation(dotProg, 'S'), W, H);
         gl.uniform1f(gl.getUniformLocation(dotProg, 'D'), dpr);
         gl.uniform3f(gl.getUniformLocation(dotProg, 'C'), ink[0], ink[1], ink[2]);
+        gl.uniform1f(gl.getUniformLocation(dotProg, 'Soft'), 0);
         gl.bindVertexArray(dotVao);
         gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, dotData, 0, n * 4);
         gl.drawArrays(gl.POINTS, 0, n);
@@ -497,7 +503,7 @@
           var m = .7 + seed[k] * .6; // 每颗粒子的“轻重”略有不同，流动时不会保持整齐的方格
           vx[k] += (ptr.vx * f * .5 + dx / d * f * .35) * m;
           vy[k] += (ptr.vy * f * .5 + dy / d * f * .35) * m;
-          if (!on[k]) { on[k] = 1; list.push(k); wait[k] = 0; vx[k] += (Math.random() - .5) * .8; vy[k] += (Math.random() - .5) * .8; }
+          if (!on[k]) { on[k] = 1; list.push(k); wait[k] = 0; x[k] += (Math.random() - .5) * cell; y[k] += (Math.random() - .5) * cell; vx[k] += (Math.random() - .5) * .8; vy[k] += (Math.random() - .5) * .8; } // 离开原位时错开一点，不留整齐的网格
         }
       }
 
@@ -515,11 +521,12 @@
           x[k] = hx[k]; y[k] = hy[k]; vx[k] = vy[k] = 0; on[k] = 0; continue;
         }
         next.push(k);
-        // 粒子在静止的字里严丝合缝；流动时随速度略微缩小，露出颗粒感
+        // 圆点：靠近原位时直径约 1.5 格，相邻圆点互相盖住，看不出缝；流动起来逐渐缩成细小的圆粒
         var sp = Math.sqrt(vx[k] * vx[k] + vy[k] * vy[k]);
-        var size = cell * (1 - Math.min(.4, sp * .06 + Math.min(1, od / 30) * .12) * (.6 + seed[k] * .8));
+        var move = Math.min(1, od / 8 + sp * .15);
+        var size = cell * (1.6 - move * (.7 + seed[k] * .35));
         dotData[n * 4] = x[k]; dotData[n * 4 + 1] = y[k]; dotData[n * 4 + 2] = size; dotData[n * 4 + 3] = al[k];
-        holeData[n * 4] = hx[k]; holeData[n * 4 + 1] = hy[k]; holeData[n * 4 + 2] = cell; holeData[n * 4 + 3] = 1;
+        holeData[n * 4] = hx[k]; holeData[n * 4 + 1] = hy[k]; holeData[n * 4 + 2] = cell * 2.1; holeData[n * 4 + 3] = move;
         n++;
       }
       list = next;
