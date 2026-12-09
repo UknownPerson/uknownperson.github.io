@@ -1224,6 +1224,7 @@
       });
       return list;
     }
+    function docTop(el) { return el.getBoundingClientRect().top + scrollY; }
     function onScreen(r) { return r.width > 0 && r.bottom > 0 && r.top < innerHeight; }
     function ghost(el, r) {
       var c = el.cloneNode(true), cs = getComputedStyle(el);
@@ -1292,9 +1293,13 @@
         .filter(function (it) { return onScreen(it.rect); });
       root.classList.add('brand-flying'); // 先藏起小字标并去掉它的位移，量到的才是它静止时的位置
       chrome(to, !forward);
+      var foot = document.querySelector('.site-footer'), footOld = foot ? docTop(foot) : 0;
       to.removeAttribute('inert');
       from.setAttribute('inert', '');
       from.classList.add('is-leaving');
+      // 页脚在两个视图下面：切换期间两个视图叠着，页脚的位置是两者中高的那个决定的。量出它在旧视图、新视图下各自该在哪
+      var footNew = 0, footNow = 0;
+      if (foot) { from.style.display = 'none'; footNew = docTop(foot); from.style.display = ''; footNow = docTop(foot); }
       scrollTo(0, sTo);
       var mark = wordmarkBox(), homeTo = isHome(to) ? heroBox(to) : null;
       var flyFrom = homeFrom ? homeFrom : homeTo ? mark : null, flyTo = homeFrom ? mark : homeTo;
@@ -1319,6 +1324,18 @@
         { offset: flyFrom && homeFrom ? .42 : .2, opacity: 0, transform: 'translateY(' + (-rise * m) + 'px)', easing: 'cubic-bezier(.25, .6, .35, 1)' },
         { offset: 1, opacity: 1, transform: 'none' }
       ], opts));
+      // 页脚：在旧位置跟着旧视图淡出，看不见的时候换到新位置，再跟在新内容后面浮现。和视图共用进度，倒回时原路返回，
+      // 落定时撤掉动画，页脚正好就在那个位置上，不会跳
+      if (foot) {
+        var fa = footOld - footNow + d, fb = footNew - footNow, ty = function (y) { return 'translateY(' + y.toFixed(1) + 'px)'; };
+        anims.push(foot.animate([
+          { offset: 0, opacity: 1, transform: ty(fa), easing: 'cubic-bezier(.33, 0, .67, 1)' },
+          { offset: .3, opacity: 0, transform: ty(fa + rise * m) },
+          { offset: .3, opacity: 0, transform: ty(fb - rise * m) },
+          { offset: flyFrom && homeFrom ? .52 : .36, opacity: 0, transform: ty(fb - rise * m), easing: 'cubic-bezier(.25, .6, .35, 1)' },
+          { offset: 1, opacity: 1, transform: ty(fb) }
+        ], opts));
+      }
       var flyer = null;
       if (flyFrom) {
         flyer = makeFlyer(flyFrom, flyTo, opts);

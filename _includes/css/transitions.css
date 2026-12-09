@@ -73,6 +73,11 @@
 .motion.nav-enter [data-reveal].in:not(.done) { will-change: opacity, transform; }
 /* 返回上一级时，新内容从上方落下（和旧页下移的方向一致） */
 .motion.vt-back [data-reveal]:not(.in) { transform: translateY(-14px); }
+/* 页脚不在 data-reveal 里，原来跟着新页面直接出现。现在跟在正文后面淡入、轻轻上移（返回时从上方落下）；同样不加模糊 */
+.motion.nav-enter .footer-inner { animation: footer-in 520ms cubic-bezier(.25, .6, .35, 1) 330ms both; }
+.motion.nav-enter.vt-back .footer-inner { animation-name: footer-in-back; }
+@keyframes footer-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes footer-in-back { from { opacity: 0; transform: translateY(-14px); } }
 
 /* ========== 首页 ⇄ 文章：同一个页面里切换，随时可以打断 ==========
    两个视图叠在同一格里。切换时旧视图淡出、新视图浮现，字标由一个替身（.brand-flyer）在大字和顶栏之间飞；
