@@ -284,11 +284,13 @@
   });
 
   /* ============================== 首页液体墨字 ==============================
-   * 字上盖一层 WebGL 画布。静止时画布只画字形本身（与页面文字逐像素重合，看起来就是普通文字）；
-   * 鼠标或手指划过时，字被切成几千滴墨，被带着走、推开、拉成丝，离开字形的墨略往下坠，再慢慢流回原位。
-   * 渲染：墨滴摊到低分辨率的密度场上，和字形遮罩合成后取 0.5 等值线，得到连续、带表面张力的液面；
-   *       只在被搅动的地方根据液面法线加一点高光，静止处没有任何效果。
-   * 只在动的时候逐帧计算，墨全部流回去以后停止。
+   * 字上盖一层 WebGL 画布，分两层效果：
+   *   1. 整个字是一块“液面”：字形贴在一张细网格上，网格点之间用弹簧连着。鼠标或手指划过时推动附近的网格点，
+   *      波纹沿着网格传到整个字，整个字跟着晃动、起伏，再慢慢平静。
+   *   2. 划得快的地方，墨从字上脱落成一颗颗大小不一的墨粒：字上留下圆形的缺口，墨粒被甩出去、略往下坠，
+   *      再被拉回原位填上缺口。
+   * 静止时网格没有位移、没有缺口，画布上就是字形本身，与页面文字重合，看起来就是普通文字。
+   * 只在动的时候逐帧计算，全部平静以后停止。
    */
   run('liquid', function () {
     var word = document.querySelector('.hero-name');
@@ -296,97 +298,85 @@
     var letters = word.querySelectorAll('.hero-letter');
     if (!letters.length) return;
 
-    var PAD = 90, FR = 4; // PAD：墨能溅出字框的距离；FR：密度场每格的像素数
+    var PAD = 90;   // 画布比字框大出的范围，墨粒和晃动都不会被裁掉
+    var G = 10;     // 网格间距（CSS 像素）
     var cv = document.createElement('canvas');
     cv.className = 'hero-liquid';
     cv.setAttribute('aria-hidden', 'true');
     var gl = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: false, alpha: true });
     if (!gl) return;
 
-    var VS = '#version 300 es\nin vec2 p; out vec2 uv; void main(){ uv = p * .5 + .5; uv.y = 1. - uv.y; gl_Position = vec4(p, 0., 1.); }';
-    var FS = '#version 300 es\nprecision highp float; in vec2 uv; out vec4 o;\n' +
-      'uniform sampler2D M, F; uniform vec3 C; uniform vec2 FT;\n' +
-      'float field(vec2 q){ vec4 f = texture(F, q); return texture(M, q).a * (1. - f.g) + f.r * 2.; }\n' +
-      'void main(){\n' +
-      '  float f = field(uv);\n' +
-      '  vec4 fv = texture(F, uv);\n' +
-      '  float act = clamp(fv.r * 3. + fv.g * 2., 0., 1.);\n' +
-      '  float aa = fwidth(f) * .75 + 1e-4;\n' +
-      '  float a = mix(texture(M, uv).a, smoothstep(.5 - aa, .5 + aa, f), clamp(act * 6., 0., 1.));\n' +
-      '  vec2 e = FT * 2.5;\n' +
-      '  float fx = field(uv + vec2(e.x, 0.)) - field(uv - vec2(e.x, 0.));\n' +
-      '  float fy = field(uv + vec2(0., e.y)) - field(uv - vec2(0., e.y));\n' +
-      '  vec3 n = normalize(vec3(-fx, fy, .35));\n' +
-      '  float spec = pow(max(dot(reflect(-normalize(vec3(-.5, .7, .8)), n), vec3(0., 0., 1.)), 0.), 24.) * act * smoothstep(.55, .95, f);\n' +
-      '  float rim = (1. - n.z) * act * .25 * smoothstep(.5, .8, f);\n' +
-      '  float lum = dot(C, vec3(.299, .587, .114));\n' +
-      '  vec3 col = mix(C, vec3(1.), clamp(spec * mix(.4, .25, lum), 0., .4));\n' +
-      '  col = mix(col, C * mix(.6, .82, lum), rim);\n' +
-      '  o = vec4(col * a, a);\n' +
-      '}';
-    function shader(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
-    var prog = gl.createProgram();
-    gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
-    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
-    gl.useProgram(prog);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    var loc = gl.getAttribLocation(prog, 'p');
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    function program(vs, fs) {
+      function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+      var p = gl.createProgram();
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(p);
+      return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null;
+    }
+    // 第一层：贴着字形的网格。顶点位置随液面晃动，纹理坐标固定，缺口按纹理坐标挖，跟着字一起动
+    var meshProg = program(
+      '#version 300 es\nin vec2 pos; in vec2 tex; uniform vec2 S; out vec2 uv;' +
+      'void main(){ uv = tex; gl_Position = vec4(pos / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y; }',
+      '#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D M, Hole; uniform vec3 C; out vec4 o;' +
+      'void main(){ float a = texture(M, uv).a * (1. - texture(Hole, uv).a); o = vec4(C * a, a); }');
+    // 第二层：脱落的墨粒，画成边缘柔和的圆点
+    var dotProg = program(
+      '#version 300 es\nin vec2 pos; in float size; uniform vec2 S; uniform float D; out float px;' +
+      'void main(){ gl_Position = vec4(pos / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y; px = size * D; gl_PointSize = px; }',
+      '#version 300 es\nprecision highp float; in float px; uniform vec3 C; out vec4 o;' +
+      'void main(){ float r = length(gl_PointCoord - .5) * 2.; float a = 1. - smoothstep(1. - 3. / px, 1., r); o = vec4(C * a, a); }');
+    if (!meshProg || !dotProg) return;
+
     function texture(unit) {
       var t = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
-      [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(function (k) { gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); });
-      [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (k) { gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); });
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return t;
     }
-    var texMask = texture(0), texField = texture(1);
-    gl.uniform1i(gl.getUniformLocation(prog, 'M'), 0);
-    gl.uniform1i(gl.getUniformLocation(prog, 'F'), 1);
-    var uColor = gl.getUniformLocation(prog, 'C'), uTexel = gl.getUniformLocation(prog, 'FT');
+    var texMask = texture(0), texHole = texture(1);
+    var meshBuf = gl.createBuffer(), uvBuf = gl.createBuffer(), idxBuf = gl.createBuffer(), dotBuf = gl.createBuffer();
+    var meshVao = gl.createVertexArray(), dotVao = gl.createVertexArray();
 
-    var W = 0, H = 0, cell = 6, P = [], fw = 0, fh = 0, dens, hole, pix;
-    var host = word.parentNode;
+    var host = word.parentNode, dpr = 1, W = 0, H = 0, cell = 6, ink = [0, 0, 0];
+    var gw, gh, gx, gy, gvx, gvy, verts, indexCount;   // 网格
+    var P = [], free = 0;                              // 墨粒
+    var dotData = new Float32Array(0), holeData = new Float32Array(0), holeBuf = gl.createBuffer(), holeVao = gl.createVertexArray();
+    var fbo = gl.createFramebuffer(), fw = 0, fh = 0;
 
     function inkColor() {
       var c = getComputedStyle(word).color.match(/[\d.]+/g) || [0, 0, 0];
-      gl.uniform3f(uColor, c[0] / 255, c[1] / 255, c[2] / 255);
+      ink = [c[0] / 255, c[1] / 255, c[2] / 255];
     }
 
     function setup() {
-      var dpr = Math.min(window.devicePixelRatio || 1, 3); // 按屏幕实际像素画，字的边缘才和系统渲染的文字一样锐利
+      dpr = Math.min(window.devicePixelRatio || 1, 3);
       var r = word.getBoundingClientRect(), hr = host.getBoundingClientRect();
       if (!r.width) return false;
       W = Math.ceil(r.width + PAD * 2); H = Math.ceil(r.height + PAD * 2);
-      // 画布左上角对齐到整数个物理像素，否则合成时会被挪半个像素，字的边缘和真实文字错开
+      // 画布左上角对齐到整数个物理像素，否则字的边缘会和真实文字错开半个像素
       var sx = Math.round((r.left - PAD) * dpr) / dpr, sy = Math.round((r.top - PAD) * dpr) / dpr;
       var shiftX = r.left - PAD - sx, shiftY = r.top - PAD - sy;
-      cv.style.left = (sx - hr.left) + 'px';
-      cv.style.top = (sy - hr.top) + 'px';
+      cv.style.left = (sx - hr.left) + 'px'; cv.style.top = (sy - hr.top) + 'px';
       cv.style.width = W + 'px'; cv.style.height = H + 'px';
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      W = cv.width / dpr; H = cv.height / dpr;
       gl.viewport(0, 0, cv.width, cv.height);
 
-      // 字形遮罩：逐个字母按它在页面上的实际位置画，字体、字号与页面一致，静止时与真实文字重合
+      // 字形遮罩：逐个字母按页面上的实际位置、字体、裁切范围画
       var mask = document.createElement('canvas');
       mask.width = cv.width; mask.height = cv.height;
       var g = mask.getContext('2d');
       g.scale(dpr, dpr);
       Array.prototype.forEach.call(letters, function (el) {
-        var cs = getComputedStyle(el), lr = el.getBoundingClientRect();
-        g.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-        g.textBaseline = 'alphabetic';
-        // 基线位置直接从页面上量：在字母后面临时放一个贴着基线的零尺寸元素
-        var probe = document.createElement('span');
+        var cs = getComputedStyle(el), lr = el.getBoundingClientRect(), sr = el.parentNode.getBoundingClientRect();
+        var probe = document.createElement('span'); // 贴着基线的零尺寸元素，直接量出基线
         probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
         el.appendChild(probe);
         var baseline = probe.getBoundingClientRect().top - r.top + PAD + shiftY;
         probe.remove();
-        // 每个字母在自己的槽里被裁切（入场动画用的遮罩），这里按同样的范围裁
-        var sr = el.parentNode.getBoundingClientRect();
+        g.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+        g.textBaseline = 'alphabetic';
         g.save(); g.beginPath();
         g.rect(sr.left - r.left + PAD + shiftX, sr.top - r.top + PAD + shiftY, sr.width, sr.height); g.clip();
         g.fillText(el.textContent, lr.left - r.left + PAD + shiftX, baseline);
@@ -395,61 +385,124 @@
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texMask);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mask);
 
-      // 墨滴：把字形切成小格，每格一滴
-      cell = Math.max(5, Math.round(parseFloat(getComputedStyle(letters[0]).fontSize) / 50));
-      var img = g.getImageData(0, 0, mask.width, mask.height).data;
-      P = [];
-      for (var y = cell / 2; y < H; y += cell) for (var x = cell / 2; x < W; x += cell) {
-        if (img[(Math.round(y * dpr) * mask.width + Math.round(x * dpr)) * 4 + 3] > 100) P.push({ hx: x, hy: y, x: x, y: y, vx: 0, vy: 0 });
+      // 网格
+      gw = Math.ceil(W / G) + 1; gh = Math.ceil(H / G) + 1;
+      var n = gw * gh;
+      gx = new Float32Array(n); gy = new Float32Array(n); gvx = new Float32Array(n); gvy = new Float32Array(n);
+      verts = new Float32Array(n * 2);
+      var uvs = new Float32Array(n * 2), idx = new Uint32Array((gw - 1) * (gh - 1) * 6), k = 0;
+      for (var j = 0; j < gh; j++) for (var i = 0; i < gw; i++) {
+        var v = j * gw + i, px = Math.min(i * G, W), py = Math.min(j * G, H);
+        uvs[v * 2] = px / W; uvs[v * 2 + 1] = py / H;
+        if (i < gw - 1 && j < gh - 1) { idx[k++] = v; idx[k++] = v + 1; idx[k++] = v + gw; idx[k++] = v + 1; idx[k++] = v + gw + 1; idx[k++] = v + gw; }
       }
-      fw = Math.ceil(W / FR); fh = Math.ceil(H / FR);
-      dens = new Float32Array(fw * fh); hole = new Float32Array(fw * fh); pix = new Uint8Array(fw * fh * 4);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texField);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fw, fh, 0, gl.RGBA, gl.UNSIGNED_BYTE, pix);
-      gl.uniform2f(uTexel, 1 / fw, 1 / fh);
+      indexCount = k;
+      writeVerts();
+      gl.bindVertexArray(meshVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+      var lp = gl.getAttribLocation(meshProg, 'pos'); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf); gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+      var lt = gl.getAttribLocation(meshProg, 'tex'); gl.enableVertexAttribArray(lt); gl.vertexAttribPointer(lt, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+
+      // 墨粒：把字形切成小格，每格一粒
+      cell = Math.max(5, Math.round(parseFloat(getComputedStyle(letters[0]).fontSize) / 55));
+      var img = g.getImageData(0, 0, mask.width, mask.height).data;
+      P = []; free = 0;
+      for (var y = cell / 2; y < H; y += cell) for (var x = cell / 2; x < W; x += cell) {
+        if (img[(Math.round(y * dpr) * mask.width + Math.round(x * dpr)) * 4 + 3] > 120) P.push({ hx: x, hy: y, x: x, y: y, vx: 0, vy: 0, free: false });
+      }
+      dotData = new Float32Array(P.length * 3); holeData = new Float32Array(P.length * 3);
+      var dp = gl.getAttribLocation(dotProg, 'pos'), ds = gl.getAttribLocation(dotProg, 'size');
+      [[dotVao, dotBuf], [holeVao, holeBuf]].forEach(function (pair) {
+        gl.bindVertexArray(pair[0]);
+        gl.bindBuffer(gl.ARRAY_BUFFER, pair[1]); gl.bufferData(gl.ARRAY_BUFFER, dotData.byteLength, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(dp); gl.vertexAttribPointer(dp, 2, gl.FLOAT, false, 12, 0);
+        gl.enableVertexAttribArray(ds); gl.vertexAttribPointer(ds, 1, gl.FLOAT, false, 12, 8);
+      });
+      gl.bindVertexArray(null);
+
+      // 缺口图：一张和画布同样大小的纹理，墨粒脱落的位置画成圆，按字形的原始坐标画，所以缺口跟着字一起晃
+      fw = cv.width; fh = cv.height;
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texHole);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fw, fh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texHole, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      for (var q = 0; q < P.length; q++) P[q].size = cell * (1.25 + Math.random() * .45);
       inkColor();
-      draw(true);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      drawHoles();
+      render();
       return true;
     }
 
-    function splat(arr, x, y, w, s) {
-      var cx = x / FR, cy = y / FR, rad = Math.ceil(s * 2.5), inv = 1 / (2 * s * s);
-      var x0 = Math.max(0, (cx - rad) | 0), x1 = Math.min(fw - 1, (cx + rad) | 0);
-      var y0 = Math.max(0, (cy - rad) | 0), y1 = Math.min(fh - 1, (cy + rad) | 0);
-      for (var j = y0; j <= y1; j++) {
-        var dy = j + .5 - cy, row = j * fw;
-        for (var i = x0; i <= x1; i++) { var dx = i + .5 - cx; arr[row + i] += w * Math.exp(-(dx * dx + dy * dy) * inv); }
+    function writeVerts() {
+      for (var j = 0, v = 0; j < gh; j++) for (var i = 0; i < gw; i++, v++) {
+        verts[v * 2] = Math.min(i * G, W) + gx[v]; verts[v * 2 + 1] = Math.min(j * G, H) + gy[v];
       }
     }
+    // 液面在某点的位移（双线性插值）
+    function disp(x, y, out) {
+      var fx = Math.min(Math.max(x / G, 0), gw - 1.001), fy = Math.min(Math.max(y / G, 0), gh - 1.001);
+      var i = fx | 0, j = fy | 0, tx = fx - i, ty = fy - j, v = j * gw + i;
+      out[0] = (gx[v] * (1 - tx) + gx[v + 1] * tx) * (1 - ty) + (gx[v + gw] * (1 - tx) + gx[v + gw + 1] * tx) * ty;
+      out[1] = (gy[v] * (1 - tx) + gy[v + 1] * tx) * (1 - ty) + (gy[v + gw] * (1 - tx) + gy[v + gw + 1] * tx) * ty;
+    }
 
-    function draw(rest) {
-      dens.fill(0); hole.fill(0);
-      if (!rest) {
-        var s = cell / FR * 1.15;
-        for (var k = 0; k < P.length; k++) {
-          var p = P[k], off = Math.hypot(p.x - p.hx, p.y - p.hy);
-          if (off < .3) continue;
-          var m = Math.min(1, off / (cell * .9));
-          splat(hole, p.hx, p.hy, m * .36, s);
-          splat(dens, p.x, p.y, m * .17, s);
-        }
-      }
-      for (var i = 0; i < fw * fh; i++) { pix[i * 4] = Math.min(255, dens[i] * 127.5); pix[i * 4 + 1] = Math.min(255, hole[i] * 255); }
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texField);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, fw, fh, gl.RGBA, gl.UNSIGNED_BYTE, pix);
+    function drawHoles() {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.viewport(0, 0, fw, fh);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      var n = 0;
+      for (var k = 0; k < P.length; k++) {
+        var p = P[k];
+        if (!p.free) continue;
+        var rr = cell * .8 * Math.min(1, p.gap / (cell * .7)); // 墨粒离得越远，缺口越大；墨粒回来时缺口跟着收拢
+        if (rr < .3) continue;
+        // 画到纹理里时 y 方向要反过来，纹理坐标和屏幕坐标才对得上
+        holeData[n * 3] = p.hx; holeData[n * 3 + 1] = H - p.hy; holeData[n * 3 + 2] = rr * 2; n++;
+      }
+      if (n) {
+        gl.useProgram(dotProg);
+        gl.uniform2f(gl.getUniformLocation(dotProg, 'S'), W, H);
+        gl.uniform1f(gl.getUniformLocation(dotProg, 'D'), dpr);
+        gl.uniform3f(gl.getUniformLocation(dotProg, 'C'), 1, 1, 1);
+        gl.bindVertexArray(holeVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, holeBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, holeData, 0, n * 3);
+        gl.drawArrays(gl.POINTS, 0, n);
+        gl.bindVertexArray(null);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, cv.width, cv.height);
     }
 
-    // 粘滞：速度摊到粗网格上求平均，每滴墨向周围的平均速度靠拢，整团墨一起动
-    var GC = 24, gvx, gvy, gn;
-    function viscosity() {
-      var GW = Math.ceil(W / GC) + 1, GH = Math.ceil(H / GC) + 1, k, p, i;
-      if (!gvx || gvx.length !== GW * GH) { gvx = new Float32Array(GW * GH); gvy = new Float32Array(GW * GH); gn = new Float32Array(GW * GH); }
-      gvx.fill(0); gvy.fill(0); gn.fill(0);
-      function idx(p) { return Math.min(GH - 1, Math.max(0, p.y / GC | 0)) * GW + Math.min(GW - 1, Math.max(0, p.x / GC | 0)); }
-      for (k = 0; k < P.length; k++) { p = P[k]; if (p.moving) { i = idx(p); gvx[i] += p.vx; gvy[i] += p.vy; gn[i]++; } }
-      for (k = 0; k < P.length; k++) { p = P[k]; if (p.moving) { i = idx(p); if (gn[i] > 1) { p.vx += (gvx[i] / gn[i] - p.vx) * .25; p.vy += (gvy[i] / gn[i] - p.vy) * .25; } } }
+    function render() {
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(meshProg);
+      gl.uniform2f(gl.getUniformLocation(meshProg, 'S'), W, H);
+      gl.uniform3f(gl.getUniformLocation(meshProg, 'C'), ink[0], ink[1], ink[2]);
+      gl.uniform1i(gl.getUniformLocation(meshProg, 'M'), 0);
+      gl.uniform1i(gl.getUniformLocation(meshProg, 'Hole'), 1);
+      gl.bindVertexArray(meshVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts);
+      gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_INT, 0);
+      if (free) {
+        var n = 0;
+        for (var k = 0; k < P.length; k++) {
+          var p = P[k];
+          if (!p.free) continue;
+          dotData[n * 3] = p.x; dotData[n * 3 + 1] = p.y; dotData[n * 3 + 2] = p.size; n++;
+        }
+        gl.useProgram(dotProg);
+        gl.uniform2f(gl.getUniformLocation(dotProg, 'S'), W, H);
+        gl.uniform1f(gl.getUniformLocation(dotProg, 'D'), dpr);
+        gl.uniform3f(gl.getUniformLocation(dotProg, 'C'), ink[0], ink[1], ink[2]);
+        gl.bindVertexArray(dotVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, dotData, 0, n * 3);
+        gl.drawArrays(gl.POINTS, 0, n);
+      }
+      gl.bindVertexArray(null);
     }
 
     var ptr = { x: -1e4, y: -1e4, vx: 0, vy: 0, on: false }, lastX = 0, lastY = 0;
@@ -457,8 +510,7 @@
     function track(clientX, clientY) {
       if (!ready) return;
       var r = cv.getBoundingClientRect(), x = clientX - r.left, y = clientY - r.top;
-      var inside = x > -40 && y > -40 && x < W + 40 && y < H + 40;
-      if (!inside) { ptr.on = false; return; }
+      if (x < -40 || y < -40 || x > W + 40 || y > H + 40) { ptr.on = false; return; }
       if (ptr.on) { ptr.vx = x - lastX; ptr.vy = y - lastY; }
       lastX = x; lastY = y; ptr.x = x; ptr.y = y; ptr.on = true;
       if (!running) { running = true; still = 0; requestAnimationFrame(step); }
@@ -470,34 +522,90 @@
     addEventListener('touchend', function () { ptr.on = false; }, { passive: true });
     document.addEventListener('pointerleave', function () { ptr.on = false; });
 
+    // 粘滞：墨粒的速度摊到粗网格上求平均，相邻墨粒一起动，像一股液体而不是四散的沙
+    var VC = 22, avx, avy, an;
+    function viscosity() {
+      var VW = Math.ceil(W / VC) + 1, VH = Math.ceil(H / VC) + 1, k, p, i;
+      if (!avx || avx.length !== VW * VH) { avx = new Float32Array(VW * VH); avy = new Float32Array(VW * VH); an = new Float32Array(VW * VH); }
+      avx.fill(0); avy.fill(0); an.fill(0);
+      function cellOf(p) { return Math.min(VH - 1, Math.max(0, p.y / VC | 0)) * VW + Math.min(VW - 1, Math.max(0, p.x / VC | 0)); }
+      for (k = 0; k < P.length; k++) { p = P[k]; if (p.free) { i = cellOf(p); avx[i] += p.vx; avy[i] += p.vy; an[i]++; } }
+      for (k = 0; k < P.length; k++) { p = P[k]; if (p.free) { i = cellOf(p); if (an[i] > 1) { p.vx += (avx[i] / an[i] - p.vx) * .2; p.vy += (avy[i] / an[i] - p.vy) * .2; } } }
+    }
+
+    var tmp = [0, 0];
     function step() {
-      var R = Math.max(48, cell * 9), energy = 0;
+      var R = Math.max(70, cell * 13), R2 = R * R, speed = Math.hypot(ptr.vx, ptr.vy);
+      var n = gw * gh, i, j, v, energy = 0;
+
+      // 1. 液面：推动鼠标附近的网格点，弹簧把位移传给邻居，形成传遍整个字的波纹
+      if (ptr.on && speed > .2) {
+        var i0 = Math.max(0, ((ptr.x - R) / G) | 0), i1 = Math.min(gw - 1, ((ptr.x + R) / G) | 0);
+        var j0 = Math.max(0, ((ptr.y - R) / G) | 0), j1 = Math.min(gh - 1, ((ptr.y + R) / G) | 0);
+        for (j = j0; j <= j1; j++) for (i = i0; i <= i1; i++) {
+          var dx = i * G - ptr.x, dy = j * G - ptr.y, d2 = dx * dx + dy * dy;
+          if (d2 > R2) continue;
+          var f = 1 - Math.sqrt(d2) / R; f *= f;
+          v = j * gw + i; gvx[v] += ptr.vx * f * .09; gvy[v] += ptr.vy * f * .09;
+        }
+      }
+      for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) {
+        v = j * gw + i;
+        var lx = (i > 0 ? gx[v - 1] : gx[v]) + (i < gw - 1 ? gx[v + 1] : gx[v]) + (j > 0 ? gx[v - gw] : gx[v]) + (j < gh - 1 ? gx[v + gw] : gx[v]) - 4 * gx[v];
+        var ly = (i > 0 ? gy[v - 1] : gy[v]) + (i < gw - 1 ? gy[v + 1] : gy[v]) + (j > 0 ? gy[v - gw] : gy[v]) + (j < gh - 1 ? gy[v + gw] : gy[v]) - 4 * gy[v];
+        gvx[v] = (gvx[v] + lx * .22 - gx[v] * .012) * .965;
+        gvy[v] = (gvy[v] + ly * .22 - gy[v] * .012) * .965;
+      }
+      for (v = 0; v < n; v++) {
+        gx[v] = Math.max(-28, Math.min(28, gx[v] + gvx[v]));
+        gy[v] = Math.max(-28, Math.min(28, gy[v] + gvy[v]));
+        energy += Math.abs(gx[v]) + Math.abs(gvx[v]) + Math.abs(gy[v]) + Math.abs(gvy[v]);
+      }
+      energy /= 50;
+      writeVerts();
+
+      // 2. 墨粒：划得快的地方，墨从字上脱落
+      free = 0;
       for (var k = 0; k < P.length; k++) {
         var p = P[k];
-        if (ptr.on) {
-          var dx = p.x - ptr.x, dy = p.y - ptr.y, d2 = dx * dx + dy * dy;
-          if (d2 < R * R) {
-            var d = Math.sqrt(d2) || 1, f = (1 - d / R) * (1 - d / R);
-            p.vx += ptr.vx * f * .32 + dx / d * f * .9; // 被带着走（粘滞），同时被轻轻推开
-            p.vy += ptr.vy * f * .32 + dy / d * f * .9;
+        disp(p.hx, p.hy, tmp);
+        var tx = p.hx + tmp[0], ty = p.hy + tmp[1];
+        if (!p.free) {
+          if (ptr.on && speed > 5) {
+            var ex = tx - ptr.x, ey = ty - ptr.y, e2 = ex * ex + ey * ey, RR = R * .55;
+            if (e2 < RR * RR) {
+              var ed = Math.sqrt(e2) || 1, ef = 1 - ed / RR;
+              if (Math.random() < ef * Math.min(1, (speed - 5) / 12) * .6) {
+                p.free = true; p.x = tx; p.y = ty; p.gap = 0;
+                var kick = .5 + .7 * ef + Math.random() * .4;
+                p.vx = ptr.vx * kick + ex / ed * ef * 3 + (Math.random() - .5) * 2.5;
+                p.vy = ptr.vy * kick + ey / ed * ef * 3 + (Math.random() - .5) * 2.5;
+              }
+            }
           }
+          if (!p.free) continue;
         }
-        var ox = p.hx - p.x, oy = p.hy - p.y, off = Math.hypot(ox, oy);
-        if (off === 0 && p.vx === 0 && p.vy === 0) { p.moving = false; continue; }
-        p.moving = true;
-        var pull = .018 / (1 + off / 60); // 离家越远拉力越弱，墨丝能拉长；靠近后很快收回
-        p.vx = (p.vx + ox * pull) * .9;
-        p.vy = (p.vy + oy * pull + Math.min(off / 40, 1) * .06) * .9; // 离开字形的墨略往下坠
+        var ox = tx - p.x, oy = ty - p.y, gap = Math.hypot(ox, oy);
+        var pull = .012 + .05 / (1 + gap / 20); // 远处拉力弱，墨粒能被甩远；靠近后加速归位
+        p.vx = (p.vx + ox * pull) * .92;
+        p.vy = (p.vy + oy * pull + Math.min(gap / 50, 1) * .12) * .92; // 离开字形的墨粒略往下坠
         p.x += p.vx; p.y += p.vy;
-        if (off < .25 && Math.abs(p.vx) + Math.abs(p.vy) < .05) { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; }
-        energy += off + Math.abs(p.vx) + Math.abs(p.vy);
+        p.gap = gap;
+        if (gap < cell * .35 && Math.abs(p.vx) + Math.abs(p.vy) < .6) { p.free = false; continue; }
+        free++;
+        energy += gap * .05 + 1;
       }
-      viscosity();
-      ptr.vx *= .6; ptr.vy *= .6;
-      if (energy < .5 && !(ptr.on && Math.abs(ptr.vx) + Math.abs(ptr.vy) > .1)) {
-        if (++still > 20) { running = false; draw(true); return; }
+      if (free) viscosity();
+      drawHoles();
+      ptr.vx *= .55; ptr.vy *= .55;
+      render();
+
+      if (energy < .4 && !free && !(ptr.on && speed > .2)) {
+        if (++still > 15) {
+          gx.fill(0); gy.fill(0); gvx.fill(0); gvy.fill(0); writeVerts(); drawHoles(); render();
+          running = false; return;
+        }
       } else still = 0;
-      draw(false);
       requestAnimationFrame(step);
     }
 
@@ -508,11 +616,6 @@
       word.classList.add('is-liquid');
       ready = true;
     }
-    function reset() {
-      if (!ready) return;
-      P.forEach(function (p) { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; });
-      setup();
-    }
     // 等字体加载完、字母升起的入场动画结束后再接管
     var fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
     fontsReady.then(function () {
@@ -520,9 +623,9 @@
       Promise.all(anims.map(function (a) { return a.finished.catch(function () {}); })).then(function () { setTimeout(activate, 50); });
     });
     var resizeTimer;
-    addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(reset, 150); });
+    addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if (ready) setup(); }, 150); });
     // 明暗切换后换墨的颜色
-    new MutationObserver(function () { if (ready) { inkColor(); if (!running) draw(true); } }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    new MutationObserver(function () { if (ready) { inkColor(); if (!running) render(); } }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   });
 
   /* ============================== 阅读进度 ============================== */
