@@ -1103,6 +1103,7 @@
     function ghost(el, r) {
       var c = el.cloneNode(true), cs = getComputedStyle(el);
       c.removeAttribute('id');
+      c.removeAttribute('data-reveal');
       c.classList.add('morph-ghost');
       ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'color', 'letterSpacing', 'lineHeight', 'textAlign', 'whiteSpace', 'textTransform', 'fontVariantNumeric'].forEach(function (k) { c.style[k] = cs[k]; });
       c.style.width = r.width + 'px';
@@ -1192,10 +1193,10 @@
       requestAnimationFrame(step);
     }
 
-    // 弹簧：略过阻尼，约 0.6 秒到位，不会冲过头。dir 决定目标是 1（去新视图）还是 0（回旧视图）。
+    // 弹簧：略过阻尼，约 0.4 秒到位，不会冲过头。dir 决定目标是 1（去新视图）还是 0（回旧视图）。
     // 连续打断时只换目标、速度原样保留，所以不管打断多少次，运动始终是连续的；
     // 进度也不会越过两头（越过就意味着画面要硬停在端点上），到了目标就自然停住
-    var W = 11, ZETA = 1.1;
+    var W = 15, ZETA = 1.05;
     function step(now) {
       var state = fx;
       if (!state) return;
@@ -1212,7 +1213,7 @@
       if (state.p < 0) { state.p = 0; state.v = Math.max(state.v, 0); }
       var t = state.p * D;
       state.anims.forEach(function (an) { an.currentTime = t; });
-      if (Math.abs(target - state.p) < .001 && Math.abs(state.v) < .05) {
+      if (Math.abs(target - state.p) < .003 && Math.abs(state.v) < .08) {
         settle(target ? state.to : state.from, target ? state.sTo : state.sFrom);
         return;
       }

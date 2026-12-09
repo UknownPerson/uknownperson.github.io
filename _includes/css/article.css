@@ -25,6 +25,7 @@
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
+.article-header h1, .article-lead { width: fit-content; } /* 框紧贴文字，和列表里的标题、摘要衔接时不错位 */
 .article-lead { margin-bottom: 1.25rem; color: var(--muted); font-size: 1.1875rem; line-height: 1.75; text-wrap: balance; }
 .article-meta { display: flex; gap: 0.6rem; color: var(--muted); font: 0.8125rem/1.6 var(--mono); }
 

@@ -34,23 +34,26 @@
 @keyframes page-out { to { opacity: 0; transform: translateY(-18px); } }
 @keyframes page-out-back { to { opacity: 0; transform: translateY(18px); } }
 
-/* 字标、文章标题：位置和大小带一点回弹地过去；新旧两张图快速交叉淡化，看起来是同一个东西在变形 */
-::view-transition-group(brand),
-::view-transition-group(post-title),
-::view-transition-group(post-date),
-::view-transition-group(post-desc) { animation-duration: 640ms; animation-delay: 40ms; animation-timing-function: cubic-bezier(.3, 1.25, .5, 1); }
-/* 新旧两张图用浏览器默认的交叉淡化（两者叠加始终是满的，不会中途变灰），只是时长对齐到飞行的前大半段 */
-::view-transition-old(brand), ::view-transition-new(brand),
-::view-transition-old(post-title), ::view-transition-new(post-title),
-::view-transition-old(post-date), ::view-transition-new(post-date),
-::view-transition-old(post-desc), ::view-transition-new(post-desc) {
+/* 字标：位置和大小带一点回弹地过去；新旧两张图快速交叉淡化，看起来是同一个东西在变形 */
+::view-transition-group(brand) { animation-duration: 520ms; animation-timing-function: cubic-bezier(.3, 1.2, .5, 1); }
+::view-transition-old(brand), ::view-transition-new(brand) {
   height: 100%;
   object-fit: contain;
-  object-position: left bottom; /* 字标和标题都是左对齐的文字，缩放时贴着左下角，基线附近不会上下乱跳 */
-  animation-duration: 420ms;
-  animation-delay: 40ms;
+  object-position: left bottom; /* 字标是左对齐的文字，缩放时贴着左下角，基线附近不会上下乱跳 */
+  animation-duration: 340ms;
   animation-timing-function: ease-in-out;
 }
+/* 文章标题、日期、摘要：不回弹，快进慢停。图片按默认方式贴左上角、按宽度缩放（元素的框紧贴文字，见 post-list.css、article.css），
+   两头的文字左上角始终对齐，不会错位 */
+::view-transition-group(post-title),
+::view-transition-group(post-date),
+::view-transition-group(post-desc) { animation-duration: 440ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-old(post-title), ::view-transition-new(post-title),
+::view-transition-old(post-date), ::view-transition-new(post-date),
+::view-transition-old(post-desc), ::view-transition-new(post-desc) { animation-duration: 300ms; animation-timing-function: ease-in-out; }
+/* 日期、摘要两头的文字不一样（12.09 ⇄ 2026.12.09，摘要换行不同），按原尺寸移动并交叉淡化，不随框缩放，否则文字会被拉大拉小 */
+::view-transition-old(post-date), ::view-transition-new(post-date),
+::view-transition-old(post-desc), ::view-transition-new(post-desc) { width: auto; height: auto; }
 
 /* 导航下划线：先拉长到盖住两个位置，再收到新位置，像一滴墨被拖过去 */
 ::view-transition-group(nav-ink) { animation-duration: 520ms; animation-timing-function: cubic-bezier(.65, 0, .25, 1); }
