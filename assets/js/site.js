@@ -1109,35 +1109,51 @@
       return w;
     }
     // 首页大字：完整露在顶栏下方、屏幕之内才飞，否则不飞（会从顶栏后面突然冒出来）
+    // 每个字母单独量位置：大字的字母各在自己的槽里（不参与字距调整），顶栏小字标是一整段文字（k 和 n 之间有字距调整），
+    // 用一个统一字距的替身去飞，k 和 n 会在途中粘在一起、落地时再突然分开。所以替身也拆成三个字母，各飞各的
     function heroBox(v) {
       var letters = v.querySelectorAll('.hero-letter'), word = v.querySelector('.hero-word');
       if (letters.length < 2 || !word) return null;
       var r = word.getBoundingClientRect();
       if (!r.width || r.top < headerBottom() - 1 || r.bottom > innerHeight + 1) return null;
       var f = parseFloat(getComputedStyle(letters[0]).fontSize);
-      var a = letters[0].getBoundingClientRect(), b = letters[1].getBoundingClientRect();
-      // 字母各自在槽里，间距由内外边距和字距一起决定：换算成替身上等效的字距
-      var ls = (b.left - a.left - textWidth(letters[0].textContent, f)) / f;
-      return { x: a.left, base: baseline(letters[0]), f: f, ls: ls };
+      var xs = Array.prototype.map.call(letters, function (el) { return el.getBoundingClientRect().left; });
+      return { xs: xs, chars: Array.prototype.map.call(letters, function (el) { return el.textContent; }), base: baseline(letters[0]), f: f };
     }
     function wordmarkBox() {
       if (!wordmark) return null;
-      var r = wordmark.getBoundingClientRect(), cs = getComputedStyle(wordmark), f = parseFloat(cs.fontSize);
+      var r = wordmark.getBoundingClientRect(), f = parseFloat(getComputedStyle(wordmark).fontSize);
       if (!r.width) return null;
-      return { x: r.left, base: baseline(wordmark), f: f, ls: (parseFloat(cs.letterSpacing) || 0) / f };
+      var node = Array.prototype.filter.call(wordmark.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); })[0];
+      if (!node) return null;
+      var text = node.textContent, start = text.search(/\S/), xs = [], chars = [], range = document.createRange();
+      for (var i = start; i < text.length && /\S/.test(text[i]); i++) {
+        range.setStart(node, i); range.setEnd(node, i + 1);
+        xs.push(range.getBoundingClientRect().left);
+        chars.push(text[i]);
+      }
+      return { xs: xs, chars: chars, base: baseline(wordmark), f: f };
     }
     var lift = null; // 替身行高为 1 时，基线离顶边的距离 / 字号
-    function frame(box) {
-      return { transform: 'translate(' + box.x.toFixed(2) + 'px,' + (box.base - lift * box.f).toFixed(2) + 'px)', fontSize: box.f.toFixed(2) + 'px', letterSpacing: box.ls.toFixed(4) + 'em' };
+    function frame(box, i) {
+      return { transform: 'translate(' + box.xs[i].toFixed(2) + 'px,' + (box.base - lift * box.f).toFixed(2) + 'px)', fontSize: box.f.toFixed(2) + 'px' };
     }
-    function makeFlyer(from, to) {
+    function makeFlyer(from, to, opts) {
+      if (from.chars.join('') !== to.chars.join('')) return null;
       var el = document.createElement('span');
-      el.className = 'brand-flyer';
+      el.className = 'brand-flyer-group';
       el.setAttribute('aria-hidden', 'true');
-      el.textContent = wordmark ? wordmark.textContent.trim() : 'ukn';
+      var anims = [];
+      from.chars.forEach(function (c, i) {
+        var sp = document.createElement('span');
+        sp.className = 'brand-flyer';
+        sp.textContent = c;
+        el.appendChild(sp);
+      });
       document.body.appendChild(el);
-      if (lift === null) { lift = (baseline(el) - el.getBoundingClientRect().top) / 100; }
-      return { el: el, frames: [frame(from), frame(to)] };
+      if (lift === null) { var sp0 = el.firstChild; lift = (baseline(sp0) - sp0.getBoundingClientRect().top) / parseFloat(getComputedStyle(sp0).fontSize); }
+      Array.prototype.forEach.call(el.children, function (sp, i) { anims.push(sp.animate([frame(from, i), frame(to, i)], opts)); });
+      return { el: el, anims: anims };
     }
 
     // ---------- 两个视图共有的元素：同一篇文章的标题、日期、摘要，区块小标题 ----------
@@ -1250,8 +1266,9 @@
       ], opts));
       var flyer = null;
       if (flyFrom) {
-        flyer = makeFlyer(flyFrom, flyTo);
-        anims.push(flyer.el.animate(flyer.frames, opts));
+        flyer = makeFlyer(flyFrom, flyTo, opts);
+        if (flyer) anims = anims.concat(flyer.anims);
+        else root.classList.remove('brand-flying');
       }
       var mo = morphs(from, to, before, opts);
       anims = anims.concat(mo.anims);
