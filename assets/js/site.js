@@ -1528,10 +1528,12 @@
     function flyerBox(flyer) {
       var xs = [], clip = [], chars = [], f = 0, base = 0;
       Array.prototype.forEach.call(flyer.el.querySelectorAll('.brand-flyer'), function (sp) {
-        var m = matOf(sp), cs = getComputedStyle(sp);
-        f = num(cs.fontSize, 16);
+        // 替身按两头较大的字号排版、用 transform 缩放（flyFrames）：此刻真正的字号和可见宽度要乘上缩放 m.a，
+        // 否则途中改主意时新替身会从“大字号、错误裁宽”的样子起步（k 压进 n、u 被裁掉一截）
+        var m = matOf(sp), cs = getComputedStyle(sp), sc = m.a || 1;
+        f = num(cs.fontSize, 16) * sc;
         xs.push(m.e);
-        clip.push(m.e + num(cs.width, 0));
+        clip.push(m.e + num(cs.width, 0) * sc);
         chars.push(sp.textContent);
         base = m.f + lift * f;
       });
