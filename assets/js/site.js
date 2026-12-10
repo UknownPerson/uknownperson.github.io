@@ -955,6 +955,18 @@
       ready = true;
       if (intro && !running) { running = true; requestAnimationFrame(step); }
       if (pending) { var p0 = pending; pending = null; track(p0[0] - 1, p0[1]); track(p0[0], p0[1]); }
+      if (root.classList.contains('vt-hero')) guard();
+    }
+    // 经页面切换进来后的前 3 秒，每帧核对一次画布按什么布局建的、页面现在是什么布局。
+    // iPhone Safari 的栏位在这期间还在恢复，字的位置和宽度会变；录屏里画布比真字窄一圈、偏高，半秒后 resize 才重建。
+    // 不管是什么触发的，只要布局和建画布时不一致，当帧就重建（同一个任务里重画，不会露出错位的那一帧）
+    function guard() {
+      var t0 = performance.now();
+      (function tick() {
+        if (!ready) return;
+        if (!root.classList.contains('brand-flying') && !word.closest('[inert]') && word.getBoundingClientRect().width && layoutKey() !== built) setup();
+        if (performance.now() - t0 < 3000) requestAnimationFrame(tick);
+      })();
     }
     // 字体一加载好就接管（不用等入场动画结束）
     var fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
@@ -969,6 +981,8 @@
     addEventListener('pageshow', function (e) { if (e.persisted) rebuild(); });
     var resizeTimer;
     addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(rebuild, 150); });
+    // 视口变化（Safari 栏位收缩/恢复）：不等 150ms 的防抖，下一帧就核对
+    if (window.visualViewport) visualViewport.addEventListener('resize', function () { requestAnimationFrame(rebuild); });
     // 明暗切换后换颜色
     new MutationObserver(function () { if (ready) { inkColor(); if (!running) render(0); } }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   });
