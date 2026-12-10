@@ -3,10 +3,8 @@
 /* 每行下面的线是一个 .rule 元素（共享元素，文章页头部那条线从这里飞出去/飞回来）：绝对定位贴在行的下沿，占的正是原来 border 的 1px */
 .post-list li { position: relative; padding-bottom: 1px; }
 .rule { display: block; height: 1px; background: var(--line); pointer-events: none; }
-/* 首页、文章列表页：最后一条下面不画线（透明，仍是共享元素，飞的时候替身会淡入淡出），由页脚顶部那条线收尾；
-   同时收掉 main 底部给文章页留的大块空白，页脚线紧跟在最后一行后面，和行与行之间的间距一致 */
+/* 首页、文章列表页：页脚不再画顶线，最后一条下面的线收尾；同时收掉 main 底部给文章页留的大块空白，页脚紧跟在最后一行后面 */
 .recent, .archive { margin-bottom: calc(var(--main-pb) * -1); }
-.recent .post-list li:last-child .rule, .year-group:last-child .post-list li:last-child .rule { background: transparent; }
 .post-row .rule { position: absolute; left: 0; right: 0; top: 100%; }
 /* 悬停或键盘聚焦时，底线从左扫过 */
 .post-list li::after {
