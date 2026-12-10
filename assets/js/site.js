@@ -1741,13 +1741,15 @@
           var tr = function (x, y, sx) { return 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + sx.toFixed(5) + ',1)'; };
           var rl = olds.slice();
           if (!rl.length) { rl.push({ el: ghost(s.el, s.rect), src: s.el, x: s.rect.left, y: s.rect.top, k: 1, op: s.op, f: 16 }); hidden.push(s.el); }
+          var clear = function (e) { return getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)'; }, endOp = clear(b) ? 0 : 1; // 最后一条的线是透明的（页脚线收尾）：替身从无到有 / 从有到无
+          if (!olds.length && clear(s.el)) rl[0].op = 0;
           var rlead = rl.slice().sort(function (p, q) { return q.op - p.op; })[0];
           rl.forEach(function (g) {
             var sxT = rb.width / (parseFloat(g.el.style.width) || rb.width); // 替身按创建时的宽度排版，用 scaleX 变宽变窄
             anims.push(g.el.animate(g === rlead ? [
               { offset: 0, transform: tr(g.x, g.y, g.k), opacity: g.op },
               { offset: .3 * (1 - g.op), opacity: g.op },
-              { offset: 1, transform: tr(rb.left, rb.top, sxT), opacity: 1 }
+              { offset: 1, transform: tr(rb.left, rb.top, sxT), opacity: endOp }
             ] : [
               { offset: 0, transform: tr(g.x, g.y, g.k), opacity: g.op },
               { offset: .55, opacity: 0 },
