@@ -1,7 +1,7 @@
 ---
 layout: post
 title: "在博客里写数学公式"
-description: "行内与块级公式的写法示例。"
+description: "行内公式、块级公式、矩阵和多行对齐的写法示例。"
 math: true
 ---
 

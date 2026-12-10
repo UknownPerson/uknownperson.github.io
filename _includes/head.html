@@ -177,6 +177,28 @@
     (function tick() { if (document.body && n % 1 === 0) window.__dbg('t'); if (++n < 20) setTimeout(tick, 150); })();
   })();
 </script>
+{%- comment -%}
+  中文按词断行：浏览器默认能在任意两个汉字之间断行（“矩 / 阵”）。用 Intl.Segmenter 分词，词内每个字之间放一个 U+2060（词连接符，禁止断开），
+  词与词之间仍可断。只处理标题和摘要；文章页和列表里同一句话用同一套规则，页内切换时才不会换行位置不同。
+{%- endcomment %}
+<script>
+  window.__cjk = function (scope) {
+    if (!window.Intl || !Intl.Segmenter) return;
+    var seg = window.__cjkSeg || (window.__cjkSeg = new Intl.Segmenter('zh', { granularity: 'word' })), han = /[\u3400-\u9fff]/;
+    Array.prototype.forEach.call(scope.querySelectorAll('h1, .article-lead, .post-title, .post-desc'), function (el) {
+      var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [], n;
+      while ((n = w.nextNode())) if (han.test(n.data) && n.data.indexOf('\u2060') < 0) nodes.push(n);
+      nodes.forEach(function (n) {
+        var out = '';
+        Array.from(seg.segment(n.data)).forEach(function (x) {
+          var t = x.segment;
+          out += x.isWordLike && han.test(t) && t.length > 1 ? Array.prototype.join.call(t, '\u2060') : t;
+        });
+        n.data = out;
+      });
+    });
+  };
+</script>
 {%- assign v = site.time | date: '%s' %}
 <link rel="icon" href="{{ '/assets/icon-ink.svg' | relative_url }}" type="image/svg+xml">
 <link rel="icon" href="{{ '/assets/icon-ink-512.png' | relative_url }}" type="image/png" sizes="512x512">

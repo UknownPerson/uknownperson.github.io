@@ -9,6 +9,7 @@
   {% include theme-toggle.html %}
   <main id="main" class="shell" tabindex="-1">
     {{ content }}
+    <script>window.__cjk && window.__cjk(document.getElementById('main'))</script>
   </main>
   {% include footer.html %}
 </body>

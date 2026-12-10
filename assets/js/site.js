@@ -1366,6 +1366,7 @@
       return Promise.resolve(v).then(function (v) {
         // 先在脱离文档的状态下处理好（段落拆分里有强制排版，挂上去再做要给整篇文章排一次版，手机上要一百多毫秒），再挂上去
         if (window.__math) window.__math(v);
+        if (window.__cjk) window.__cjk(v);
         if (window.__prose) v.querySelectorAll('.prose').forEach(window.__prose);
         if (window.__revealWatch) window.__revealWatch(v);
         container.appendChild(v);
@@ -1608,7 +1609,7 @@
     function words(el) {
       var c = el.cloneNode(true);
       c.querySelectorAll('[aria-hidden="true"]').forEach(function (x) { x.remove(); });
-      return c.textContent.replace(/\s+/g, ' ').trim();
+      return c.textContent.replace(/\u2060/g, '').replace(/\s+/g, ' ').trim();
     }
     // ---------- 切换 ----------
     // 只有一条路：不管上一次切换播完没有，点了就从“此刻画面上的样子”出发，按同样的规则切到新目的地。
