@@ -1193,12 +1193,29 @@
         if (!el.animate) { settle(el); el.classList.add('in'); return; }
         el.style.transition = 'none';
         el.classList.add('in');
-        var from = { opacity: 0, transform: 'translateY(' + dir + 'px)' }, to = { opacity: 1, transform: 'none' };
-        // iPhone Safari：模糊要单独的滤镜图层，伸进底栏后面的那一截不会被画出来（日期、标题有动画，底下的摘要要等动画结束才冒出来）：
-        // 触屏上下沿落进底栏范围的条目只淡入上移，不加模糊
-        var low = coarse && el.getBoundingClientRect().bottom > innerHeight - 130;
-        if (blur && !low) { from.filter = 'blur(6px)'; to.filter = 'none'; }
-        var a = el.animate([from, to], { duration: 900, delay: base + Math.min(i, 8) * 60, easing: easeOut, fill: 'backwards' });
+        // iPhone Safari：伸进底栏后面（innerHeight 之下）的那一截，合成图层上的动画不会被画出来（?debug 录屏里动画状态、样式值都正常，画面上摘要却直到结束才冒出来）。
+        // 这样的条目改用主线程逐帧写 opacity/transform（普通重绘，不依赖图层），不加模糊
+        var low = coarse && el.getBoundingClientRect().bottom > innerHeight - 8;
+        var a;
+        if (low) {
+          var t0 = performance.now() + base + Math.min(i, 8) * 60, raf = 0, dead = false;
+          el.style.opacity = '0'; el.style.transform = 'translateY(' + dir + 'px)';
+          a = { oncancel: null, onfinish: null, cancel: function () {
+            if (dead) return; dead = true; cancelAnimationFrame(raf);
+            el.style.opacity = ''; el.style.transform = ''; if (this.oncancel) this.oncancel();
+          } };
+          (function frame(now) {
+            if (dead) return;
+            var t = Math.min(1, Math.max(0, (now - t0) / 900)), e = 1 - Math.pow(1 - t, 4);
+            el.style.opacity = String(e); el.style.transform = 'translateY(' + (dir * (1 - e)).toFixed(2) + 'px)';
+            if (t < 1) { raf = requestAnimationFrame(frame); return; }
+            dead = true; el.style.opacity = ''; el.style.transform = ''; if (a.onfinish) a.onfinish();
+          })(performance.now());
+        } else {
+          var from = { opacity: 0, transform: 'translateY(' + dir + 'px)' }, to = { opacity: 1, transform: 'none' };
+          if (blur) { from.filter = 'blur(6px)'; to.filter = 'none'; }
+          a = el.animate([from, to], { duration: 900, delay: base + Math.min(i, 8) * 60, easing: easeOut, fill: 'backwards' });
+        }
         el.__rv = a;
         var end = function () { if (el.__rv !== a) return; el.__rv = null; el.style.transition = ''; el.classList.add('done'); };
         a.onfinish = end; a.oncancel = end;
