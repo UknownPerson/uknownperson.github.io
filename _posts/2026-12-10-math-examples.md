@@ -117,4 +117,4 @@ $$
 
 ---
 
-转载自 freopen 的《[Markdown 数学公式完整示例](https://freopen.uno/posts/math-examples)》，作者 freopen，原文采用 CC BY-NC-SA 4.0 许可（见[原站关于页](https://freopen.uno/about)），本文按同一协议转载。唯一改动：本站的写法是 `$$...$$`，所以行内公式的单个 `$` 改成了 `$$`。
+转载自 freopen 的《[Markdown 数学公式完整示例](https://freopen.uno/posts/math-examples)》，原文采用 CC BY-NC-SA 4.0 许可，本文已作修改。
