@@ -1194,7 +1194,10 @@
         el.style.transition = 'none';
         el.classList.add('in');
         var from = { opacity: 0, transform: 'translateY(' + dir + 'px)' }, to = { opacity: 1, transform: 'none' };
-        if (blur) { from.filter = 'blur(6px)'; to.filter = 'none'; }
+        // iPhone Safari：模糊要单独的滤镜图层，伸进底栏后面的那一截不会被画出来（日期、标题有动画，底下的摘要要等动画结束才冒出来）：
+        // 触屏上下沿落进底栏范围的条目只淡入上移，不加模糊
+        var low = coarse && el.getBoundingClientRect().bottom > innerHeight - 130;
+        if (blur && !low) { from.filter = 'blur(6px)'; to.filter = 'none'; }
         var a = el.animate([from, to], { duration: 900, delay: base + Math.min(i, 8) * 60, easing: easeOut, fill: 'backwards' });
         el.__rv = a;
         var end = function () { if (el.__rv !== a) return; el.__rv = null; el.style.transition = ''; el.classList.add('done'); };
