@@ -1466,7 +1466,7 @@
       if (letters.length < 2 || !word) return null;
       var r = word.getBoundingClientRect();
       var hb = headerBottom();
-      if (!r.width || r.bottom <= hb + 2 || r.top >= innerHeight - 2) return null;
+      if (!r.width || r.bottom <= hb + 2 || r.top >= (window.__fold ? __fold() : innerHeight) - 2) return null;
       var f = parseFloat(getComputedStyle(letters[0]).fontSize);
       var xs = Array.prototype.map.call(letters, function (el) { return el.getBoundingClientRect().left; });
       // 每个字母能露出来的右边界：槽会把超出的部分裁掉（k 的斜腿比它的字宽长，伸进 n 的位置，在大字里被槽裁平）
@@ -1620,7 +1620,7 @@
       return list;
     }
     function docTop(el) { return el.getBoundingClientRect().top + scrollY; }
-    function onScreen(r) { return r.width > 0 && r.bottom > headerBottom() + 2 && r.top < innerHeight - 2; } // 露出一部分就飞（替身在顶栏下面，被挡住的那截照样挡着）
+    function onScreen(r) { return r.width > 0 && r.bottom > headerBottom() + 2 && r.top < (window.__fold ? __fold() : innerHeight) - 2; } // 露出一部分就飞（替身在顶栏下面，被挡住的那截照样挡着）
     function ghost(el, r) {
       var c = el.cloneNode(true), cs = getComputedStyle(el);
       c.removeAttribute('id');

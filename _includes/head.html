@@ -30,11 +30,15 @@
     function depth(path) { return path === '/' ? 0 : path === '/posts/' ? 1 : /^\/posts\/\d{4}\//.test(path) ? 2 : -1; }
     // 只要还有一部分露在顶栏下方、屏幕之内就参与衔接（用户要求）。标题、日期、摘要的过渡层在顶栏下面（transitions.css），
     // 被顶栏挡住的那截飞的时候也照样被挡着，不会从顶栏后面冒出来
+    // 屏幕底边：触屏（iPhone Safari）的悬浮底栏盖着页面底部，innerHeight 不含那一截，但那里的内容看得见（透过底栏）。
+    // “露出一部分就飞”的判断把底边放到 innerHeight 之下 120px，否则落在底栏后面的摘要不会飞，只会淡入淡出
+    function fold() { return innerHeight + (window.matchMedia && matchMedia('(pointer: coarse)').matches ? 120 : 0); }
+    window.__fold = fold;
     function inView(el) {
       if (!el) return null;
       var r = el.getBoundingClientRect(), header = document.querySelector('.site-header');
       var top = header ? header.getBoundingClientRect().bottom : 0;
-      return r.width && r.bottom > top + 2 && r.top < innerHeight - 2 ? el : null;
+      return r.width && r.bottom > top + 2 && r.top < fold() - 2 ? el : null;
     }
     // 首页大字标：只要还有一部分露在顶栏下方、屏幕之内就飞（用户要求）。被顶栏盖住的比例记在 heroCut，
     // 飞行时把那截裁掉（transitions.css 的 brand-cut），不会从顶栏后面突然冒出来
@@ -43,7 +47,7 @@
       if (!el) return null;
       var r = el.getBoundingClientRect(), header = document.querySelector('.site-header');
       var top = header ? header.getBoundingClientRect().bottom : 0;
-      if (!r.width || !r.height || r.bottom <= top + 2 || r.top >= innerHeight - 2) return null;
+      if (!r.width || !r.height || r.bottom <= top + 2 || r.top >= fold() - 2) return null;
       heroCut = Math.max(0, (top - r.top) / r.height);
       return el;
     }
