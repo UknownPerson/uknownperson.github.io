@@ -1892,6 +1892,7 @@
         ghosts.forEach(function (g) { if (g.key && g.key.indexOf('|') > 0) clipEl.appendChild(g.el); });
         anims.push(clipEl.animate([{ clipPath: 'inset(' + clipY.y0.toFixed(2) + 'px 0 0 0)' }, { clipPath: 'inset(' + clipY.y1.toFixed(2) + 'px 0 0 0)' }], opts));
       }
+      else ghosts.forEach(function (g) { if (g.el.parentNode !== document.body) document.body.appendChild(g.el); }); // 新的去处没有裁切：从旧容器里接出来，旧容器随后会被撤掉
       return { anims: anims, ghosts: ghosts, hidden: hidden, plan: plan.sort(), clipEl: clipEl };
     }
 
