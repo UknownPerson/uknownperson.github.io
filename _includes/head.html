@@ -82,6 +82,7 @@
         name(inView(q('.article-header h1')), 'post-title', reveal);
         name(inView(q('.article-meta time')), 'post-date', reveal);
         name(inView(q('.article-meta .read-min')), 'post-min', reveal);
+        name(inView(q('.article-meta .rm-dot')), 'post-dot', reveal);
         name(inView(q('.article-lead')), 'post-desc', reveal);
       } else if (here >= 0 && here < 2 && there === 2) {
         var rows = document.querySelectorAll('.post-row');
@@ -89,7 +90,8 @@
           if (!rows[i].closest('[inert]') && pathOf(rows[i].href) === other) {
             name(inView(rows[i].querySelector('.post-title')), 'post-title', reveal);
             name(inView(rows[i].querySelector('time')), 'post-date', reveal);
-            name(inView(rows[i].querySelector('.read-min')), 'post-min', reveal); // 列表“· 4 分钟” ⇄ 文章页“约 4 分钟读完”
+            name(inView(rows[i].querySelector('.read-min')), 'post-min', reveal);
+            name(inView(rows[i].querySelector('.rm-dot')), 'post-dot', reveal); // 日期和分钟之间的点也飞 // 列表“· 4 分钟” ⇄ 文章页“约 4 分钟读完”
             name(inView(rows[i].querySelector('.post-desc')), 'post-desc', reveal);
             break;
           }

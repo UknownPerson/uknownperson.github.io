@@ -18,7 +18,7 @@
    旧/新页面 < 文章标题、日期、摘要 < 顶栏 < 飞行中的字标 < 导航下划线 < 明暗按钮。
    字标飞进顶栏时在顶栏上面，不会被顶栏的底色盖住；标题等只要露出一部分就飞，在顶栏下面，被顶栏挡住的那截飞的时候也挡着 */
 ::view-transition-group(root) { z-index: 0; }
-::view-transition-group(post-title), ::view-transition-group(post-date), ::view-transition-group(post-desc), ::view-transition-group(post-min) { z-index: 1; }
+::view-transition-group(post-title), ::view-transition-group(post-date), ::view-transition-group(post-desc), ::view-transition-group(post-min), ::view-transition-group(post-dot) { z-index: 1; }
 ::view-transition-group(site-header) { z-index: 2; }
 ::view-transition-group(brand) { z-index: 3; }
 ::view-transition-group(nav-ink) { z-index: 4; }
@@ -201,5 +201,5 @@ radial-gradient(circle at calc(var(--tx) - var(--r) * 0.06) calc(var(--ty) + var
 .theme-switching :is(.site-header, main, .site-footer) *::after { transition: none !important; }
 
 /* 阅读分钟数：列表“· 4 分钟” ⇄ 文章页“约 4 分钟读完”。和日期一样移动、按原尺寸交叉淡化（等宽字体里“· ”和“约 ”一样宽，“4 分钟”两头基本重合） */
-::view-transition-group(post-min) { animation-duration: 440ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-::view-transition-old(post-min), ::view-transition-new(post-min) { width: auto; height: auto; animation-duration: 300ms; animation-timing-function: ease-in-out; }
+::view-transition-group(post-min), ::view-transition-group(post-dot) { animation-duration: 440ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-old(post-min), ::view-transition-new(post-min), ::view-transition-old(post-dot), ::view-transition-new(post-dot) { width: auto; height: auto; animation-duration: 300ms; animation-timing-function: ease-in-out; }

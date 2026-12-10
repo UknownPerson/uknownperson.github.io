@@ -12,7 +12,7 @@ layout: default
     {% if page.description %}<p class="article-lead" data-reveal>{{ page.description | strip_html | escape }}</p>{% endif %}
     <p class="article-meta" data-reveal>
       <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%Y.%m.%d' }}</time>
-      <span aria-hidden="true">·</span>
+      <span class="rm-dot" aria-hidden="true">·</span>
       <span class="read-min">约 <span class="rm-core">{{ minutes }} 分钟</span>读完</span>
     </p>
   </header>

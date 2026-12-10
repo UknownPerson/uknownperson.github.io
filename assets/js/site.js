@@ -1552,7 +1552,7 @@
       var list = [], label = v.querySelector('.section-head .label, .year-group .label');
       if (v.getAttribute('data-view') === 'article') {
         var k0 = v.getAttribute('data-path');
-        [['title', '.article-header h1'], ['date', '.article-meta time'], ['min', '.article-meta .read-min'], ['desc', '.article-lead']].forEach(function (p) {
+        [['title', '.article-header h1'], ['date', '.article-meta time'], ['min', '.article-meta .read-min'], ['dot', '.article-meta .rm-dot'], ['desc', '.article-lead']].forEach(function (p) {
           var el = v.querySelector(p[1]);
           if (el) list.push({ key: k0 + '|' + p[0], el: el });
         });
@@ -1561,7 +1561,7 @@
       if (label) list.push({ key: 'label', el: label });
       v.querySelectorAll('.post-row').forEach(function (row) {
         var k = row.pathname;
-        [['title', '.post-title'], ['date', 'time'], ['min', '.read-min'], ['desc', '.post-desc']].forEach(function (p) {
+        [['title', '.post-title'], ['date', 'time'], ['min', '.read-min'], ['dot', '.rm-dot'], ['desc', '.post-desc']].forEach(function (p) {
           var el = row.querySelector(p[1]);
           if (el) list.push({ key: k + '|' + p[0], el: el });
         });
@@ -1684,10 +1684,12 @@
         if (isMin) {
           // 分钟数：两头各一个替身，按“4 分钟”这段（.rm-core）对齐着一起飞，所以“4 分钟”看起来是同一段字在移动；
           // 旧的那份（“·”）淡出，新的那份（“约”“读完”）淡入，落地就是真元素
+          // 列表里的“·”在分钟数里面，它自己作为共享元素（dot）单独飞，分钟数的替身里藏起来，不重复
+          var noDot = function (c) { var d = c.querySelector('.rm-dot'); if (d) d.style.visibility = 'hidden'; return c; };
           var coreOf = function (el) { var c = el.querySelector('.rm-core'); return c ? c.getBoundingClientRect().left - el.getBoundingClientRect().left : 0; };
           var cb = coreOf(b), mlist = olds.slice(), mLanded = false;
           if (!olds.length) {
-            mlist.push({ el: ghost(s.el, s.rect), src: s.el, x: s.rect.left, y: s.rect.top, k: 1, op: s.op, f: fa });
+            mlist.push({ el: noDot(ghost(s.el, s.rect)), src: s.el, x: s.rect.left, y: s.rect.top, k: 1, op: s.op, f: fa });
             hidden.push(s.el);
           }
           var mlead = mlist.slice().sort(function (p, q) { return q.op - p.op; })[0], clead = coreOf(mlead.el);
@@ -1707,7 +1709,7 @@
             ghosts.push(g);
           });
           if (!mLanded) {
-            var gmb = ghost(b, rb);
+            var gmb = noDot(ghost(b, rb));
             var mx0 = enter.op > 0 ? rb.left : mlead.x + clead - cb, my0 = enter.op > 0 ? rb.top + enter.y : mlead.y;
             anims.push(gmb.animate([
               { offset: 0, transform: tf(mx0, my0, 1), opacity: enter.op },

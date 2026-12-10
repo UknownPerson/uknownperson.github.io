@@ -57,7 +57,7 @@ const REAL = () => {
       for (let i = t.search(/\S/); i < t.length && /\S/.test(t[i]); i++) { rg.setStart(node, i); rg.setEnd(node, i + 1); out.flyer.push({ ch: t[i], left: rg.getBoundingClientRect().left, base: b }); }
     }
   }
-  const sel = '.article-header h1, .article-meta time, .article-lead, .post-row .post-title, .post-row time, .post-row .post-desc, .section-head .label, .year-group .label';
+  const sel = '.article-header h1, .article-meta time, .article-meta .read-min, .post-row .read-min, .article-lead, .post-row .post-title, .post-row time, .post-row .post-desc, .section-head .label, .year-group .label';
   cur && cur.querySelectorAll(sel).forEach(e => { const r = R(e); if (r.width) out.texts.push({ text: e.textContent.replace(/\s+/g, ' ').replace(/→/g, '').trim(), left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height }); });
   return out;
 };
@@ -73,7 +73,8 @@ function compare(snap, real) {
   }
   snap.ghosts.forEach(g => {
     const kind = /^\d{2,4}\.\d\d/.test(g.text) ? '日期' : null;
-    let r = real.texts.filter(t => t.text === g.text)[0];
+    // 同样的文字可能有好几处（几篇文章都是“· 4 分钟”）：取离替身最近的那个
+    let r = real.texts.filter(t => t.text === g.text).sort((a, b) => Math.hypot(a.left - g.left, a.top - g.top) - Math.hypot(b.left - g.left, b.top - g.top))[0];
     if (!r && kind) r = real.texts.filter(t => /^\d{2,4}\.\d\d/.test(t.text) && g.text.endsWith(t.text))[0];
     if (!r) return; // 淡出的替身，没有对应的真元素
     const name = kind || (g.text.length > 12 ? g.text.slice(0, 8) + '…' : g.text);
