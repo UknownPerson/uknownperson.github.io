@@ -3,6 +3,7 @@
 {%- endcomment -%}
 {%- if include.short -%}{%- assign date_format = '%m.%d' -%}{%- else -%}{%- assign date_format = '%Y.%m.%d' -%}{%- endif -%}
 {% if include.posts.size > 0 %}
+  <span class="rule" data-shared="toprule" aria-hidden="true"></span>
   <ul class="post-list{% if include.short %} is-short{% endif %}">
     {% for post in include.posts %}
       <li>

@@ -1,5 +1,5 @@
 /* ========== 文章列表（首页最近文章、文章页共用） ========== */
-.post-list { padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.post-list { padding: 0; list-style: none; }
 /* 每行下面的线是一个 .rule 元素（共享元素，文章页头部那条线从这里飞出去/飞回来）：绝对定位贴在行的下沿，占的正是原来 border 的 1px */
 .post-list li { position: relative; padding-bottom: 1px; }
 .rule { display: block; height: 1px; background: var(--line); pointer-events: none; }

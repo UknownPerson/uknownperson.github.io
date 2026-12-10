@@ -1609,10 +1609,11 @@
     function shared(v) {
       // 声明式：模板里写 data-shared="title|date|min|dot|desc|label" 的元素就是共享元素，key = 所属文章的路径 + 种类
       // （label 每个视图只取第一个）。新增共享元素只要在模板里加这个属性，替身、跨页命名、自动检查都会跟着覆盖
-      var list = [], art = v.getAttribute('data-view') === 'article', haveLabel = false;
+      var list = [], art = v.getAttribute('data-view') === 'article', haveLabel = false, haveTop = false;
       v.querySelectorAll('[data-shared]').forEach(function (el) {
         var kind = el.getAttribute('data-shared');
         if (kind === 'label') { if (!haveLabel) { haveLabel = true; list.push({ key: 'label', el: el }); } return; }
+        if (kind === 'toprule') { if (!haveTop && !art) { haveTop = true; list.push({ key: 'toprule', el: el }); } return; } // 列表最上面那条线：首页 ⇄ 文章列表之间飞，每个视图只取第一条
         var row = art ? v : el.closest('.post-row');
         var owner = art ? v.getAttribute('data-path') : row && row.pathname;
         if (owner) list.push({ key: owner + '|' + kind, el: el });
@@ -1734,7 +1735,7 @@
         // 起点：替身里最显眼的那个，或者旧视图的真元素
         var lead = olds.slice().sort(function (p, q) { return q.op - p.op; })[0];
         var ra = lead ? { left: lead.x, top: lead.y } : s.rect, fa = lead ? lead.f * lead.k : num(getComputedStyle(s.el).fontSize, 16);
-        if (/\|rule$/.test(key)) {
+        if (/rule$/.test(key)) {
           // 分隔线：列表里每行下面的线 ⇄ 文章页头部下面的线。两头都是一条 1px 的线，只有位置和宽度不同：
           // 一个替身用 translate + scaleX（只动 transform 和 opacity）从旧位置和宽度移到新的，落地就是真元素
           var tr = function (x, y, sx) { return 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + sx.toFixed(5) + ',1)'; };
