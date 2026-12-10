@@ -12,7 +12,7 @@ const args = process.argv.slice(2);
 const base = args.find(a => /^https?:/.test(a)) || 'http://localhost:4000';
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const STEP = +opt('step', 3);   // 相邻两帧墨迹总量变化上限（%）
-const LO = +opt('lo', 0.97), HI = +opt('hi', 1.06);
+const LO = +opt('lo', 0.97), HI = +opt('hi', 1.03);
 const END_TOL = +opt('end', 12); // 终点帧和落定后真字标的最大像素差（0-255）
 const OUT = opt('out', '');
 const wArg = opt('w', ''), dArg = opt('dpr', '');
@@ -21,6 +21,7 @@ const DPRS = dArg ? [+dArg] : [1, 3];
 const THEMES = ['light', 'dark'];
 const DIRS = opt('dir', 'both') === 'both' ? ['article-home', 'home-article'] : [opt('dir')];
 const FRAME = 1000 / 60;
+const START = +opt('start', .84); // 和 site.js HAND.inA 一致：重影就是在这之前真字标已经可见造成的
 
 async function metrics(page, shots) {
   return page.evaluate(async shots => {
@@ -68,8 +69,9 @@ async function metrics(page, shots) {
       return { x: Math.max(0, Math.floor(l) - 8), y: Math.max(0, Math.floor(t) - 8), width: Math.ceil(rr - l) + 16, height: Math.ceil(b - t) + 16 };
     });
     clip.width = Math.min(clip.width, W - clip.x); clip.height = Math.min(clip.height, H - clip.y);
-    const shots = [], ts = [];
-    for (let t = T * .4; t < T - 1; t += FRAME) { await seek(t); await page.waitForTimeout(40); shots.push((await page.screenshot({ clip })).toString('base64')); ts.push(t); }
+    const shots = [], ts = []; let early = 0;
+    for (let t = T * .4; t < T - 1; t += FRAME) { await seek(t); await page.waitForTimeout(40); shots.push((await page.screenshot({ clip })).toString('base64')); ts.push(t);
+      if (t < T * START - 1) early = Math.max(early, await page.evaluate(() => Math.max(0, ...[document.querySelector('.hero-word'), document.querySelector('.hero-liquid'), document.querySelector('.topbar .brand, .brand')].filter(Boolean).filter(e => getComputedStyle(e).visibility !== 'hidden').map(e => +getComputedStyle(e).opacity)))); }
     await seek(T); await page.waitForTimeout(40);
     shots.push((await page.screenshot({ clip })).toString('base64')); ts.push(T); // 终点帧
     // 放行收尾，落定
@@ -81,14 +83,14 @@ async function metrics(page, shots) {
     const fin = m.mass[m.mass.length - 1];
     let step = 0, lo = 9, hi = 0;
     for (let i = 0; i < m.mass.length - 1; i++) {
-      if (ts[i] < T * .6) continue; // 前面字还在飞，不看
-      if (i > 0 && ts[i - 1] >= T * .6) step = Math.max(step, Math.abs(m.mass[i] - m.mass[i - 1]) / fin * 100);
+      if (ts[i] < T * START) continue; // 交接开始（84%）之前只有替身，不会重影；真字标此时必须是透明的（下面单独量）
+      if (i > 0 && ts[i - 1] >= T * START) step = Math.max(step, Math.abs(m.mass[i] - m.mass[i - 1]) / fin * 100);
       lo = Math.min(lo, m.mass[i] / fin); hi = Math.max(hi, m.mass[i] / fin);
     }
     n++;
-    const fail = step > STEP || lo < LO || hi > HI || m.end > END_TOL;
+    const fail = step > STEP || lo < LO || hi > HI || m.end > END_TOL || early > 0.02;
     if (fail) bad++;
-    console.log(`${fail ? '✗' : '✓'} ${tag} 相邻帧墨迹量最大变化 ${step.toFixed(2)}%，全程墨迹量 ${(lo * 100).toFixed(1)}%–${(hi * 100).toFixed(1)}%，终点帧和落定后最大像素差 ${m.end}`);
+    console.log(`${fail ? '✗' : '✓'} ${tag} 相邻帧墨迹量最大变化 ${step.toFixed(2)}%，全程墨迹量 ${(lo * 100).toFixed(1)}%–${(hi * 100).toFixed(1)}%，终点帧和落定后最大像素差 ${m.end}，交接前真字标最大不透明度 ${early.toFixed(2)}`);
     await ctx.close();
   }
   console.log(`\n${n} 种情形，${bad} 种交接有可见问题`);
