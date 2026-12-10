@@ -2048,6 +2048,24 @@
       if (flyer) anims = anims.concat(flyer.anims, handoff(flyer, to, sp, viewAnim));
       if (dotFly) anims.push(dotFly.anim);
       anims = anims.concat(mo.anims);
+      // 新视图里没有共享飞行的条目（文章列表里排在首页那 6 条之外的）：整个视图淡入时它们会挤成一整块一起出现。
+      // 改成各自从下面轻轻升起，从上到下错开，等飞行的元素差不多到位（约 30% 进度）以后才开始，不抢在它们前面。
+      // 只处理目标页视口内的行（按各自页面的视口算，视口外的由滚动浮现负责）；只用 opacity 和 transform；
+      // 这些动画随 anims 一起，落定时统一撤掉，撤掉后就是静止状态（内容不会因为动画被留在隐藏状态）
+      var extras = 0;
+      if (enter.op === 0 && to.getAttribute('data-view') !== 'article') {
+        var xd = Math.min(600, sp.T * .7);
+        Array.prototype.forEach.call(to.querySelectorAll('.post-list li'), function (li) {
+          var row = li.querySelector('.post-row');
+          if (!row || mo.plan.indexOf(row.pathname + '|title') >= 0) return;
+          if (!onScreen(li.getBoundingClientRect())) return; // 和共享飞行同一条判定线（含触屏底栏）：在目标页视口内的才动
+          var delay = Math.min(sp.T * .3 + Math.min(extras, 8) * 50, sp.T - xd);
+          anims.push(li.animate([{ opacity: 0, transform: 'translateY(' + (14 * -m).toFixed(0) + 'px)' }, { opacity: 1, transform: 'none' }],
+            { duration: xd, delay: delay, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
+          extras++;
+        });
+      }
+      window.__extras = extras; // 自动检查用：这次切换里单独升起的行数
       root.classList.add('scroll-hold'); // 切换途中页面不能滚（见下面 hold）
       fx = { from: from, to: to, views: [to].concat(leaving.map(function (s) { return s.v; })), anims: anims, sTo: sTo, flyer: flyer,
         ghosts: mo.ghosts, hidden: mo.hidden, dotFly: dotFly, sp: sp };
