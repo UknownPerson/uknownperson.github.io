@@ -1,14 +1,14 @@
 ---
 layout: post
-title: "[测试] Markdown 数学公式完整示例"
-description: "转载改编自 freopen 的文章，用来测试公式渲染。"
+title: "Markdown 数学公式完整示例"
+description: "转载改编自 freopen 的文章：行内、块级、矩阵等公式的写法。"
 math: true
 license: CC BY-NC-SA 4.0
 ---
 
-> **转载声明**：本文改编自 freopen 的 [Markdown 数学公式完整示例](https://freopen.uno/posts/math-examples)（2026-06-14）。原站在[关于页面](https://freopen.uno/about)声明：文章内容如无特别说明，均采用 CC BY-NC-SA 4.0 许可。本文同样按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 授权。**已做修改**：说明文字由我重新撰写、有删减，公式沿用原文的示例；原文用单个 `$` 包行内公式，本站的写法是 `$$...$$`，因此示例已相应改写；原文的“自定义宏”一节没有搬。这是一篇测试文章，之后会删除。
+> **转载声明**：本文改编自 freopen 的 [Markdown 数学公式完整示例](https://freopen.uno/posts/math-examples)（2026-06-14）。原站在[关于页面](https://freopen.uno/about)声明：文章内容如无特别说明，均采用 CC BY-NC-SA 4.0 许可。本文同样按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 授权。**已做修改**：说明文字由我重新撰写、有删减，公式沿用原文的示例；原文用单个 `$` 包行内公式，本站的写法是 `$$...$$`，因此示例已相应改写；原文的“自定义宏”一节没有搬。
 
-这篇文章逐项展示常见的数学公式写法，同时用来检查本站的公式渲染。
+这篇文章逐项展示常见的数学公式写法。
 
 ## 行内公式
 
