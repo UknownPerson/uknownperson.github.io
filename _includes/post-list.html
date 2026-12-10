@@ -3,7 +3,7 @@
 {%- endcomment -%}
 {%- if include.short -%}{%- assign date_format = '%m.%d' -%}{%- else -%}{%- assign date_format = '%Y.%m.%d' -%}{%- endif -%}
 {% if include.posts.size > 0 %}
-  <span class="rule" data-shared="toprule" aria-hidden="true"></span>
+  <span class="rule" data-shared="toprule" data-reveal aria-hidden="true"></span>
   <ul class="post-list{% if include.short %} is-short{% endif %}">
     {% for post in include.posts %}
       <li>
@@ -13,7 +13,7 @@
             <span class="post-title" data-shared="title" data-reveal>{{ post.title | escape }}<span class="post-arrow" aria-hidden="true">→</span></span>
             {% if post.description %}<span class="post-desc" data-shared="desc" data-reveal>{{ post.description | strip_html | escape }}</span>{% endif %}
           </span>
-          <span class="rule" data-shared="rule" aria-hidden="true"></span>
+          <span class="rule" data-shared="rule" data-reveal aria-hidden="true"></span>
         </a>
       </li>
     {% endfor %}

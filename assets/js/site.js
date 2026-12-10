@@ -1188,19 +1188,30 @@
       var blur = !opts.noBlur && !root.classList.contains('lite');
       var base = opts.base || 0;
       if (!easeOut) easeOut = getComputedStyle(root).getPropertyValue('--ease-out').trim() || 'cubic-bezier(.2,.8,.2,1)';
+      // 错开的顺序按“行”算：文章列表里一行拆成日期、标题、摘要、线几个浮现单元，按单元个数排会很快排满上限，后面的行就同时开始；
+      // 所以同一行的单元只错开一点点，每换一行才错开一档
+      var ord = [], rn = -1, lastRow = null, rp = 0;
+      list.forEach(function (el) {
+        var row = el.closest ? el.closest('li') : null;
+        if (row && row === lastRow) rp++; else { rn++; rp = 0; lastRow = row; }
+        ord.push({ n: rn, p: rp });
+      });
       list.forEach(function (el, i) {
-        el.style.setProperty('--i', Math.min(i, 8));
+        var di = Math.min(ord[i].n, 10) * 60 + Math.min(ord[i].p, 3) * 15;
+        el.style.setProperty('--i', Math.min(ord[i].n, 8));
         if (!el.animate) { settle(el); el.classList.add('in'); return; }
         el.style.transition = 'none';
         el.classList.add('in');
         var from = { opacity: 0, transform: 'translateY(' + dir + 'px)' }, to = { opacity: 1, transform: 'none' };
-        if (blur) { from.filter = 'blur(6px)'; to.filter = 'none'; }
-        var a = el.animate([from, to], { duration: 900, delay: base + Math.min(i, 8) * 60, easing: easeOut, fill: 'backwards' });
+        var thin = el.classList.contains('rule'); // 分隔线只淡入：1px 的线不需要模糊和位移
+        if (thin) from = { opacity: 0 };
+        else if (blur) { from.filter = 'blur(6px)'; to.filter = 'none'; }
+        var a = el.animate([from, to], { duration: thin ? 700 : 900, delay: base + di, easing: easeOut, fill: 'backwards' });
         el.__rv = a;
         var end = function () { if (el.__rv !== a) return; el.__rv = null; el.style.transition = ''; el.classList.add('done'); };
         a.onfinish = end; a.oncancel = end;
         // 兜底：动画没按时结束（Safari 没跑完或没画）就强制取消，回到最终样式，不会停在半透明
-        setTimeout(function () { if (el.__rv === a) { a.cancel(); } }, base + Math.min(i, 8) * 60 + 1500);
+        setTimeout(function () { if (el.__rv === a) { a.cancel(); } }, base + di + 1500);
       });
       if (window.__dbg) dbgReveal(list);
     }
@@ -1243,6 +1254,10 @@
         });
       });
       list.sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; });
+      // 没在显示的视图（首页 / 文章列表放在同一页里，另一个带 inert）里的单元：直接标成已浮现，不参与错开。
+      // 否则它们先把错开的档位占满，真正显示的这一页所有行都排在最后一档，同时开始、同时模糊
+      var hiddenOnes = list.filter(function (el) { return el.closest && el.closest('.view[inert]'); });
+      if (hiddenOnes.length) { hiddenOnes.forEach(function (el) { observer.unobserve(el); showNow(el); }); list = list.filter(function (el) { return hiddenOnes.indexOf(el) < 0; }); }
       // 整页切换（跨文档过渡）进行中：靠前的几个（标题、摘要、日期）照常无模糊地浮现，其余的等过渡播完再浮现，
       // 这样它们能带模糊（iPhone Safari 在过渡中合成模糊图层会画出品红线，所以过渡期间不能模糊；过渡结束后就没这个问题了）
       if (vt && vt.finished && root.classList.contains('nav-enter')) {
