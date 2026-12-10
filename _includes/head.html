@@ -88,6 +88,7 @@
           if (!rows[i].closest('[inert]') && pathOf(rows[i].href) === other) {
             name(inView(rows[i].querySelector('.post-title')), 'post-title', reveal);
             name(inView(rows[i].querySelector('time')), 'post-date', reveal);
+            if (inView(rows[i].querySelector('time'))) name(inView(rows[i].querySelector('.read-min')), 'post-min', reveal); // 只在列表里有：日期飞走时收拢淡出，飞回来时从日期旁展开
             name(inView(rows[i].querySelector('.post-desc')), 'post-desc', reveal);
             break;
           }

@@ -1561,7 +1561,7 @@
       if (label) list.push({ key: 'label', el: label });
       v.querySelectorAll('.post-row').forEach(function (row) {
         var k = row.pathname;
-        [['title', '.post-title'], ['date', 'time'], ['desc', '.post-desc']].forEach(function (p) {
+        [['title', '.post-title'], ['date', 'time'], ['min', '.read-min'], ['desc', '.post-desc']].forEach(function (p) {
           var el = row.querySelector(p[1]);
           if (el) list.push({ key: k + '|' + p[0], el: el });
         });
@@ -1656,6 +1656,18 @@
         // 两头文字不一样的（最近文章 ⇄ 2026）不飞，新位置不在屏幕上的也不飞：跟着各自的视图淡出、浮现。日期例外（datePart）
         var wa = words(ref), wb = b && words(b), part = b ? datePart(key, wa, wb) : null;
         var fly = b && (wa === wb || part) && onScreen(rb);
+        if (!fly && !b && !olds.length && /\|min$/.test(key) && s.el && plan.indexOf(key.replace(/\|min$/, '|date')) >= 0) {
+          // 列表里日期后面的“· N 分钟”：文章页没有它，日期飞走时它朝日期的方向收拢并淡出（替身，旧视图自己淡得太快）
+          var gm = ghost(s.el, s.rect), x1 = s.rect.left - 10;
+          anims.push(gm.animate([
+            { offset: 0, transform: tf(s.rect.left, s.rect.top, 1), opacity: s.op },
+            { offset: .6, opacity: 0 },
+            { offset: 1, transform: tf(x1, s.rect.top, 1), opacity: 0 }
+          ], opts));
+          ghosts.push({ el: gm, src: s.el, key: key }); // 带 key：途中改主意时从它此刻的样子接着走，不会凭空消失
+          hidden.push(s.el);
+          return;
+        }
         if (!fly) {
           // 途中已经在飞、这次不飞了：在原地跟着旧视图淡出、轻轻离开
           olds.forEach(function (g) {
@@ -1669,7 +1681,7 @@
           });
           return;
         }
-        plan.push(key);
+        if (!/\|min$/.test(key)) plan.push(key); // 分钟数跟着日期走，不单独算作一次选择（途中掉头时它从替身接着回来，静止时从日期旁展开，落定一样）
         var host = b.closest('[data-reveal]');
         if (host && !host.classList.contains('in')) {
           // 替身会替它浮现：先让真元素到位再量落点。浮现前的元素带着偏移（约 14px），在偏移状态下量会让替身落在偏掉的位置，落定时瞬移
@@ -1753,6 +1765,16 @@
         }
         hidden.push(b);
         olds.forEach(function (g) { hidden.push(g.src); });
+      });
+      // 回到列表：日期飞回来的同时，它后面的“· N 分钟”从日期旁淡入、向右展开
+      plan.forEach(function (key) {
+        if (!/\|date$/.test(key)) return;
+        var mk = key.replace(/\|date$/, '|min');
+        if (byKey[mk] && !srcs[mk]) anims.push(byKey[mk].animate([
+          { offset: 0, opacity: 0, transform: 'translateX(-10px)' },
+          { offset: .45, opacity: 0, transform: 'translateX(-10px)', easing: 'cubic-bezier(.25, .6, .35, 1)' },
+          { offset: 1, opacity: 1, transform: 'none' }
+        ], opts));
       });
       hidden.forEach(function (el) { el.classList.add('morph-src'); });
       return { anims: anims, ghosts: ghosts, hidden: hidden, plan: plan.sort() };
