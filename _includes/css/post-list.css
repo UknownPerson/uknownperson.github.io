@@ -19,6 +19,9 @@
   pointer-events: none;
 }
 .post-list li:focus-within::after { transform: scaleX(1); }
+/* 离开的视图里，悬停/聚焦的那条强调色线不要再慢慢收回：点开文章时指针下的那行失去悬停，线在原处收缩约 0.6 秒，
+   会在转场的画面里留下一小段橙线（旧视图淡出、替身接管之后它还看得见）。直接收掉 */
+.view.is-leaving .post-list li::after, .view[inert] .post-list li::after { transition: none; transform: scaleX(0); }
 /* 悬停时整行从左铺上一层浅底色，左右各出血一点，不贴着文字边 */
 .post-list li::before {
   content: "";

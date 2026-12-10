@@ -25,6 +25,7 @@ if [ "$MODE" = fast ]; then
   add continuity "STRIDE=5 POINTS=0.4 node scripts/check-continuity.js"
   add shared-page "QUICK=1 STRIDE=3 node scripts/check-shared.js --dprs=3 --mode=page"
   add shared-doc  "node scripts/check-shared.js --dprs=1,3 --mode=doc"
+  add hover-open  "node scripts/check-hover-open.js"
 else
   for w in 390 820 1280; do
     add final-$w   "node scripts/check-final-frame.js --w=$w"
@@ -35,6 +36,8 @@ else
   add shared-page-1 "node scripts/check-shared.js --dprs=1 --mode=page"
   add shared-page-3 "node scripts/check-shared.js --dprs=3 --mode=page"
   add shared-doc    "node scripts/check-shared.js --dprs=1,3 --mode=doc"
+  add hover-open  "node scripts/check-hover-open.js"
+  add hover-open    "node scripts/check-hover-open.js"
   for i in 0 1 2; do
     add interrupt-$i  "SHARD=$i/3 node scripts/check-interrupt.js"
     add continuity-$i "SHARD=$i/3 node scripts/check-continuity.js"
