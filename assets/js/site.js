@@ -1982,7 +1982,7 @@
       var oldDot = null;
       if (old && old.dotFly) { var dm = matOf(old.dotFly.el); var pr = old.dotFly.anim.effect.getComputedTiming().progress; oldDot = { x: dm.e, y: dm.f, sx: dm.a, sy: dm.d, p: pr == null ? null : old.dotFly.toHome ? pr : 1 - pr }; }
       var heroFrom = !oldFly && isHome(from) && fromOp > .01 ? heroBox(from) : null;
-      var srcs = {};
+      var srcs = {}, fromAbove = false;
       (old ? old.ghosts : []).forEach(function (g) {
         if (!g.key) return;
         var mm = matOf(g.el);
@@ -1997,7 +1997,7 @@
       shared(from).forEach(function (it) {
         if (srcs[it.key]) return;
         var r = it.el.getBoundingClientRect();
-        if (near(r)) srcs[it.key] = { el: it.el, rect: r, op: fromOp, ghosts: [] };
+        if (near(r)) { srcs[it.key] = { el: it.el, rect: r, op: fromOp, ghosts: [] }; if (r.top < headerBottom()) fromAbove = true; }
       });
 
       // 2. 撤掉上一次的动画（替身元素先留着，下面接着用），把页面排成新视图
@@ -2086,6 +2086,13 @@
       // 只处理目标页视口内的行（按各自页面的视口算，视口外的由滚动浮现负责）；只用 opacity 和 transform；
       // 这些动画随 anims 一起，落定时统一撤掉，撤掉后就是静止状态（内容不会因为动画被留在隐藏状态）
       var extras = 0;
+      // 有条目从上方（源页视口顶栏以上）飞进来时，目标页本来就在那里的标题区元素（大标题、年份小标题、“最近文章”标题行）晚一点淡入，
+      // 等飞行基本到位（约 45% 进度）再出现，免得和飞入的条目叠在一起；只用透明度，动画随 anims 统一撤掉，之后就是静止状态
+      if (fromAbove && enter.op === 0) {
+        Array.prototype.forEach.call(to.querySelectorAll('.archive-head, .year-group > .label, .section-head'), function (el) {
+          anims.push(el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: sp.T * .4, delay: sp.T * .45, easing: 'ease-out', fill: 'backwards' }));
+        });
+      }
       if (enter.op === 0 && to.getAttribute('data-view') !== 'article') {
         var xd = Math.min(600, sp.T * .7);
         Array.prototype.forEach.call(to.querySelectorAll('.post-list li'), function (li) {
