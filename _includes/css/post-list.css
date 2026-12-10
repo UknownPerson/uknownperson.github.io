@@ -32,7 +32,7 @@
 
 .post-row {
   display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
+  grid-template-columns: 11rem minmax(0, 1fr);
   align-items: baseline;
   gap: 0.35rem 1.5rem;
   padding: 1.5rem 0;
@@ -40,8 +40,9 @@
   transition: transform 200ms var(--ease);
 }
 .post-row:active { transform: translateY(1px) scale(.995); }
-.is-short .post-row { grid-template-columns: 4rem minmax(0, 1fr); }
+.is-short .post-row { grid-template-columns: 7.5rem minmax(0, 1fr); }
 .post-row time { color: var(--muted); font: 0.8125rem/1.6 var(--mono); }
+.post-row time { white-space: nowrap; }
 .post-main { display: grid; gap: 0.35rem; }
 /* 日期、标题、摘要的框紧贴文字（不撑满整列）：切换页面时它们会飞到文章页的对应位置，框和文字一致才不会错位 */
 .post-row time, .post-title, .post-desc { justify-self: start; }

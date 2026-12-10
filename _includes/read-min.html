@@ -1,0 +1,13 @@
+{%- comment -%}
+  参数：text 文章正文。输出预计阅读分钟数（向上取整，至少 1）。
+  中文按每分钟 350 字；英文按每分钟 200 词。平均“词”长超过 8 个字符的当作中文（中文没有空格，一段很长）。
+{%- endcomment -%}
+{%- assign plain = include.text | strip_html | strip_newlines -%}
+{%- assign nsp = plain | remove: ' ' -%}
+{%- assign chars = nsp | size -%}
+{%- assign words = plain | split: ' ' | size -%}
+{%- if words < 1 %}{% assign words = 1 %}{% endif -%}
+{%- assign avg = chars | divided_by: words -%}
+{%- if avg > 8 -%}{%- assign minutes = chars | divided_by: 350.0 | ceil -%}{%- else -%}{%- assign minutes = words | divided_by: 200.0 | ceil -%}{%- endif -%}
+{%- if minutes < 1 -%}{%- assign minutes = 1 -%}{%- endif -%}
+{{- minutes -}}
