@@ -1898,14 +1898,17 @@
       ghosts.forEach(function (g) { if (g.key) g.el.setAttribute('data-k', g.key); }); // 自动检查按 key 认替身（几篇文章的分钟数、“·”文字一样）
       hidden.forEach(function (el) { el.classList.add('morph-src'); });
       // 文章条目的替身放进一个裁切容器：只显示在目标列表第一根线的下沿以下（从上方飞来的条目不会盖到大标题、标题区上）。
-      // 裁切线和第一根线的替身走同样的起点、终点和曲线，所以始终贴着那根线；落定时容器连同替身一起撤掉
+      // 落定时容器连同替身一起撤掉
       var clipEl = null;
       if (clipY) {
         clipEl = document.createElement('div');
         clipEl.className = 'morph-clip';
         document.body.appendChild(clipEl);
         ghosts.forEach(function (g) { if (g.key && g.key.indexOf('|') > 0) clipEl.appendChild(g.el); });
-        anims.push(clipEl.animate([{ clipPath: 'inset(' + clipY.y0.toFixed(2) + 'px 0 0 0)' }, { clipPath: 'inset(' + clipY.y1.toFixed(2) + 'px 0 0 0)' }], opts));
+        // 裁切线很快（前 25% 进度）扫到目标第一根线最终的下沿，之后不动：第一根线的替身在途中还没到位，
+        // 跟着它的话条目会盖到还在原位的大标题上；贴着最终位置，线上面（标题区）始终不显示条目
+        anims.push(clipEl.animate([{ offset: 0, clipPath: 'inset(' + clipY.y0.toFixed(2) + 'px 0 0 0)' }, { offset: .25, clipPath: 'inset(' + clipY.y1.toFixed(2) + 'px 0 0 0)' },
+          { offset: 1, clipPath: 'inset(' + clipY.y1.toFixed(2) + 'px 0 0 0)' }], opts));
       }
       else ghosts.forEach(function (g) { if (g.el.parentNode !== document.body) document.body.appendChild(g.el); }); // 新的去处没有裁切：从旧容器里接出来，旧容器随后会被撤掉
       return { anims: anims, ghosts: ghosts, hidden: hidden, plan: plan.sort(), clipEl: clipEl };
