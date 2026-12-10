@@ -4,7 +4,7 @@ sitemap: false
 ---
 <?xml version="1.0" encoding="utf-8"?>
 {%- comment -%}
-  自己写的 Atom 订阅源。jekyll-feed 发现已有 feed.xml 就不再生成，
+  自己写的 Atom 订阅源（作者只写在每篇文章条目里，订阅源级不写，避免阅读器把同一个 ukn 显示两遍）。jekyll-feed 发现已有 feed.xml 就不再生成，
   这里多了 <icon> 和 <logo>，阅读器能显示站点图标。
 {%- endcomment -%}
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="{{ site.lang }}">
@@ -17,7 +17,6 @@ sitemap: false
   <subtitle>{{ site.description | xml_escape }}</subtitle>
   <icon>{{ site.feed.icon | absolute_url }}</icon>
   <logo>{{ site.feed.logo | absolute_url }}</logo>
-  <author><name>{{ site.author.name | xml_escape }}</name></author>
   <rights>文章采用 CC BY-NC-SA 4.0 许可协议</rights>
   {%- for post in site.posts limit: 20 %}
   <entry>
