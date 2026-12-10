@@ -12,6 +12,7 @@
             <span class="post-title" data-shared="title" data-reveal>{{ post.title | escape }}<span class="post-arrow" aria-hidden="true">→</span></span>
             {% if post.description %}<span class="post-desc" data-shared="desc" data-reveal>{{ post.description | strip_html | escape }}</span>{% endif %}
           </span>
+          <span class="rule" data-shared="rule" aria-hidden="true"></span>
         </a>
       </li>
     {% endfor %}

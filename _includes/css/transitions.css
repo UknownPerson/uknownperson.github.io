@@ -18,7 +18,7 @@
    旧/新页面 < 文章标题、日期、摘要 < 顶栏 < 飞行中的字标 < 导航下划线 < 明暗按钮。
    字标飞进顶栏时在顶栏上面，不会被顶栏的底色盖住；标题等只要露出一部分就飞，在顶栏下面，被顶栏挡住的那截飞的时候也挡着 */
 ::view-transition-group(root) { z-index: 0; }
-::view-transition-group(post-title), ::view-transition-group(post-date), ::view-transition-group(post-desc), ::view-transition-group(post-min), ::view-transition-group(post-dot) { z-index: 1; }
+::view-transition-group(post-title), ::view-transition-group(post-date), ::view-transition-group(post-desc), ::view-transition-group(post-min), ::view-transition-group(post-dot), ::view-transition-group(post-rule) { z-index: 1; }
 ::view-transition-group(site-header) { z-index: 2; }
 ::view-transition-group(brand) { z-index: 3; }
 ::view-transition-group(nav-ink) { z-index: 4; }
@@ -55,7 +55,8 @@
    两头的文字左上角始终对齐，不会错位 */
 ::view-transition-group(post-title),
 ::view-transition-group(post-date),
-::view-transition-group(post-desc) { animation-duration: 440ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-group(post-desc),
+::view-transition-group(post-rule) { animation-duration: 440ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
 ::view-transition-old(post-title), ::view-transition-new(post-title),
 ::view-transition-old(post-date), ::view-transition-new(post-date),
 ::view-transition-old(post-desc), ::view-transition-new(post-desc) { animation-duration: 300ms; animation-timing-function: ease-in-out; }

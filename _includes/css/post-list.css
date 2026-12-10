@@ -1,11 +1,14 @@
 /* ========== 文章列表（首页最近文章、文章页共用） ========== */
 .post-list { padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.post-list li { position: relative; border-bottom: 1px solid var(--line); }
+/* 每行下面的线是一个 .rule 元素（共享元素，文章页头部那条线从这里飞出去/飞回来）：绝对定位贴在行的下沿，占的正是原来 border 的 1px */
+.post-list li { position: relative; padding-bottom: 1px; }
+.rule { display: block; height: 1px; background: var(--line); pointer-events: none; }
+.post-row .rule { position: absolute; left: 0; right: 0; top: 100%; }
 /* 悬停或键盘聚焦时，底线从左扫过 */
 .post-list li::after {
   content: "";
   position: absolute;
-  inset: auto 0 -1px;
+  inset: auto 0 0;
   height: 1px;
   background: var(--accent);
   transform: scaleX(0);
@@ -31,6 +34,7 @@
 .post-list { isolation: isolate; }
 
 .post-row {
+  position: relative;
   display: grid;
   grid-template-columns: 11rem minmax(0, 1fr);
   align-items: baseline;

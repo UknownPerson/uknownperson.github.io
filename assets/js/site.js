@@ -1734,6 +1734,31 @@
         // 起点：替身里最显眼的那个，或者旧视图的真元素
         var lead = olds.slice().sort(function (p, q) { return q.op - p.op; })[0];
         var ra = lead ? { left: lead.x, top: lead.y } : s.rect, fa = lead ? lead.f * lead.k : num(getComputedStyle(s.el).fontSize, 16);
+        if (/\|rule$/.test(key)) {
+          // 分隔线：列表里每行下面的线 ⇄ 文章页头部下面的线。两头都是一条 1px 的线，只有位置和宽度不同：
+          // 一个替身用 translate + scaleX（只动 transform 和 opacity）从旧位置和宽度移到新的，落地就是真元素
+          var tr = function (x, y, sx) { return 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + sx.toFixed(5) + ',1)'; };
+          var rl = olds.slice();
+          if (!rl.length) { rl.push({ el: ghost(s.el, s.rect), src: s.el, x: s.rect.left, y: s.rect.top, k: 1, op: s.op, f: 16 }); hidden.push(s.el); }
+          var rlead = rl.slice().sort(function (p, q) { return q.op - p.op; })[0];
+          rl.forEach(function (g) {
+            var sxT = rb.width / (parseFloat(g.el.style.width) || rb.width); // 替身按创建时的宽度排版，用 scaleX 变宽变窄
+            anims.push(g.el.animate(g === rlead ? [
+              { offset: 0, transform: tr(g.x, g.y, g.k), opacity: g.op },
+              { offset: .3 * (1 - g.op), opacity: g.op },
+              { offset: 1, transform: tr(rb.left, rb.top, sxT), opacity: 1 }
+            ] : [
+              { offset: 0, transform: tr(g.x, g.y, g.k), opacity: g.op },
+              { offset: .55, opacity: 0 },
+              { offset: 1, transform: tr(rb.left, rb.top, sxT), opacity: 0 }
+            ], opts));
+            g.key = key;
+            ghosts.push(g);
+          });
+          hidden.push(b);
+          olds.forEach(function (g) { hidden.push(g.src); });
+          return;
+        }
         if (isMin) {
           // 分钟数：两头各一个替身，按“4 分钟”这段（.rm-core）对齐着一起飞，所以“4 分钟”看起来是同一段字在移动；
           // 旧的那份（“·”）淡出，新的那份（“约”“读完”）淡入，落地就是真元素
