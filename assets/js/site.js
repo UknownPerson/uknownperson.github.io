@@ -1716,7 +1716,7 @@
     // 共有元素：每个 key 的起点是已经在飞的替身（途中），或者旧视图里露在屏幕上的真元素（静止时）
     // srcs[key] = { ghosts: [{ el, src, x, y, k, op, f }], el, rect, op }
     function morphs(to, srcs, enter, opts, m, rise) {
-      var anims = [], ghosts = [], hidden = [], plan = [], clipY = null;
+      var anims = [], ghosts = [], hidden = [], plan = [];
       var byKey = {};
       shared(to).forEach(function (it) { byKey[it.key] = it.el; });
       Object.keys(srcs).forEach(function (key) {
@@ -1761,7 +1761,6 @@
           var clear = function (e) { return getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)'; }, endOp = clear(b) ? 0 : 1; // 最后一条的线是透明的（页脚线收尾）：替身从无到有 / 从有到无
           if (!olds.length && clear(s.el)) rl[0].op = 0;
           var rlead = rl.slice().sort(function (p, q) { return q.op - p.op; })[0];
-          if (key === 'toprule') clipY = { y0: rlead.y + 1, y1: rb.top + rb.height }; // 列表第一根线的下沿：条目的替身只在它下面显示，随线一起移动
           rl.forEach(function (g) {
             var sxT = rb.width / (parseFloat(g.el.style.width) || rb.width); // 替身按创建时的宽度排版，用 scaleX 变宽变窄
             anims.push(g.el.animate(g === rlead ? [
@@ -1897,21 +1896,7 @@
       });
       ghosts.forEach(function (g) { if (g.key) g.el.setAttribute('data-k', g.key); }); // 自动检查按 key 认替身（几篇文章的分钟数、“·”文字一样）
       hidden.forEach(function (el) { el.classList.add('morph-src'); });
-      // 文章条目的替身放进一个裁切容器：只显示在目标列表第一根线的下沿以下（从上方飞来的条目不会盖到大标题、标题区上）。
-      // 落定时容器连同替身一起撤掉
-      var clipEl = null;
-      if (clipY) {
-        clipEl = document.createElement('div');
-        clipEl.className = 'morph-clip';
-        document.body.appendChild(clipEl);
-        ghosts.forEach(function (g) { if (g.key && g.key.indexOf('|') > 0) clipEl.appendChild(g.el); });
-        // 裁切线很快（前 25% 进度）扫到目标第一根线最终的下沿，之后不动：第一根线的替身在途中还没到位，
-        // 跟着它的话条目会盖到还在原位的大标题上；贴着最终位置，线上面（标题区）始终不显示条目
-        anims.push(clipEl.animate([{ offset: 0, clipPath: 'inset(' + clipY.y0.toFixed(2) + 'px 0 0 0)' }, { offset: .25, clipPath: 'inset(' + clipY.y1.toFixed(2) + 'px 0 0 0)' },
-          { offset: 1, clipPath: 'inset(' + clipY.y1.toFixed(2) + 'px 0 0 0)' }], opts));
-      }
-      else ghosts.forEach(function (g) { if (g.el.parentNode !== document.body) document.body.appendChild(g.el); }); // 新的去处没有裁切：从旧容器里接出来，旧容器随后会被撤掉
-      return { anims: anims, ghosts: ghosts, hidden: hidden, plan: plan.sort(), clipEl: clipEl };
+      return { anims: anims, ghosts: ghosts, hidden: hidden, plan: plan.sort() };
     }
 
     // 替身和真字标的交接：替身是 DOM 文字，首页大字是粒子画布里的文字（另一套光栅化，边缘和抗锯齿略有不同），硬换会看到字形微微一变。
@@ -2048,7 +2033,6 @@
 
       // 4. 先量新位置、做好替身，再给视图加位移动画：否则量到的是新视图起始帧（还偏着 18px）的位置，替身落地后差一截
       var mo = morphs(to, srcs, enter, opts, m, rise);
-      if (old && old.clipEl) old.clipEl.remove(); // 旧的裁切容器：里面还要接着飞的替身已经挪进新容器
       var anims = [];
       var hold = bigFrom ? .42 : .2;
       // 旧视图（途中可能有两个）：从此刻的透明度、位置淡出并轻轻离开
@@ -2108,7 +2092,7 @@
       window.__extras = extras; // 自动检查用：这次切换里单独升起的行数
       root.classList.add('scroll-hold'); // 切换途中页面不能滚（见下面 hold）
       fx = { from: from, to: to, views: [to].concat(leaving.map(function (s) { return s.v; })), anims: anims, sTo: sTo, flyer: flyer,
-        ghosts: mo.ghosts, hidden: mo.hidden, dotFly: dotFly, sp: sp, clipEl: mo.clipEl };
+        ghosts: mo.ghosts, hidden: mo.hidden, dotFly: dotFly, sp: sp };
       // 这次切换做了哪些选择（自动检查用来对比“途中改主意”和“播完再点”）
       plan = { from: from.getAttribute('data-path'), to: to.getAttribute('data-path'), forward: forward, toLeft: nav ? nav.classList.contains('to-left') : null,
         fly: flyer ? (oldFly ? 'carry' : 'fly') : 'none', flyTo: flyer ? (homeTo ? 'hero' : 'mark') : null, bigFrom: bigFrom,
@@ -2208,7 +2192,6 @@
         state.anims.forEach(function (a) { a.cancel(); });
         if (state.flyer) state.flyer.el.remove();
         state.ghosts.forEach(function (g) { g.el.remove(); });
-        if (state.clipEl) state.clipEl.remove();
         state.hidden.forEach(function (el) { el.classList.remove('morph-src'); });
       }
       views.forEach(function (v) { v.classList.remove('is-leaving'); });
