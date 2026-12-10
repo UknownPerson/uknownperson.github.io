@@ -1525,6 +1525,13 @@
       for (var i = 0; i <= 12; i++) K.push(f(LAND * i / 12, 1, 1));
       // 落地：压扁、回弹、停稳
       K.push(f(.91, 1.32, .72), f(.955, .92, 1.08), f(1, 1, 1));
+      // 途中改主意：只走剩下的那一段路径。原来从全程起点（大字或顶栏）重走一遍、再用偏移线性掰回来，
+      // 圆点会先缩到一点、又鼓起来再缩小，在字标旁闪一下
+      if (cur && cur.p != null) {
+        var pc = toHome ? Math.min(cur.p, .98) : Math.max(cur.p, .02), c0 = f(pc, 1, 1);
+        if (toHome) { K = [c0].concat(K.filter(function (x) { return x.offset > pc; })); K = K.map(function (x) { return { offset: (x.offset - pc) / (1 - pc), x: x.x, y: x.y, sx: x.sx, sy: x.sy }; }); }
+        else { K = K.filter(function (x) { return x.offset < pc; }).concat([c0]); K = K.map(function (x) { return { offset: x.offset / pc, x: x.x, y: x.y, sx: x.sx, sy: x.sy }; }); }
+      }
       if (!toHome) K = K.map(function (x) { return { offset: +(1 - x.offset).toFixed(4), x: x.x, y: x.y, sx: x.sx, sy: x.sy }; }).reverse();
       var d0 = cur ? { x: cur.x - K[0].x, y: cur.y - K[0].y, sx: cur.sx - K[0].sx, sy: cur.sy - K[0].sy } : { x: 0, y: 0, sx: 0, sy: 0 };
       K = K.map(function (q) {
@@ -1536,7 +1543,7 @@
       el.className = 'dot-flyer';
       el.style.width = el.style.height = size.toFixed(2) + 'px';
       group.appendChild(el);
-      return { el: el, anim: el.animate(K, opts) };
+      return { el: el, anim: el.animate(K, opts), toHome: toHome };
     }
 
     // ---------- 两个视图共有的元素：同一篇文章的标题、日期、摘要，区块小标题 ----------
@@ -1817,7 +1824,7 @@
       var footSeen = foot ? { op: num(getComputedStyle(foot).opacity, 1), top: foot.getBoundingClientRect().top } : null;
       var oldFly = old && old.flyer ? flyerBox(old.flyer) : null;
       var oldDot = null;
-      if (old && old.dotFly) { var dm = matOf(old.dotFly.el); oldDot = { x: dm.e, y: dm.f, sx: dm.a, sy: dm.d }; }
+      if (old && old.dotFly) { var dm = matOf(old.dotFly.el); var pr = old.dotFly.anim.effect.getComputedTiming().progress; oldDot = { x: dm.e, y: dm.f, sx: dm.a, sy: dm.d, p: pr == null ? null : old.dotFly.toHome ? pr : 1 - pr }; }
       var heroFrom = !oldFly && isHome(from) && fromOp > .01 ? heroBox(from) : null;
       var srcs = {};
       (old ? old.ghosts : []).forEach(function (g) {
