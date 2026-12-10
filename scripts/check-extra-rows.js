@@ -39,8 +39,13 @@ const base = process.argv.slice(2).find(a => /^https?:/.test(a)) || 'http://loca
       if (r.on && r.op !== 1) errs.push(`行${i} 落定后不透明度 ${r.op}`);
       if (r.anim) errs.push(`行${i} 落定后还有动画`);
       const rose = r.minOp < 1 || r.maxDy > 0;
-      if (r.on && r.src) { need++; if (!r.flown) errs.push(`行${i} 两页画面里都有，应该飞行却没飞`); if (rose) errs.push(`行${i} 已经飞行，不该再额外淡入`); }
-      else if (r.on) { need++; if (r.flown) errs.push(`行${i} 源页画面外，不该飞`); if (!(r.minOp < 1)) errs.push(`行${i} 只在目标页画面里，转场中应该淡入却没有`); if (r.maxDy > 0) errs.push(`行${i} 淡入不该带位移`); }
+      if (B === '/posts/') { // 首页 → 文章页：源页画面内或上下各一屏内的飞，更远的淡入上移
+        if (r.on && r.near) { need++; if (!r.flown) errs.push(`行${i} 源页附近，应该飞行却没飞`); if (rose) errs.push(`行${i} 已经飞行，不该再额外升起`); }
+        else if (r.on) { need++; if (!rose && !r.flown) errs.push(`行${i} 目标页可见、源页里没有近处的那份，转场中却没有动`); }
+      } else { // 文章页 → 首页：起点在文章页画面里的飞（哪怕终点在首页画面外），文章页画面外的、首页画面里的原位淡入（不带位移）
+        if (r.on && r.src) { need++; if (!r.flown) errs.push(`行${i} 起点在文章页画面里，应该飞行却没飞`); if (rose) errs.push(`行${i} 已经飞行，不该再额外淡入`); }
+        else if (r.on) { need++; if (r.flown) errs.push(`行${i} 文章页画面外，不该飞`); if (!(r.minOp < 1)) errs.push(`行${i} 只在首页画面里，转场中应该淡入却没有`); if (r.maxDy > 0) errs.push(`行${i} 淡入不该带位移`); }
+      }
     });
     if (out.corner.length) errs.push('行出现在左上角');
     if (out.clipSeen) errs.push('转场中出现了裁切/遮罩容器');
