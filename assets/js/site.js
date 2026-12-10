@@ -1637,8 +1637,6 @@
     }
     function docTop(el) { return el.getBoundingClientRect().top + scrollY; }
     function onScreen(r) { return r.width > 0 && r.bottom > headerBottom() + 2 && r.top < (window.__fold ? __fold() : innerHeight) - 2; } // 露出一部分就飞（替身在顶栏下面，被挡住的那截照样挡着）
-    // 视口上沿、下沿外各一屏内也算“近”：两页的同一篇文章只要有一头在视口里、另一头在视口下一屏内，就从/向真实位置飞（超出视口的部分看不见）
-    function near(r) { return r.width > 0 && r.bottom > headerBottom() + 2 - innerHeight && r.top < (window.__fold ? __fold() : innerHeight) + innerHeight; }
     function ghost(el, r) {
       var c = el.cloneNode(true), cs = getComputedStyle(el);
       c.removeAttribute('id');
@@ -1727,7 +1725,7 @@
         // 两头文字不一样的（最近文章 ⇄ 2026）不飞，新位置不在屏幕上的也不飞：跟着各自的视图淡出、浮现。日期例外（datePart）
         var wa = words(ref), wb = b && words(b), part = b ? datePart(key, wa, wb) : null;
         var isMin = /\|min$/.test(key); // 阅读分钟数：列表“· 4 分钟” ⇄ 文章页“约 4 分钟读完”，文字不同也飞（见下面 minutes）
-        var fly = b && (wa === wb || part || isMin) && near(rb) && (onScreen(rb) || olds.length > 0 || onScreen(s.rect || rb));
+        var fly = b && (wa === wb || part || isMin) && onScreen(rb);
         if (!fly) {
           // 途中已经在飞、这次不飞了：在原地跟着旧视图淡出、轻轻离开
           olds.forEach(function (g) {
@@ -1982,7 +1980,7 @@
       shared(from).forEach(function (it) {
         if (srcs[it.key]) return;
         var r = it.el.getBoundingClientRect();
-        if (near(r)) { srcs[it.key] = { el: it.el, rect: r, op: fromOp, ghosts: [] }; if (r.top < headerBottom()) fromAbove = true; }
+        if (onScreen(r)) { srcs[it.key] = { el: it.el, rect: r, op: fromOp, ghosts: [] }; if (r.top < headerBottom()) fromAbove = true; }
       });
 
       // 2. 撤掉上一次的动画（替身元素先留着，下面接着用），把页面排成新视图
@@ -2084,8 +2082,8 @@
           if (!row || mo.plan.indexOf(row.pathname + '|title') >= 0) return;
           if (!onScreen(li.getBoundingClientRect())) return; // 和共享飞行同一条判定线（含触屏底栏）：在目标页视口内的才动
           var delay = Math.min(sp.T * .3 + Math.min(extras, 8) * 50, sp.T - xd);
-          anims.push(li.animate([{ opacity: 0, transform: 'translateY(' + (14 * -m).toFixed(0) + 'px)' }, { opacity: 1, transform: 'none' }],
-            { duration: xd, delay: delay, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
+          anims.push(li.animate([{ opacity: 0 }, { opacity: 1 }], // 只在一页的画面里的条目（不飞）：原位淡入，不带位移
+            { duration: xd, delay: delay, easing: 'ease-out', fill: 'backwards' }));
           extras++;
         });
       }
