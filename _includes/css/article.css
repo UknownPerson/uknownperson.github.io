@@ -143,3 +143,9 @@
   .pager-next:hover span { transform: translateX(4px); }
 }
 
+
+/* 数学公式（KaTeX，仅 math: true 的文章加载）：块级公式在窄屏里横向滚动，不撑宽页面 */
+.prose .katex { font-size: 1.05em; }
+.prose .math-block { margin: 1.2em 0; }
+.prose .katex-display { margin: 0; overflow-x: auto; overflow-y: hidden; padding: .15em 0; }
+.prose .katex-display > .katex { white-space: nowrap; }

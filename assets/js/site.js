@@ -1344,7 +1344,28 @@
         v.setAttribute('data-title', doc.title);
         v.setAttribute('inert', '');
         while (main.firstChild) v.appendChild(document.adoptNode(main.firstChild));
+        if (needMath(doc) && !window.katex) return loadMath(doc).then(function () { return finish(v); });
+        return finish(v);
+      });
+    }
+    // 含公式的文章（head 里有 katex 样式表）：本页还没有 KaTeX 就先取回来，连字体一起等到，再渲染，免得挂上去之后高度变化
+    function needMath(doc) { return !!doc.querySelector('link[href*="katex.min.css"]'); }
+    var mathP = null;
+    function loadMath() {
+      if (mathP) return mathP;
+      var base = new URL('../katex/', document.querySelector('script[src*="site.js"]').src).href;
+      function tag(name, attrs) { return new Promise(function (ok) { var e = document.createElement(name); for (var k in attrs) e[k] = attrs[k]; e.onload = e.onerror = ok; document.head.appendChild(e); }); }
+      mathP = Promise.all([tag('link', { rel: 'stylesheet', href: base + 'katex.min.css' }), tag('script', { src: base + 'katex.min.js', async: false }).then(function () { return tag('script', { src: base + 'render.js', async: false }); })]).then(function () {
+        if (!document.fonts || !document.fonts.load) return;
+        var fonts = Promise.all([document.fonts.load('1em KaTeX_Main'), document.fonts.load('italic 1em KaTeX_Math')]);
+        return Promise.race([fonts, new Promise(function (ok) { setTimeout(ok, 1500); })]);
+      });
+      return mathP;
+    }
+    function finish(v) {
+      return Promise.resolve(v).then(function (v) {
         // 先在脱离文档的状态下处理好（段落拆分里有强制排版，挂上去再做要给整篇文章排一次版，手机上要一百多毫秒），再挂上去
+        if (window.__math) window.__math(v);
         if (window.__prose) v.querySelectorAll('.prose').forEach(window.__prose);
         if (window.__revealWatch) window.__revealWatch(v);
         container.appendChild(v);
