@@ -134,6 +134,8 @@
   pointer-events: none;
   will-change: transform, opacity;
 }
+/* 文章条目的替身的裁切容器（site.js morphs）：铺满视口，clip-path 随目标列表第一根线移动 */
+.morph-clip { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
 .morph-src { visibility: hidden; }
 .brand-flying .wordmark { visibility: hidden; transform: none !important; transition: none !important; }
 .brand-flying .view .hero-word,

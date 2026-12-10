@@ -17,9 +17,13 @@ const base = process.argv.slice(2).find(a => /^https?:/.test(a)) || 'http://loca
       const rowsOf = v => [...v.querySelectorAll('.post-row')].map(a => ({ p: a.pathname, on: on(a.querySelector('.post-title').getBoundingClientRect()) }));
       window.__src = new Set(rowsOf(vis()).filter(r => r.on).map(r => r.p));
       window.__near = new Set([...vis().querySelectorAll('.post-row')].filter(a => { const r = a.querySelector('.post-title').getBoundingClientRect(); return r.width > 0 && r.bottom > 70 - innerHeight && r.top < innerHeight * 2 - 40; }).map(a => a.pathname));
-      window.__tr = {}; window.__flown = new Set(); window.__corner = []; const t0 = performance.now();
+      window.__tr = {}; window.__clipBad = []; window.__clipSeen = 0; window.__flown = new Set(); window.__corner = []; const t0 = performance.now();
       const target = () => document.querySelector('.view[data-path="' + B + '"]');
       (function f() { const t = performance.now() - t0, v = target();
+        const ce = document.querySelector('.morph-clip'), tl = document.querySelector('.morph-ghost[data-k="toprule"]');
+        if (ce && tl) { const m = /inset\(([-\d.]+)px/.exec(getComputedStyle(ce).clipPath || ''), bot = tl.getBoundingClientRect().bottom;
+          if (m && Math.abs(+m[1] - bot) > 1.5) window.__clipBad.push(`t=${t | 0} 裁切线 ${(+m[1]).toFixed(1)} ≠ 第一根线下沿 ${bot.toFixed(1)}`);
+          if (m) window.__clipSeen++; }
         document.querySelectorAll('.morph-ghost[data-k$="|title"]').forEach(g => window.__flown.add(g.dataset.k.split('|')[0]));
         [...v.querySelectorAll('li')].forEach(li => { const a = li.querySelector('.post-row'); if (!a) return; const c = getComputedStyle(li), m = new DOMMatrix(c.transform), r = li.getBoundingClientRect();
           const o = window.__tr[a.pathname] = window.__tr[a.pathname] || { minOp: 1, maxDy: 0 };
@@ -31,7 +35,7 @@ const base = process.argv.slice(2).find(a => /^https?:/.test(a)) || 'http://loca
     await page.waitForTimeout(2600); n++;
     const out = await page.evaluate(B => {
       const v = document.querySelector('.view[data-path="' + B + '"]'), on = r => r.width > 0 && r.bottom > 70 && r.top < innerHeight - 2;
-      return { corner: window.__corner, rows: [...v.querySelectorAll('.post-row')].map(a => { const li = a.closest('li'); return { p: a.pathname, on: on(a.querySelector('.post-title').getBoundingClientRect()), op: +getComputedStyle(li).opacity, anim: li.getAnimations().length, src: window.__src.has(a.pathname), near: window.__near.has(a.pathname), flown: window.__flown.has(a.pathname), ...window.__tr[a.pathname] }; }) };
+      return { corner: window.__corner, clipBad: window.__clipBad, clipSeen: window.__clipSeen, left: document.querySelectorAll('.morph-clip').length, rows: [...v.querySelectorAll('.post-row')].map(a => { const li = a.closest('li'); return { p: a.pathname, on: on(a.querySelector('.post-title').getBoundingClientRect()), op: +getComputedStyle(li).opacity, anim: li.getAnimations().length, src: window.__src.has(a.pathname), near: window.__near.has(a.pathname), flown: window.__flown.has(a.pathname), ...window.__tr[a.pathname] }; }) };
     }, B);
     const errs = []; let need = 0;
     out.rows.forEach((r, i) => {
@@ -42,6 +46,9 @@ const base = process.argv.slice(2).find(a => /^https?:/.test(a)) || 'http://loca
       else if (r.on) { need++; if (!rose && !r.flown) errs.push(`行${i} 目标页可见、源页里没有近处的那份，转场中却没有动`); }
     });
     if (out.corner.length) errs.push('行出现在左上角');
+    if (out.clipBad.length) errs.push(out.clipBad[0]);
+    if (out.left) errs.push('落定后裁切容器还在');
+    if (SC > 0 && out.clipSeen === 0) errs.push('源页已滚动，转场中却没有按第一根线裁切');
     if (errs.length) { bad++; console.log(`✗ [${W}x${H}] ${A} → ${B} 滚动${SC} (需要动的行 ${need}): ${[...new Set(errs)].slice(0, 4).join(' ; ')}`); }
     await ctx.close();
   }
