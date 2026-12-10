@@ -1239,7 +1239,7 @@
             return pair[1] + ' ' + (+c.opacity).toFixed(2) + ' ' + (c.filter === 'none' ? 'nf' : 'F');
           });
           var c = getComputedStyle(li), a = li.__rv, bt = Math.round(li.getBoundingClientRect().bottom);
-          window.__dbg('rv' + idx + ' b' + bt + ' li ' + (+c.opacity).toFixed(2) + ' ' + (c.transform === 'none' ? 'T0' : 'T') + ' ' + (c.filter === 'none' ? 'nf' : 'F') + ' ' + (a ? a.playState + '@' + Math.round(a.currentTime) : 'noanim') + (li.classList.contains('done') ? ' done' : '') + ' | ' + parts.join(' / '));
+          window.__dbg('rv' + idx + ' b' + bt + ' li ' + (+c.opacity).toFixed(2) + ' ' + (c.transform === 'none' ? 'T0' : 'T') + ' ' + (c.filter === 'none' ? 'nf' : 'F') + ' ' + (a ? (a.playState ? a.playState + '@' + Math.round(a.currentTime) : 'MANUAL') : 'noanim') + (li.classList.contains('done') ? ' done' : '') + ' | ' + parts.join(' / '));
         });
         if (++n < 12) setTimeout(tick, 150);
       })();
