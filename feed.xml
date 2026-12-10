@@ -6,7 +6,6 @@ sitemap: false
 {%- comment -%}
   自己写的 Atom 订阅源。jekyll-feed 发现已有 feed.xml 就不再生成，
   这里多了 <icon> 和 <logo>，阅读器能显示站点图标。
-  不输出 <author>：作者名和订阅源标题都是 ukn，阅读器会在文章顶部显示成两个 ukn。
 {%- endcomment -%}
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="{{ site.lang }}">
   <generator uri="https://jekyllrb.com/" version="{{ jekyll.version }}">Jekyll</generator>
@@ -18,6 +17,7 @@ sitemap: false
   <subtitle>{{ site.description | xml_escape }}</subtitle>
   <icon>{{ site.feed.icon | absolute_url }}</icon>
   <logo>{{ site.feed.logo | absolute_url }}</logo>
+  <author><name>{{ site.author.name | xml_escape }}</name></author>
   <rights>文章采用 CC BY-NC-SA 4.0 许可协议</rights>
   {%- for post in site.posts limit: 20 %}
   <entry>
@@ -27,6 +27,7 @@ sitemap: false
     <updated>{{ post.last_modified_at | default: post.date | date_to_xmlschema }}</updated>
     <id>{{ post.id | absolute_url | xml_escape }}</id>
     <content type="html" xml:base="{{ post.url | absolute_url | xml_escape }}">{{ post.content | strip | xml_escape }}</content>
+    <author><name>{{ site.author.name | xml_escape }}</name></author>
     {%- if post.description %}
     <summary type="html">{{ post.description | strip_html | normalize_whitespace | xml_escape }}</summary>
     {%- endif %}
