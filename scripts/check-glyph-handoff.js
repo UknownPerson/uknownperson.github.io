@@ -18,7 +18,7 @@ const OUT = opt('out', '');
 const wArg = opt('w', ''), dArg = opt('dpr', '');
 const VIEWPORTS = wArg ? [[+wArg, 844]] : [[1280, 800], [820, 1100], [390, 844]];
 const DPRS = dArg ? [+dArg] : [1, 3];
-const THEMES = ['light', 'dark'];
+const THEMES = opt('theme', 'light,dark').split(',');
 const DIRS = opt('dir', 'both') === 'both' ? ['article-home', 'home-article'] : [opt('dir')];
 const FRAME = 1000 / 60;
 const START = +opt('start', .66); // 和 site.js HAND.inA 一致：重影就是在这之前真字标已经可见造成的

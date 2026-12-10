@@ -8,8 +8,9 @@ const base = process.argv[2] || 'http://localhost:4000';
   const arts = await page.$$eval('.view[data-view="posts"] .post-row', as => as.map(a => a.pathname));
   const routes = ['/', '/posts/', arts[0], arts[1]];
   let bad = 0, n = 0;
-  for (const A of routes) for (const B of routes) for (const C of routes) for (const p of [0.1, 0.4, 0.75]) {
-    if (A === B || B === C) continue;
+  const cases = [];
+  for (const A of routes) for (const B of routes) for (const C of routes) for (const p of (process.env.POINTS || '0.1,0.4,0.75').split(',').map(Number)) if (A !== B && B !== C) cases.push([A, B, C, p]);
+  for (const [A, B, C, p] of require('./lib').pick(cases)) {
     await page.goto(base + '/'); await page.waitForTimeout(1200);
     const go = path => page.evaluate(path => { const a = document.createElement('a'); a.href = path; document.body.appendChild(a); a.click(); a.remove(); }, path);
     for (const r of routes.slice(2).concat([A])) { await go(r); await page.waitForFunction(r => window.__views.plan() && window.__views.plan().to === r || location.pathname === r && !window.__views.busy(), r); await page.waitForFunction(() => !window.__views.busy()); }

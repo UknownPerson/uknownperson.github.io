@@ -55,3 +55,13 @@ assets/
 - **代码**（模板、样式、脚本）：[MIT](LICENSE)
 - **文章**（`_posts/` 里的内容）：[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)，转载请署名、不可商用、改编后以相同协议发布
 - **字体**（`assets/fonts/` 里的 Inter Tight 子集）：[SIL Open Font License 1.1](assets/fonts/inter-tight-OFL.txt)
+
+## 改动后怎么验证（scripts/）
+
+```
+bash scripts/check.sh fast   # 同步构建（~1.5s）+ 6 条代表检查并行，390 宽，约 50s
+bash scripts/check.sh full   # 全矩阵（3 宽度 × 倍率 × 主题 × 路由），分片并行，推送前/大改动后跑
+bash scripts/build-fixture.sh </dev/null   # 只构建：首次装 gem 约 35s，之后 ~1.5s；4000 端口常驻
+```
+快速档的代表：字形微变→glyph-handoff；圆点左上角闪→dot-flash；落定瞬移→final-frame；快速连续切换→flyer-carry+interrupt；途中改主意画面跳→continuity。
+jekyll 本身只要约 1s，不需要常驻 watch；构建后页面是新开的，直接重跑检查即可。

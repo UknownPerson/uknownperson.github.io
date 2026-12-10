@@ -30,7 +30,7 @@ async function go(page, path) { await page.evaluate(p => { const a = document.cr
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader'] });
   let bad = 0, runs = 0;
   for (const w of WIDTHS) {
-    for (const dpr of [1, 3]) {
+    for (const dpr of (process.env.DPRS || '1,3').split(',').map(Number)) {
       const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, deviceScaleFactor: dpr });
       const page = await ctx.newPage();
       await page.goto(base + '/posts/');

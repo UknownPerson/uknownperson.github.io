@@ -3,6 +3,8 @@
 // 用法：bash scripts/build-fixture.sh && node scripts/check-final-frame.js [baseUrl] [--tol=0.5] [--w=宽度]
 // 覆盖：多个视口宽度 × 所有路由对 × 起点滚动位置 × 途中改主意（A→B 播到一半再去 C）
 const { chromium } = require('playwright');
+const { pick } = require('./lib');
+const QUICK = !!process.env.QUICK; // 快速档：只做直接切换（起点不滚动）+ 每对路由一次途中改主意
 const args = process.argv.slice(2);
 const base = args.find(a => /^https?:/.test(a)) || 'http://localhost:4000';
 const TOL = +((args.find(a => a.startsWith('--tol=')) || '--tol=0.5').slice(6));
@@ -109,16 +111,17 @@ function compare(snap, real) {
       for (const [k, v] of Object.entries(dev)) { const key = `${W}px ${k}`; worst[key] = Math.max(worst[key] || 0, v); }
       if (over.length) { bad++; console.log(`✗ [${W}px] ${label}: ${over.map(([k, v]) => `${k} ${v.toFixed(1)}px`).join('; ')}`); }
     }
+    const cases = [];
     for (const A of routes) for (const B of routes) {
       if (A === B) continue;
-      for (const sc of [0, 240]) {
-        await runCase(`${A} → ${B} 起点滚动 ${sc}`, async () => { if (A !== '/') await to(A); await page.evaluate(s => scrollTo(0, s), sc); await page.waitForTimeout(150); }, async () => { await go(B); });
-      }
-      for (const C of routes) {
-        if (C === B) continue;
-        await runCase(`${A} → ${B} 播到一半 → ${C}`, async () => { if (A !== '/') await to(A); },
-          async () => { await go(B); await page.waitForFunction(() => (window.__views.progress() ?? 1) >= .45, null, { polling: 'raf' }); await go(C); });
-      }
+      for (const sc of (QUICK ? [0] : [0, 240])) cases.push(['direct', A, B, sc]);
+      const Cs = routes.filter(C => C !== B);
+      for (const C of (QUICK ? [Cs[(routes.indexOf(A) + routes.indexOf(B)) % Cs.length]] : Cs)) cases.push(['mid', A, B, C]);
+    }
+    for (const [kind, A, B, X] of pick(cases)) {
+      if (kind === 'direct') await runCase(`${A} → ${B} 起点滚动 ${X}`, async () => { if (A !== '/') await to(A); await page.evaluate(s => scrollTo(0, s), X); await page.waitForTimeout(150); }, async () => { await go(B); });
+      else await runCase(`${A} → ${B} 播到一半 → ${X}`, async () => { if (A !== '/') await to(A); },
+        async () => { await go(B); await page.waitForFunction(() => (window.__views.progress() ?? 1) >= .45, null, { polling: 'raf' }); await go(X); });
     }
     await page.close();
   }

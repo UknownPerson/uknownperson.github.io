@@ -18,8 +18,10 @@ async function main() {
   if (arts.length < 2) throw new Error('需要至少两篇文章');
   // 第一篇和它的上一篇（相邻）
   const routes = ['/', '/posts/', arts[0], arts[1]];
-  const triples = [];
+  let triples = [];
   for (const A of routes) for (const B of routes) for (const C of routes) if (A !== B && B !== C) triples.push([A, B, C]);
+  const { pick } = require('./lib');
+  triples = pick(triples);
   const jobs = [];
   for (const t of triples) { jobs.push({ t, p: null }); for (const p of POINTS) jobs.push({ t, p }); }
   const results = new Map();
