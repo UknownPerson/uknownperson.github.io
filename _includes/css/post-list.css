@@ -42,7 +42,9 @@
 .post-row:active { transform: translateY(1px) scale(.995); }
 .is-short .post-row { grid-template-columns: 7.5rem minmax(0, 1fr); }
 .post-row time { color: var(--muted); font: 0.8125rem/1.6 var(--mono); }
-.post-row time { white-space: nowrap; }
+.post-meta { display: flex; gap: 0.5em; justify-self: start; white-space: nowrap; }
+/* 分钟数不是共享元素：切换时跟着整行淡出淡入，不飞 */
+.read-min { color: var(--muted); font: 0.8125rem/1.6 var(--mono); }
 .post-main { display: grid; gap: 0.35rem; }
 /* 日期、标题、摘要的框紧贴文字（不撑满整列）：切换页面时它们会飞到文章页的对应位置，框和文字一致才不会错位 */
 .post-row time, .post-title, .post-desc { justify-self: start; }
