@@ -1633,6 +1633,8 @@
       var cut = /inset\(\s*([\d.]+)px/.exec(getComputedStyle(flyer.el).clipPath || '');
       return { xs: xs, clip: clip, chars: chars, base: base, f: f, cut: cut ? +cut[1] : 0 };
     }
+    // 年份那段的真实宽度（offsetWidth 取整，会差零点几像素，落定时日期微微一跳）；替身可能带缩放，除掉
+    function preW(el) { var g = el.closest('.morph-ghost'), k = g ? matOf(g).a || 1 : 1; return el.getBoundingClientRect().width / k; }
     function tf(x, y, k) { return 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + k.toFixed(4) + ')'; }
     // 两个元素长得一样（同样的文字、字号、大小）：一个替身直接移过去，不用交叉淡化
     function alike(a, b) {
@@ -1751,10 +1753,10 @@
             var made = dateGhost(longEl, longEl === b ? rb : s.rect || longEl.getBoundingClientRect(), part);
             var srcLong = longEl === ref, fl = num(getComputedStyle(longEl).fontSize, 16);
             d = { el: made.el, src: longEl, date: made, x: ra.left, y: ra.top, k: fa / fl, op: lead ? lead.op : s.op,
-              f: fl, rowX: srcLong ? 0 : -made.pre.offsetWidth, preOp: srcLong ? 1 : 0 };
+              f: fl, rowX: srcLong ? 0 : -preW(made.pre), preOp: srcLong ? 1 : 0 };
             if (s.el) hidden.push(s.el);
           }
-          var pw = d.date.pre.offsetWidth, bLong = words(b) === words(d.src), c = d.preOp;
+          var pw = preW(d.date.pre), bLong = words(b) === words(d.src), c = d.preOp;
           anims.push(d.el.animate([
             { offset: 0, transform: tf(d.x, d.y, d.k), opacity: d.op },
             { offset: .3 * (1 - d.op), opacity: d.op },
