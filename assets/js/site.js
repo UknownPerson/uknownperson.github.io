@@ -490,7 +490,16 @@
       return [Math.min(window.devicePixelRatio || 1, 3), r.width, r.height, r.left, r.top + scrollY, r.left - hr.left, r.top - hr.top,
         getComputedStyle(letters[0]).fontSize].map(function (v) { return typeof v === 'number' ? v.toFixed(2) : v; }).join();
     }
-    function rebuild() { if (ready && layoutKey() !== built) setup(); }
+    // 页内切换（brand-flying）和过渡期间（scroll-hold）真字在飞：它的框带着缩放和位移，此刻量到的不是静止布局。
+    // iPhone 上切换一开始页面滚回顶部，Safari 栏位恢复，立刻触发 resize；那时按飞行中的小字框建画布，画布就比真字窄一圈、偏高，
+    // 等飞完再 resize 一次才跳回正确位置（录屏里的 bug）。所以飞行期间一律不重建，记下来，飞完补一次
+    var rebuildLate = false;
+    function inFlight() { return root.classList.contains('brand-flying') || root.classList.contains('scroll-hold'); }
+    function rebuild() {
+      if (inFlight()) { rebuildLate = true; return; }
+      if (ready && layoutKey() !== built) setup();
+    }
+    new MutationObserver(function () { if (rebuildLate && !inFlight()) { rebuildLate = false; requestAnimationFrame(rebuild); } }).observe(root, { attributes: true, attributeFilter: ['class'] });
 
     // 准备分成几小步：setup() 一口气做完（窗口尺寸变化时），setup(true, done) 每帧之后只做几毫秒，
     // 不把页面卡住（首页入场时字母正在升起，一次做完会让动画顿一下）。分步期间 ready 仍是 false，画布不显示，
@@ -966,7 +975,7 @@
       var t0 = performance.now();
       (function tick() {
         if (!ready) return;
-        if (!root.classList.contains('brand-flying') && !word.closest('[inert]') && word.getBoundingClientRect().width && layoutKey() !== built) { if (window.__dbg) window.__dbg('guard rebuild'); setup(); }
+        if (!inFlight() && !word.closest('[inert]') && word.getBoundingClientRect().width && layoutKey() !== built) { if (window.__dbg) window.__dbg('guard rebuild'); setup(); }
         if (performance.now() - t0 < 3000) requestAnimationFrame(tick);
       })();
     }
