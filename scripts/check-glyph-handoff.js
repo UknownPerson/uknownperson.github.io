@@ -21,7 +21,7 @@ const DPRS = dArg ? [+dArg] : [1, 3];
 const THEMES = ['light', 'dark'];
 const DIRS = opt('dir', 'both') === 'both' ? ['article-home', 'home-article'] : [opt('dir')];
 const FRAME = 1000 / 60;
-const START = +opt('start', .84); // 和 site.js HAND.inA 一致：重影就是在这之前真字标已经可见造成的
+const START = +opt('start', .66); // 和 site.js HAND.inA 一致：重影就是在这之前真字标已经可见造成的
 
 async function metrics(page, shots) {
   return page.evaluate(async shots => {
@@ -83,7 +83,7 @@ async function metrics(page, shots) {
     const fin = m.mass[m.mass.length - 1];
     let step = 0, lo = 9, hi = 0;
     for (let i = 0; i < m.mass.length - 1; i++) {
-      if (ts[i] < T * START) continue; // 交接开始（84%）之前只有替身，不会重影；真字标此时必须是透明的（下面单独量）
+      if (ts[i] < T * START) continue; // 交接开始（66%）之前只有替身，不会重影；真字标此时必须是透明的（下面单独量）
       if (i > 0 && ts[i - 1] >= T * START) step = Math.max(step, Math.abs(m.mass[i] - m.mass[i - 1]) / fin * 100);
       lo = Math.min(lo, m.mass[i] / fin); hi = Math.max(hi, m.mass[i] / fin);
     }

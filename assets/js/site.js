@@ -1723,7 +1723,7 @@
     // 真字标（一直在终点位置，只是被藏着）先淡入，替身此时还完全不透明，字形中间始终是满墨；真字标完全显现后替身再淡出，
     // 在落定的那一刻正好消失。全程只改 opacity（合成线程），落定时不再有“停住再换”的一步
     // 注意：交接只能放在替身已经几乎到位（弹簧收敛到 <0.25px）之后；放在 40%–70% 时替身还在飞，真字标已在终点，两层叠着就是“重影”
-    var HAND = { inA: .84, inB: .93, outA: .93 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→1 淡出
+    var HAND = { inA: .66, inB: .84, outA: .84 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→1 淡出
     function handoff(flyer, to, sp) {
       var T = sp.T, out = [];
       var real = isHome(to) ? [to.querySelector('.hero-word'), to.querySelector('.hero-liquid') || document.querySelector('.hero-liquid')] : [wordmark];
