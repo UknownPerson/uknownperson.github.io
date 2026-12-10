@@ -56,7 +56,74 @@ const QUICK = !!process.env.QUICK;
     await ctx.close();
   }
 
+
+  // ---------- 整页（跨文档 View Transitions） ----------
+  // 新页面 pagereveal 之后动画一就绪就把所有过渡动画拨到最后一帧（终点前 0.01ms），读每个被命名元素的 ::view-transition-group 的
+  // 位置和大小；然后结束过渡，落定后量真元素。两者之差就是整页切换落地时的瞬移
+  const VT_INIT = () => {
+    window.__vtRes = null;
+    addEventListener('pagereveal', e => {
+      if (!e.viewTransition) return;
+      e.viewTransition.ready.then(() => { try {
+        const named = [...document.querySelectorAll('*')].filter(x => x.style.viewTransitionName);
+        document.documentElement.getAnimations({ subtree: true }).forEach(a => {
+          const pe = a.effect && a.effect.pseudoElement;
+          if (pe && pe.startsWith('::view-transition')) { a.pause(); a.currentTime = Math.max(0, a.effect.getComputedTiming().endTime - 0.01); }
+        });
+        const res = {};
+        named.forEach(el => {
+          const nm = el.style.viewTransitionName, cs = getComputedStyle(document.documentElement, `::view-transition-group(${nm})`), m = new DOMMatrix(cs.transform);
+          res[nm] = { x: m.e, y: m.f, w: parseFloat(cs.width), h: parseFloat(cs.height) };
+        });
+        window.__vtNamed = named;
+        window.__vtRes = res;
+        e.viewTransition.skipTransition();
+      } catch (err) { window.__vtRes = { aborted: true, err: String(err) }; } }, () => { window.__vtRes = { aborted: true }; });
+    });
+  };
+  async function crossDoc(dpr) {
+    const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dpr });
+    const page = await ctx.newPage();
+    await page.addInitScript(VT_INIT);
+    await page.goto(base + '/posts/');
+    const arts = await page.$$eval('.view[data-view="posts"] .post-row', as => as.map(a => a.pathname));
+    const pairs = [[arts[0], '/'], [arts[0], '/posts/'], ['/posts/', arts[0]], ['/', arts[0]], ['/posts/', '/'], ['/', '/posts/']];
+    for (const [A, B] of pick(pairs)) {
+      let ok = false;
+      for (let t = 0; t < 2 && !ok; t++) { // 机器忙时浏览器偶尔会直接跳过过渡（不是页面的问题）：重试一次
+        await page.goto(base + A); await page.waitForTimeout(1300);
+        await page.evaluate(() => { window.__vtRes = null; });
+        await page.evaluate(p => { location.href = p; }, B);
+        await page.waitForFunction(p => location.pathname === p, B).catch(() => {});
+        ok = await page.waitForFunction(() => window.__vtRes, null, { timeout: +(process.env.VT_WAIT || 5000) }).then(() => true, () => false);
+      }
+      const label = `整页 ${A} → ${B} @${dpr}x`;
+      n++;
+      if (!ok) { fail(label, '没有过渡（pagereveal 没拿到 viewTransition，或 ready 没有到来）'); continue; }
+      await page.waitForTimeout(1200);
+      const out = await page.evaluate(() => {
+        const r = window.__vtRes; if (r.aborted) return { aborted: true, err: r.err };
+        const real = {};
+        window.__vtNamed.forEach(el => { const b = el.getBoundingClientRect(); real[el.dataset.shared ? 'post-' + el.dataset.shared : 'brand'] = { x: b.left, y: b.top, w: b.width, h: b.height }; });
+        return { r, real };
+      });
+      if (out.aborted) { fail(label, '过渡被中止'); continue; }
+      const dev = [];
+      for (const [nm, g] of Object.entries(out.r)) {
+        const rl = out.real[nm]; if (!rl) continue; kinds.add('doc:' + nm);
+        if (nm === 'brand') continue; // 字标的框两头不同（大字槽 vs 文字），由 check-final-frame / glyph 检查负责
+        const d = { x: Math.abs(g.x - rl.x), y: Math.abs(g.y - rl.y), w: Math.abs(g.w - rl.w), h: Math.abs(g.h - rl.h) };
+        // 浏览器把过渡组的位置取整到整数 CSS 像素（真元素在 151.44 它画在 151），位置容差放宽到 0.5；大小不取整，仍用 TOL
+        const w = Object.entries(d).filter(([k, v]) => v > (k === 'x' || k === 'y' ? Math.max(TOL, 0.5) : TOL));
+        if (w.length) dev.push(`${nm} ` + w.map(([k, v]) => `${k} ${v.toFixed(2)}`).join(' '));
+      }
+      if (dev.length) fail(label, dev.join(' ; ') + (process.env.VERBOSE ? ' ' + JSON.stringify(out) : ''));
+    }
+    await ctx.close();
+  }
+
   if (MODE === 'page' || MODE === 'all') for (const d of DPRS) await inPage(d);
+  if (MODE === 'doc' || MODE === 'all') for (const d of DPRS) await crossDoc(d);
   console.log('覆盖的共享种类：' + [...kinds].sort().join(' '));
   console.log(`\n${n} 种切换，${bad} 种有共享元素偏差超过 ${TOL}px`);
   await browser.close();
