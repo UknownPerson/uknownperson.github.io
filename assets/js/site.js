@@ -919,8 +919,25 @@
     }
 
     var building = false;
+    // 经页面切换（跨文档过渡）进来的首页：iPhone Safari 上文章页滚动后顶栏、底栏是收缩的，回到首页栏位恢复，视口尺寸在过渡期间还在变。
+    // 过渡期间就做画布，量到的是栏位变化中的位置（录屏里：粒子字比真字小一圈、偏高，过半秒 resize 重建才跳到正确位置）。
+    // 所以等过渡播完、而且布局连续两次读数一样（视口稳定）再接管；这期间页面上是普通文字，两者本来逐像素重合
+    var settling = false;
     function activate() {
-      if (ready || building) return;
+      if (ready || building || settling) return;
+      if (window.__vt) {
+        settling = true;
+        var go = function () {
+          var key = '', n = 0, t0 = Date.now();
+          (function poll() {
+            var k = layoutKey() + '|' + innerHeight + '|' + innerWidth;
+            n = k === key ? n + 1 : 0; key = k;
+            if (n >= 2 || Date.now() - t0 > 1200) { settling = false; activate(); } else setTimeout(poll, 100);
+          })();
+        };
+        window.__vt.finished.then(go, go);
+        return;
+      }
       if (!cv.parentNode) host.appendChild(cv);
       // 分几帧准备好再接管（见 setup），期间页面上是普通文字
       building = true;
