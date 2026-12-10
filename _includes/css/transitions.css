@@ -200,8 +200,6 @@ radial-gradient(circle at calc(var(--tx) - var(--r) * 0.06) calc(var(--ty) + var
 .theme-switching :is(.site-header, main, .site-footer) *::before,
 .theme-switching :is(.site-header, main, .site-footer) *::after { transition: none !important; }
 
-/* 列表日期后的“· N 分钟”：文章页没有它。日期飞走时朝日期收拢、淡出；飞回列表时从日期旁展开、淡入。时长和曲线跟日期一致 */
-::view-transition-old(post-min) { animation: min-out 440ms cubic-bezier(.2, .8, .2, 1) both; }
-::view-transition-new(post-min) { animation: min-in 440ms cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes min-out { 60% { opacity: 0; } to { opacity: 0; transform: translateX(-10px); } }
-@keyframes min-in { from { opacity: 0; transform: translateX(-10px); } 45% { opacity: 0; transform: translateX(-10px); } }
+/* 阅读分钟数：列表“· 4 分钟” ⇄ 文章页“约 4 分钟读完”。和日期一样移动、按原尺寸交叉淡化（等宽字体里“· ”和“约 ”一样宽，“4 分钟”两头基本重合） */
+::view-transition-group(post-min) { animation-duration: 440ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-old(post-min), ::view-transition-new(post-min) { width: auto; height: auto; animation-duration: 300ms; animation-timing-function: ease-in-out; }

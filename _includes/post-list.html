@@ -7,7 +7,7 @@
     {% for post in include.posts %}
       <li data-reveal>
         <a class="post-row" href="{{ post.url | relative_url }}">
-          <span class="post-meta"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: date_format }}</time><span class="read-min"><span aria-hidden="true">· </span>{% include read-min.html text=post.content %} 分钟</span></span>
+          <span class="post-meta"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: date_format }}</time><span class="read-min"><span aria-hidden="true">· </span><span class="rm-core">{% include read-min.html text=post.content %} 分钟</span></span></span>
           <span class="post-main">
             <span class="post-title">{{ post.title | escape }}<span class="post-arrow" aria-hidden="true">→</span></span>
             {% if post.description %}<span class="post-desc">{{ post.description | strip_html | escape }}</span>{% endif %}

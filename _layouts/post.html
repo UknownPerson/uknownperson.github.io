@@ -13,7 +13,7 @@ layout: default
     <p class="article-meta" data-reveal>
       <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%Y.%m.%d' }}</time>
       <span aria-hidden="true">·</span>
-      <span>约 {{ minutes }} 分钟读完</span>
+      <span class="read-min">约 <span class="rm-core">{{ minutes }} 分钟</span>读完</span>
     </p>
   </header>
   <div class="prose" data-reveal>

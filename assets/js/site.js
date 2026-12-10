@@ -1552,7 +1552,7 @@
       var list = [], label = v.querySelector('.section-head .label, .year-group .label');
       if (v.getAttribute('data-view') === 'article') {
         var k0 = v.getAttribute('data-path');
-        [['title', '.article-header h1'], ['date', '.article-meta time'], ['desc', '.article-lead']].forEach(function (p) {
+        [['title', '.article-header h1'], ['date', '.article-meta time'], ['min', '.article-meta .read-min'], ['desc', '.article-lead']].forEach(function (p) {
           var el = v.querySelector(p[1]);
           if (el) list.push({ key: k0 + '|' + p[0], el: el });
         });
@@ -1655,19 +1655,8 @@
         var rb = b && b.getBoundingClientRect();
         // 两头文字不一样的（最近文章 ⇄ 2026）不飞，新位置不在屏幕上的也不飞：跟着各自的视图淡出、浮现。日期例外（datePart）
         var wa = words(ref), wb = b && words(b), part = b ? datePart(key, wa, wb) : null;
-        var fly = b && (wa === wb || part) && onScreen(rb);
-        if (!fly && !b && !olds.length && /\|min$/.test(key) && s.el && plan.indexOf(key.replace(/\|min$/, '|date')) >= 0) {
-          // 列表里日期后面的“· N 分钟”：文章页没有它，日期飞走时它朝日期的方向收拢并淡出（替身，旧视图自己淡得太快）
-          var gm = ghost(s.el, s.rect), x1 = s.rect.left - 10;
-          anims.push(gm.animate([
-            { offset: 0, transform: tf(s.rect.left, s.rect.top, 1), opacity: s.op },
-            { offset: .6, opacity: 0 },
-            { offset: 1, transform: tf(x1, s.rect.top, 1), opacity: 0 }
-          ], opts));
-          ghosts.push({ el: gm, src: s.el, key: key }); // 带 key：途中改主意时从它此刻的样子接着走，不会凭空消失
-          hidden.push(s.el);
-          return;
-        }
+        var isMin = /\|min$/.test(key); // 阅读分钟数：列表“· 4 分钟” ⇄ 文章页“约 4 分钟读完”，文字不同也飞（见下面 minutes）
+        var fly = b && (wa === wb || part || isMin) && onScreen(rb);
         if (!fly) {
           // 途中已经在飞、这次不飞了：在原地跟着旧视图淡出、轻轻离开
           olds.forEach(function (g) {
@@ -1681,7 +1670,7 @@
           });
           return;
         }
-        if (!/\|min$/.test(key)) plan.push(key); // 分钟数跟着日期走，不单独算作一次选择（途中掉头时它从替身接着回来，静止时从日期旁展开，落定一样）
+        plan.push(key);
         var host = b.closest('[data-reveal]');
         if (host && !host.classList.contains('in')) {
           // 替身会替它浮现：先让真元素到位再量落点。浮现前的元素带着偏移（约 14px），在偏移状态下量会让替身落在偏掉的位置，落定时瞬移
@@ -1692,6 +1681,45 @@
         // 起点：替身里最显眼的那个，或者旧视图的真元素
         var lead = olds.slice().sort(function (p, q) { return q.op - p.op; })[0];
         var ra = lead ? { left: lead.x, top: lead.y } : s.rect, fa = lead ? lead.f * lead.k : num(getComputedStyle(s.el).fontSize, 16);
+        if (isMin) {
+          // 分钟数：两头各一个替身，按“4 分钟”这段（.rm-core）对齐着一起飞，所以“4 分钟”看起来是同一段字在移动；
+          // 旧的那份（“·”）淡出，新的那份（“约”“读完”）淡入，落地就是真元素
+          var coreOf = function (el) { var c = el.querySelector('.rm-core'); return c ? c.getBoundingClientRect().left - el.getBoundingClientRect().left : 0; };
+          var cb = coreOf(b), mlist = olds.slice(), mLanded = false;
+          if (!olds.length) {
+            mlist.push({ el: ghost(s.el, s.rect), src: s.el, x: s.rect.left, y: s.rect.top, k: 1, op: s.op, f: fa });
+            hidden.push(s.el);
+          }
+          var mlead = mlist.slice().sort(function (p, q) { return q.op - p.op; })[0], clead = coreOf(mlead.el);
+          mlist.forEach(function (g) {
+            var cg = coreOf(g.el), mine = words(g.el) === wb;
+            anims.push(g.el.animate(mine ? [
+              { offset: 0, transform: tf(g.x, g.y, 1), opacity: g.op },
+              { offset: .3 * (1 - g.op), opacity: g.op },
+              { offset: 1, transform: tf(rb.left, rb.top, 1), opacity: 1 }
+            ] : [
+              { offset: 0, transform: tf(g.x, g.y, 1), opacity: g.op },
+              { offset: .55, opacity: 0 },
+              { offset: 1, transform: tf(rb.left + cb - cg, rb.top, 1), opacity: 0 }
+            ], opts));
+            if (mine) mLanded = true;
+            g.key = key;
+            ghosts.push(g);
+          });
+          if (!mLanded) {
+            var gmb = ghost(b, rb);
+            var mx0 = enter.op > 0 ? rb.left : mlead.x + clead - cb, my0 = enter.op > 0 ? rb.top + enter.y : mlead.y;
+            anims.push(gmb.animate([
+              { offset: 0, transform: tf(mx0, my0, 1), opacity: enter.op },
+              { offset: .3 * (1 - enter.op), opacity: enter.op },
+              { offset: 1, transform: tf(rb.left, rb.top, 1), opacity: 1 }
+            ], opts));
+            ghosts.push({ el: gmb, src: b, key: key });
+          }
+          hidden.push(b);
+          olds.forEach(function (g) { hidden.push(g.src); });
+          return;
+        }
         if (part || dg) {
           // 日期：一个替身（复制长的那份）从此刻的样子移到新日期上，年份按新日期长短展开或收起
           var longEl = dg ? dg.src : wa.length > wb.length ? ref : b;
@@ -1765,16 +1793,6 @@
         }
         hidden.push(b);
         olds.forEach(function (g) { hidden.push(g.src); });
-      });
-      // 回到列表：日期飞回来的同时，它后面的“· N 分钟”从日期旁淡入、向右展开
-      plan.forEach(function (key) {
-        if (!/\|date$/.test(key)) return;
-        var mk = key.replace(/\|date$/, '|min');
-        if (byKey[mk] && !srcs[mk]) anims.push(byKey[mk].animate([
-          { offset: 0, opacity: 0, transform: 'translateX(-10px)' },
-          { offset: .45, opacity: 0, transform: 'translateX(-10px)', easing: 'cubic-bezier(.25, .6, .35, 1)' },
-          { offset: 1, opacity: 1, transform: 'none' }
-        ], opts));
       });
       hidden.forEach(function (el) { el.classList.add('morph-src'); });
       return { anims: anims, ghosts: ghosts, hidden: hidden, plan: plan.sort() };
