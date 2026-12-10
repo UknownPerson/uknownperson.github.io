@@ -1161,6 +1161,11 @@
 
     var pending = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
 
+    // 触屏上（iPhone Safari）悬浮底栏盖住页面底部，观察器的根和 innerHeight 都不含底栏那一截，
+    // 整段落在底栏后面的内容会一直不触发：触屏把判定线放到视口下沿之外 96px，让底栏后面的内容一起浮现；非触屏仍是视口下沿内收 4%
+    var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    function revealEdge() { return coarse ? innerHeight + 96 : innerHeight * .96; }
+
     // 动画结束后撤掉图层提升（.done），文字恢复清晰渲染
     function settle(el) {
       var finished = false;
@@ -1204,7 +1209,7 @@
       pending.forEach(function (el) {
         if (el.classList.contains('in') || list.indexOf(el) >= 0 || !el.offsetParent) return;
         var r = el.getBoundingClientRect();
-        if (r.bottom > 0 && r.top < innerHeight * .96) { observer.unobserve(el); list.push(el); }
+        if (r.bottom > 0 && r.top < revealEdge()) { observer.unobserve(el); list.push(el); }
       });
       list.sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; });
       // 整页切换（跨文档过渡）进行中：靠前的几个（标题、摘要、日期）照常无模糊地浮现，其余的等过渡播完再浮现，
@@ -1230,7 +1235,7 @@
         if (above) showNow(entry.target); // 跳转越过的元素直接显示，往回看不会是空白
         else if (batch.push(entry.target) === 1) requestAnimationFrame(flush);
       });
-    }, { rootMargin: '0px 0px -4% 0px', threshold: 0.01 });
+    }, { rootMargin: coarse ? '0px 0px 96px 0px' : '0px 0px -4% 0px', threshold: 0.01 });
     pending.forEach(function (el) { observer.observe(el); });
 
     // 元素从视口下方直接跳到上方时观察器不会回调，滚动时补一次检查
@@ -1270,7 +1275,7 @@
       void scope.offsetHeight;
       if (visible) els.forEach(function (el) {
         var r = el.getBoundingClientRect();
-        if (r.bottom + (dy || 0) > 0 && r.top + (dy || 0) < innerHeight * .96) el.classList.add('in', 'done');
+        if (r.bottom + (dy || 0) > 0 && r.top + (dy || 0) < revealEdge()) el.classList.add('in', 'done');
       });
       void scope.offsetHeight;
       els.forEach(function (el) { el.style.transition = ''; });
