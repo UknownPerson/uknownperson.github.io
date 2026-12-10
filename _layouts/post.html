@@ -8,12 +8,12 @@ layout: default
 <article class="article-page">
   <header class="article-header">
     <p data-reveal><a class="text-link back-link" href="{{ '/posts/' | relative_url }}"><span class="arrow arrow-back" aria-hidden="true">←</span> <span class="back-label">全部文章</span></a></p>
-    <h1 data-reveal>{{ page.title | escape }}</h1>
-    {% if page.description %}<p class="article-lead" data-reveal>{{ page.description | strip_html | escape }}</p>{% endif %}
+    <h1 data-reveal data-shared="title">{{ page.title | escape }}</h1>
+    {% if page.description %}<p class="article-lead" data-reveal data-shared="desc">{{ page.description | strip_html | escape }}</p>{% endif %}
     <p class="article-meta" data-reveal>
-      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%Y.%m.%d' }}</time>
-      <span class="rm-dot" aria-hidden="true">·</span>
-      <span class="read-min">约 <span class="rm-core">{{ minutes }} 分钟</span>读完</span>
+      <time data-shared="date" datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%Y.%m.%d' }}</time>
+      <span class="rm-dot" data-shared="dot" aria-hidden="true">·</span>
+      <span class="read-min" data-shared="min">约 <span class="rm-core">{{ minutes }} 分钟</span>读完</span>
     </p>
   </header>
   <div class="prose" data-reveal>

@@ -1571,22 +1571,15 @@
     // ---------- 两个视图共有的元素：同一篇文章的标题、日期、摘要，区块小标题 ----------
     // 旧位置和新位置各复制一份（替身），沿着同一条进度从旧位置移到新位置并交叉淡化；真元素在过程中先藏起来
     function shared(v) {
-      var list = [], label = v.querySelector('.section-head .label, .year-group .label');
-      if (v.getAttribute('data-view') === 'article') {
-        var k0 = v.getAttribute('data-path');
-        [['title', '.article-header h1'], ['date', '.article-meta time'], ['min', '.article-meta .read-min'], ['dot', '.article-meta .rm-dot'], ['desc', '.article-lead']].forEach(function (p) {
-          var el = v.querySelector(p[1]);
-          if (el) list.push({ key: k0 + '|' + p[0], el: el });
-        });
-        return list;
-      }
-      if (label) list.push({ key: 'label', el: label });
-      v.querySelectorAll('.post-row').forEach(function (row) {
-        var k = row.pathname;
-        [['title', '.post-title'], ['date', 'time'], ['min', '.read-min'], ['dot', '.rm-dot'], ['desc', '.post-desc']].forEach(function (p) {
-          var el = row.querySelector(p[1]);
-          if (el) list.push({ key: k + '|' + p[0], el: el });
-        });
+      // 声明式：模板里写 data-shared="title|date|min|dot|desc|label" 的元素就是共享元素，key = 所属文章的路径 + 种类
+      // （label 每个视图只取第一个）。新增共享元素只要在模板里加这个属性，替身、跨页命名、自动检查都会跟着覆盖
+      var list = [], art = v.getAttribute('data-view') === 'article', haveLabel = false;
+      v.querySelectorAll('[data-shared]').forEach(function (el) {
+        var kind = el.getAttribute('data-shared');
+        if (kind === 'label') { if (!haveLabel) { haveLabel = true; list.push({ key: 'label', el: el }); } return; }
+        var row = art ? v : el.closest('.post-row');
+        var owner = art ? v.getAttribute('data-path') : row && row.pathname;
+        if (owner) list.push({ key: owner + '|' + kind, el: el });
       });
       return list;
     }

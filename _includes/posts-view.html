@@ -8,7 +8,7 @@
     {% assign years = site.posts | group_by_exp: "post", "post.date | date: '%Y'" %}
     {% for year in years %}
       <section class="year-group" aria-labelledby="year-{{ year.name }}">
-        <h2 id="year-{{ year.name }}" class="label" data-reveal>{{ year.name }}</h2>
+        <h2 id="year-{{ year.name }}" class="label" data-shared="label" data-reveal>{{ year.name }}</h2>
         {% include post-list.html posts=year.items short=true %}
       </section>
     {% endfor %}
