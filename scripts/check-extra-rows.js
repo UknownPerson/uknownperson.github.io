@@ -1,4 +1,4 @@
-// 首页 ⇄ 文章列表：两页都有的文章，只要目标页视口内可见、源页里的那份在视口内或视口下沿外一屏内，就从真实位置飞过来（共享元素飞行）；
+// 首页 ⇄ 文章列表：两页都有的文章，只要目标页视口内可见、源页里的那份在视口内或视口上、下沿外一屏内（含源页已滚动），就从真实位置飞过来（共享元素飞行）；
 //   源页里没有、或远在一屏之外的 → 在目标页里各自淡入上移。
 // 检查：1) 这类行在转场过程中透明度或位移有变化；2) 转场结束后可见（不透明度 1、没有残留动画）；3) 途中不出现在左上角；
 // 4) 两页都可见的行（共享飞行）不再被额外升起。覆盖 1280x1500、390x1800、390x844 × 首页→列表、列表→首页。
@@ -7,15 +7,16 @@ const { chromium } = require('playwright');
 const base = process.argv.slice(2).find(a => /^https?:/.test(a)) || 'http://localhost:4000';
 (async () => {
   const browser = await chromium.launch(); let bad = 0, n = 0;
-  for (const [W, H] of [[1280, 1500], [390, 1800], [390, 844]]) for (const [A, B] of [['/', '/posts/'], ['/posts/', '/'], ['/', '/posts/']]) {
+  for (const [W, H] of [[1280, 1500], [390, 1800], [390, 844]]) for (const [A, B, SC] of [['/', '/posts/', 0], ['/posts/', '/', 0], ['/', '/posts/', 700], ['/posts/', '/', 700]]) {
     const ctx = await browser.newContext({ viewport: { width: W, height: H } }); const page = await ctx.newPage();
     await page.goto(base + A); await page.waitForTimeout(1500);
+    await page.evaluate(y => scrollTo(0, y), SC); await page.waitForTimeout(400);
     await page.evaluate(B => {
       const vis = () => document.querySelector('.view:not([inert])');
       const on = r => r.width > 0 && r.bottom > 70 && r.top < innerHeight - 2;
       const rowsOf = v => [...v.querySelectorAll('.post-row')].map(a => ({ p: a.pathname, on: on(a.querySelector('.post-title').getBoundingClientRect()) }));
       window.__src = new Set(rowsOf(vis()).filter(r => r.on).map(r => r.p));
-      window.__near = new Set([...vis().querySelectorAll('.post-row')].filter(a => { const r = a.querySelector('.post-title').getBoundingClientRect(); return r.width > 0 && r.bottom > 70 && r.top < innerHeight * 2 - 40; }).map(a => a.pathname));
+      window.__near = new Set([...vis().querySelectorAll('.post-row')].filter(a => { const r = a.querySelector('.post-title').getBoundingClientRect(); return r.width > 0 && r.bottom > 70 - innerHeight && r.top < innerHeight * 2 - 40; }).map(a => a.pathname));
       window.__tr = {}; window.__flown = new Set(); window.__corner = []; const t0 = performance.now();
       const target = () => document.querySelector('.view[data-path="' + B + '"]');
       (function f() { const t = performance.now() - t0, v = target();
@@ -41,7 +42,7 @@ const base = process.argv.slice(2).find(a => /^https?:/.test(a)) || 'http://loca
       else if (r.on) { need++; if (!rose && !r.flown) errs.push(`行${i} 目标页可见、源页里没有近处的那份，转场中却没有动`); }
     });
     if (out.corner.length) errs.push('行出现在左上角');
-    if (errs.length) { bad++; console.log(`✗ [${W}x${H}] ${A} → ${B} (需要动的行 ${need}): ${[...new Set(errs)].slice(0, 4).join(' ; ')}`); }
+    if (errs.length) { bad++; console.log(`✗ [${W}x${H}] ${A} → ${B} 滚动${SC} (需要动的行 ${need}): ${[...new Set(errs)].slice(0, 4).join(' ; ')}`); }
     await ctx.close();
   }
   console.log(`\n${n} 种切换，${bad} 种有问题`); await browser.close(); process.exit(bad ? 1 : 0);

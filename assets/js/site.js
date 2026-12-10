@@ -1622,8 +1622,8 @@
     }
     function docTop(el) { return el.getBoundingClientRect().top + scrollY; }
     function onScreen(r) { return r.width > 0 && r.bottom > headerBottom() + 2 && r.top < (window.__fold ? __fold() : innerHeight) - 2; } // 露出一部分就飞（替身在顶栏下面，被挡住的那截照样挡着）
-    // 视口下沿外一屏内也算“近”：两页的同一篇文章只要有一头在视口里、另一头在视口下一屏内，就从/向真实位置飞（超出视口的部分看不见）
-    function near(r) { return r.width > 0 && r.bottom > headerBottom() + 2 && r.top < (window.__fold ? __fold() : innerHeight) + innerHeight; }
+    // 视口上沿、下沿外各一屏内也算“近”：两页的同一篇文章只要有一头在视口里、另一头在视口下一屏内，就从/向真实位置飞（超出视口的部分看不见）
+    function near(r) { return r.width > 0 && r.bottom > headerBottom() + 2 - innerHeight && r.top < (window.__fold ? __fold() : innerHeight) + innerHeight; }
     function ghost(el, r) {
       var c = el.cloneNode(true), cs = getComputedStyle(el);
       c.removeAttribute('id');
