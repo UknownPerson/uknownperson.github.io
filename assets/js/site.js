@@ -1622,6 +1622,8 @@
     }
     function docTop(el) { return el.getBoundingClientRect().top + scrollY; }
     function onScreen(r) { return r.width > 0 && r.bottom > headerBottom() + 2 && r.top < (window.__fold ? __fold() : innerHeight) - 2; } // 露出一部分就飞（替身在顶栏下面，被挡住的那截照样挡着）
+    // 视口下沿外一屏内也算“近”：两页的同一篇文章只要有一头在视口里、另一头在视口下一屏内，就从/向真实位置飞（超出视口的部分看不见）
+    function near(r) { return r.width > 0 && r.bottom > headerBottom() + 2 && r.top < (window.__fold ? __fold() : innerHeight) + innerHeight; }
     function ghost(el, r) {
       var c = el.cloneNode(true), cs = getComputedStyle(el);
       c.removeAttribute('id');
@@ -1710,7 +1712,7 @@
         // 两头文字不一样的（最近文章 ⇄ 2026）不飞，新位置不在屏幕上的也不飞：跟着各自的视图淡出、浮现。日期例外（datePart）
         var wa = words(ref), wb = b && words(b), part = b ? datePart(key, wa, wb) : null;
         var isMin = /\|min$/.test(key); // 阅读分钟数：列表“· 4 分钟” ⇄ 文章页“约 4 分钟读完”，文字不同也飞（见下面 minutes）
-        var fly = b && (wa === wb || part || isMin) && onScreen(rb);
+        var fly = b && (wa === wb || part || isMin) && near(rb) && (onScreen(rb) || olds.length > 0 || onScreen(s.rect || rb));
         if (!fly) {
           // 途中已经在飞、这次不飞了：在原地跟着旧视图淡出、轻轻离开
           olds.forEach(function (g) {
@@ -1965,7 +1967,7 @@
       shared(from).forEach(function (it) {
         if (srcs[it.key]) return;
         var r = it.el.getBoundingClientRect();
-        if (onScreen(r)) srcs[it.key] = { el: it.el, rect: r, op: fromOp, ghosts: [] };
+        if (near(r)) srcs[it.key] = { el: it.el, rect: r, op: fromOp, ghosts: [] };
       });
 
       // 2. 撤掉上一次的动画（替身元素先留着，下面接着用），把页面排成新视图
