@@ -1715,7 +1715,7 @@
     // 在落定的那一刻正好消失。全程只改 opacity（合成线程），落定时不再有“停住再换”的一步
     // 注意：交接只能放在替身已经几乎到位（弹簧收敛到 <0.25px）之后；放在 40%–70% 时替身还在飞，真字标已在终点，两层叠着就是“重影”
     var HAND = { inA: .66, inB: .84, outA: .84 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→1 淡出
-    function handoff(flyer, to, sp) {
+    function handoff(flyer, to, sp, dotFly) {
       var T = sp.T, out = [];
       var real = isHome(to) ? [to.querySelector('.hero-word'), to.querySelector('.hero-liquid') || document.querySelector('.hero-liquid')] : [wordmark];
       real.forEach(function (r) {
@@ -1725,6 +1725,12 @@
           { delay: T * HAND.inA, duration: T * (HAND.inB - HAND.inA), easing: 'linear', fill: 'both' }));
       });
       if (flyer.el.animate) out.push(flyer.el.animate([{ opacity: 1 }, { opacity: 0 }], { delay: T * HAND.outA, duration: T * (1 - HAND.outA), easing: 'linear', fill: 'both' }));
+      // 圆点：替身组和字标一起在 outA→1 淡出，而真圆点要等落定才显示，中间会有一段半透明、随后“啪”地出现的闪烁。
+      // 所以回首页时让真圆点在替身开始淡出的那一刻就变成可见（此时替身已停在原位，两者重合同色），落定后无缝接上
+      if (dotFly && isHome(to)) {
+        var rd = to.querySelector('.hero-dot');
+        if (rd && rd.animate) out.push(rd.animate([{ visibility: 'visible' }, { visibility: 'visible' }], { delay: T * HAND.outA, duration: 1, fill: 'forwards' }));
+      }
       return out;
     }
 
@@ -1842,7 +1848,7 @@
           { offset: 1, opacity: 1, transform: ty(fb) }
         ], opts));
       }
-      if (flyer) anims = anims.concat(flyer.anims, handoff(flyer, to, sp));
+      if (flyer) anims = anims.concat(flyer.anims, handoff(flyer, to, sp, dotFly));
       if (dotFly) anims.push(dotFly.anim);
       anims = anims.concat(mo.anims);
       root.classList.add('scroll-hold'); // 切换途中页面不能滚（见下面 hold）
