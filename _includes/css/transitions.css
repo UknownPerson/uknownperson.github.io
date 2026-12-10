@@ -98,7 +98,13 @@
 .views { display: grid; position: relative; }        /* 加 position: relative */
 .view { grid-area: 1 / 1; min-width: 0; }
 /* 不在显示的视图：保留排版（首页粒子字照常初始化），但不占高度、看不见、不能操作 */
-.view[inert]:not(.is-leaving) { height: 0; overflow: hidden; visibility: hidden; }
+.view[inert]:not(.is-leaving) {
+  height: 0;
+  min-height: 0;          /* grid item 的 min-height:auto 会用内容尺寸，显式归零 */
+  overflow: hidden;
+  visibility: hidden;
+  contain: size layout paint;   /* 内容完全不参与外部尺寸计算 */
+}
 /* 离场视图脱离网格流：不再参与行高，页面高度只由目标视图决定 */
 .view.is-leaving { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 
