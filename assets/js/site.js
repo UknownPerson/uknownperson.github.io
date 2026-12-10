@@ -504,6 +504,7 @@
       var token = ++gen, shiftX = 0, shiftY = 0, mask, g, lettersImg = [], px, img, mw, tmp = [], by = 0;
       var steps = [function () {
         built = layoutKey();
+        if (window.__dbg) window.__dbg('setup key=' + built);
         W = Math.ceil(r.width + PAD * 2); H = Math.ceil(r.height + PAD * 2);
         // 画布左上角对齐到整数个物理像素，否则字的边缘会和真实文字错开半个像素
         var sx = Math.round((r.left - PAD) * dpr) / dpr, sy = Math.round((r.top - PAD) * dpr) / dpr;
@@ -955,6 +956,7 @@
       ready = true;
       if (intro && !running) { running = true; requestAnimationFrame(step); }
       if (pending) { var p0 = pending; pending = null; track(p0[0] - 1, p0[1]); track(p0[0], p0[1]); }
+      if (window.__dbg) window.__dbg('takeOver');
       if (root.classList.contains('vt-hero')) guard();
     }
     // 经页面切换进来后的前 3 秒，每帧核对一次画布按什么布局建的、页面现在是什么布局。
@@ -964,7 +966,7 @@
       var t0 = performance.now();
       (function tick() {
         if (!ready) return;
-        if (!root.classList.contains('brand-flying') && !word.closest('[inert]') && word.getBoundingClientRect().width && layoutKey() !== built) setup();
+        if (!root.classList.contains('brand-flying') && !word.closest('[inert]') && word.getBoundingClientRect().width && layoutKey() !== built) { if (window.__dbg) window.__dbg('guard rebuild'); setup(); }
         if (performance.now() - t0 < 3000) requestAnimationFrame(tick);
       })();
     }

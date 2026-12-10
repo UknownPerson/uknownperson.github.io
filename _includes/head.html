@@ -138,6 +138,41 @@
     });
   })();
 </script>
+{%- comment -%} 调试面板：网址带 ?debug 打开后整个会话有效（?nodebug 关闭），把切换期间的布局、视口、画布数据显示在屏幕上，供排查 iPhone 上的问题 {%- endcomment %}
+<script>
+  (function () {
+    var ss; try { ss = sessionStorage; if (/[?&]debug\b/.test(location.search)) ss.setItem('dbg', '1'); if (/[?&]nodebug\b/.test(location.search)) ss.removeItem('dbg'); if (ss.getItem('dbg') !== '1') return; } catch (e) { return; }
+    var t0 = performance.now(), lines = [];
+    try { lines = JSON.parse(ss.getItem('dbglog') || '[]'); } catch (e) {}
+    function f(v) { return typeof v === 'number' ? v.toFixed(1) : v; }
+    function r(el) { if (!el) return '-'; var b = el.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(f).join(','); }
+    function state() {
+      var vv = window.visualViewport;
+      return 'iw' + innerWidth + ' ih' + innerHeight + ' vv' + (vv ? f(vv.width) + 'x' + f(vv.height) + '@' + f(vv.offsetTop) + ' s' + f(vv.scale) : '-') + ' sy' + f(scrollY) + ' hdr' + r(document.querySelector('.site-header')) + ' word' + r(document.querySelector('.view:not([inert]) .hero-word') || document.querySelector('.hero-word')) + ' cv' + r(document.querySelector('.hero-liquid')) + ' ' + (document.querySelector('.hero-name') && document.querySelector('.hero-name').classList.contains('is-liquid') ? 'LIQ' : 'txt');
+    }
+    var box;
+    function push(m) {
+      lines.push(f(performance.now() - t0 | 0) + ' ' + m);
+      if (lines.length > 70) lines.shift();
+      try { ss.setItem('dbglog', JSON.stringify(lines)); } catch (e) {}
+      if (box) box.textContent = lines.slice(-26).join('\n');
+    }
+    window.__dbg = function (m) { push(m + ' | ' + state()); };
+    document.addEventListener('DOMContentLoaded', function () {
+      box = document.createElement('pre');
+      box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;max-height:45vh;overflow:hidden;margin:0;padding:4px 6px;background:rgba(0,0,0,.78);color:#9f9;font:9px/1.25 monospace;z-index:99999;pointer-events:none;white-space:pre-wrap;word-break:break-all';
+      document.body.appendChild(box);
+      box.textContent = lines.slice(-26).join('\n');
+    });
+    push('--- ' + location.pathname + ' load');
+    addEventListener('pagereveal', function (e) { window.__dbg('pagereveal vt=' + !!e.viewTransition); if (e.viewTransition) e.viewTransition.finished.then(function () { window.__dbg('vt finished'); }, function () { window.__dbg('vt aborted'); }); });
+    addEventListener('resize', function () { window.__dbg('resize'); });
+    if (window.visualViewport) visualViewport.addEventListener('resize', function () { window.__dbg('vv resize'); });
+    // 页面出现后的 3 秒里每 150ms 记一次
+    var n = 0;
+    (function tick() { if (document.body && n % 1 === 0) window.__dbg('t'); if (++n < 20) setTimeout(tick, 150); })();
+  })();
+</script>
 {%- assign v = site.time | date: '%s' %}
 <link rel="icon" href="{{ '/assets/icon-ink.svg' | relative_url }}" type="image/svg+xml">
 <link rel="icon" href="{{ '/assets/icon-ink-512.png' | relative_url }}" type="image/png" sizes="512x512">
