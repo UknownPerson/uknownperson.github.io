@@ -2055,10 +2055,46 @@
       return ps[i];
     }
 
+    // 落定校验（开发用）：撤掉动画前量替身，落定后量同一个 key 的真元素，第一个字的位置和整个框都要对上。
+    // 偏差超过 0.3px 就记进 window.__sharedDev，?debug 面板里也会显示。平时（没开 ?debug、也没设 __sharedVerify）不量，不花时间
+    var DEV_TOL = .3;
+    function glyphRect(el) {
+      var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: function (n) { return /\S/.test(n.nodeValue) && !(n.parentNode.closest && n.parentNode.closest('[aria-hidden="true"]') && n.parentNode.closest('[aria-hidden="true"]') !== el) ? 1 : 3; } }), n = w.nextNode();
+      if (!n) return null;
+      var i = n.nodeValue.search(/\S/), rg = document.createRange();
+      rg.setStart(n, i); rg.setEnd(n, i + 1);
+      return rg.getBoundingClientRect();
+    }
+    function snapShared(state) {
+      if (!(window.__dbg || window.__sharedVerify)) return null;
+      return state.ghosts.filter(function (g) { return g.key && num(getComputedStyle(g.el).opacity, 1) >= .5; }).map(function (g) {
+        return { key: g.key, date: !!g.date, box: g.el.getBoundingClientRect(), glyph: g.date ? null : glyphRect(g.el) };
+      });
+    }
+    function verifyShared(snaps, keep) {
+      if (!snaps) return;
+      var real = {}, bad = [];
+      shared(keep).forEach(function (it) { real[it.key] = it.el; });
+      snaps.forEach(function (sn) {
+        var el = real[sn.key];
+        if (!el) return;
+        var r = el.getBoundingClientRect();
+        if (!r.width) return;
+        var d = { top: Math.abs(sn.box.top - r.top) };
+        if (!sn.date) { d.left = Math.abs(sn.box.left - r.left); d.width = Math.abs(sn.box.width - r.width); d.height = Math.abs(sn.box.height - r.height); var g = glyphRect(el); if (g && sn.glyph) { d.glyphX = Math.abs(sn.glyph.left - g.left); d.glyphY = Math.abs(sn.glyph.top - g.top); } }
+        var worst = Object.keys(d).filter(function (k) { return d[k] > DEV_TOL; });
+        if (worst.length) bad.push(sn.key + ' ' + worst.map(function (k) { return k + ' ' + d[k].toFixed(2); }).join(' '));
+      });
+      var log = window.__sharedDev = window.__sharedDev || [];
+      log.push({ to: keep.getAttribute('data-path'), n: snaps.length, keys: snaps.map(function (x) { return x.key; }), bad: bad });
+      if (log.length > 30) log.shift();
+      if (bad.length && window.__dbg) window.__dbg('shared-dev ' + bad.join(' ; '));
+    }
     // 停在目的地：撤掉所有动画，把页面整理成那个视图的静止状态
     function settle(keep, scroll) {
       var state = fx;
       fx = null;
+      var snaps = state ? snapShared(state) : null;
       if (state) {
         state.anims.forEach(function (a) { a.cancel(); });
         if (state.flyer) state.flyer.el.remove();
@@ -2077,6 +2113,7 @@
       // 圆点跟着字标飞回来的：替身已经停在原位，真圆点直接接上；否则滴一次（已经滴过的不会再滴）
       if (isHome(keep) && window.__dot) { if (state && state.dotFly) window.__dot.show(); else window.__dot.drop(); }
       bar();
+      verifyShared(snaps, keep);
       var waiting = idle; idle = [];
       waiting.forEach(function (fn) { requestAnimationFrame(fn); });
     }
