@@ -1199,17 +1199,18 @@
         var a;
         if (low) {
           var t0 = performance.now() + base + Math.min(i, 8) * 60, raf = 0, dead = false;
+          el.style.willChange = 'auto'; // CSS 里 .in:not(.done) 有 will-change，会把它重新提升成合成图层
           el.style.opacity = '0'; el.style.transform = 'translateY(' + dir + 'px)';
           a = { oncancel: null, onfinish: null, cancel: function () {
             if (dead) return; dead = true; cancelAnimationFrame(raf);
-            el.style.opacity = ''; el.style.transform = ''; if (this.oncancel) this.oncancel();
+            el.style.opacity = ''; el.style.transform = ''; el.style.willChange = ''; if (this.oncancel) this.oncancel();
           } };
           (function frame(now) {
             if (dead) return;
             var t = Math.min(1, Math.max(0, (now - t0) / 900)), e = 1 - Math.pow(1 - t, 4);
             el.style.opacity = String(e); el.style.transform = 'translateY(' + (dir * (1 - e)).toFixed(2) + 'px)';
             if (t < 1) { raf = requestAnimationFrame(frame); return; }
-            dead = true; el.style.opacity = ''; el.style.transform = ''; if (a.onfinish) a.onfinish();
+            dead = true; el.style.opacity = ''; el.style.transform = ''; el.style.willChange = ''; if (a.onfinish) a.onfinish();
           })(performance.now());
         } else {
           var from = { opacity: 0, transform: 'translateY(' + dir + 'px)' }, to = { opacity: 1, transform: 'none' };
