@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 const base = process.argv.slice(2).find(a => /^https?:/.test(a)) || 'http://localhost:4000';
 (async () => {
   const browser = await chromium.launch(); let bad = 0, n = 0;
-  for (const [W, H] of [[1280, 1500], [390, 1800], [390, 844]]) for (const [A, B, SC] of [['/', '/posts/', 0], ['/posts/', '/', 0], ['/', '/posts/', 700], ['/posts/', '/', 700]]) {
+  for (const [W, H] of [[1280, 1500], [390, 1800], [390, 844]]) for (const [A, B, SC] of [['/', '/posts/', 0], ['/posts/', '/', 0], ['/', '/posts/', 700], ['/posts/', '/', 700], ['/posts/', '/', 5000]]) {
     const ctx = await browser.newContext({ viewport: { width: W, height: H } }); const page = await ctx.newPage();
     await page.goto(base + A); await page.waitForTimeout(1500);
     await page.evaluate(y => scrollTo(0, y), SC); await page.waitForTimeout(400);
@@ -48,6 +48,7 @@ const base = process.argv.slice(2).find(a => /^https?:/.test(a)) || 'http://loca
       }
     });
     if (out.corner.length) errs.push('行出现在左上角');
+    if (B === '/' && !out.rows.some(r => r.src && r.on) && out.rows.some(r => r.flown)) errs.push('两页画面里没有同一篇文章，却还在飞行');
     if (out.clipSeen) errs.push('转场中出现了裁切/遮罩容器');
     if (errs.length) { bad++; console.log(`✗ [${W}x${H}] ${A} → ${B} 滚动${SC} (需要动的行 ${need}): ${[...new Set(errs)].slice(0, 4).join(' ; ')}`); }
     await ctx.close();

@@ -1720,6 +1720,11 @@
       var anims = [], ghosts = [], hidden = [], plan = [];
       var byKey = {};
       shared(to).forEach(function (it) { byKey[it.key] = it.el; });
+      // 文章页 → 首页（往回走）总判断：两页画面里是否有同一篇文章（起点、终点都在画面里）。一个都没有就整体不飞，全部走原有的淡入淡出
+      var overlap = m < 0 || Object.keys(srcs).some(function (k) {
+        var sk = srcs[k], bk = byKey[k];
+        return k.indexOf('|') > 0 && bk && ((sk.ghosts && sk.ghosts.length) || (sk.rect && onScreen(sk.rect))) && onScreen(bk.getBoundingClientRect());
+      });
       Object.keys(srcs).forEach(function (key) {
         var s = srcs[key], b = byKey[key], olds = s.ghosts || [];
         var dg = olds.filter(function (g) { return g.date; })[0];
@@ -1728,7 +1733,7 @@
         // 两头文字不一样的（最近文章 ⇄ 2026）不飞，新位置不在屏幕上的也不飞：跟着各自的视图淡出、浮现。日期例外（datePart）
         var wa = words(ref), wb = b && words(b), part = b ? datePart(key, wa, wb) : null;
         var isMin = /\|min$/.test(key); // 阅读分钟数：列表“· 4 分钟” ⇄ 文章页“约 4 分钟读完”，文字不同也飞（见下面 minutes）
-        var fly = b && (wa === wb || part || isMin) && near(rb) && (onScreen(rb) || olds.length > 0 || onScreen(s.rect || rb));
+        var fly = b && (wa === wb || part || isMin) && overlap && near(rb) && (onScreen(rb) || olds.length > 0 || onScreen(s.rect || rb));
         if (!fly) {
           // 途中已经在飞、这次不飞了：在原地跟着旧视图淡出、轻轻离开
           olds.forEach(function (g) {
