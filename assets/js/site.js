@@ -1742,7 +1742,8 @@
           var o = i / N, k = k0 + (1 - k0) * o;
           var fx = Fx + (Lx - Fx) * o, fy = Fy + (Ly - Fy) * o; // 替身第一个字母此刻的位置（线性，和 flyFrames 一致）
           var tx = fx - Ox - k * (Lx - Ox), ty = fy - Oy - k * (Ly - Oy) - V[i];
-          kf.push({ offset: o, transformOrigin: '0 0', transform: i === N ? 'none' : 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + k.toFixed(5) + ')' });
+          // 用独立的 translate / scale 属性而不是 transform：顶栏字标在飞行期间被 CSS 的 transform: none !important 锁住（为了量静止位置），!important 会压过动画
+          kf.push({ offset: o, transformOrigin: '0 0', translate: i === N ? 'none' : tx.toFixed(2) + 'px ' + ty.toFixed(2) + 'px', scale: i === N ? 'none' : k.toFixed(5) });
         }
         out.push(r.animate(kf, { duration: T, easing: easing, fill: 'both' }));
         // visibility 也写进关键帧：飞行中真字标被 .brand-flying 藏着，这里让它在淡入期间（以及之前的透明期）算作可见
