@@ -95,11 +95,12 @@
 /* ========== 首页 ⇄ 文章：同一个页面里切换，随时可以打断 ==========
    两个视图叠在同一格里。切换时旧视图淡出、新视图浮现，字标由一个替身（.brand-flyer）在大字和顶栏之间飞；
    全部是脚本里的 Web Animations，中途再点就原路倒回（见 site.js 的 views）。 */
-.views { display: grid; }
+.views { display: grid; position: relative; }        /* 加 position: relative */
 .view { grid-area: 1 / 1; min-width: 0; }
 /* 不在显示的视图：保留排版（首页粒子字照常初始化），但不占高度、看不见、不能操作 */
 .view[inert]:not(.is-leaving) { height: 0; overflow: hidden; visibility: hidden; }
-.view.is-leaving { pointer-events: none; }
+/* 离场视图脱离网格流：不再参与行高，页面高度只由目标视图决定 */
+.view.is-leaving { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 
 .brand-flyer {
   position: fixed;
