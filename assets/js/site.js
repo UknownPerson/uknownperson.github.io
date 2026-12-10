@@ -1211,6 +1211,14 @@
         var r = el.getBoundingClientRect();
         if (r.bottom > 0 && r.top < revealEdge()) { observer.unobserve(el); list.push(el); }
       });
+      // 文章列表按整体算：列表里有一条该浮现了，同一列表里还没浮现的其余条目一并跟着浮现（不再各自判定，底栏后面、观察器报不上来的条目也不会漏）
+      list.slice().forEach(function (el) {
+        var ul = el.parentNode;
+        if (!ul || !ul.classList || !ul.classList.contains('post-list')) return;
+        Array.prototype.forEach.call(ul.children, function (li) {
+          if (li.hasAttribute('data-reveal') && !li.classList.contains('in') && list.indexOf(li) < 0 && li.offsetParent) { observer.unobserve(li); list.push(li); }
+        });
+      });
       list.sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; });
       // 整页切换（跨文档过渡）进行中：靠前的几个（标题、摘要、日期）照常无模糊地浮现，其余的等过渡播完再浮现，
       // 这样它们能带模糊（iPhone Safari 在过渡中合成模糊图层会画出品红线，所以过渡期间不能模糊；过渡结束后就没这个问题了）
