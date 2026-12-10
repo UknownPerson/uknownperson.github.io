@@ -1715,27 +1715,41 @@
     // 替身每个字母的位置/字号本来就是起点到终点的线性插值，真字标整体的“位移+缩放”线性插值和它逐字重合。
     // 换层放在弹簧走完约 90%–98% 的时候（约 32%–52% 的时间），此时新视图已经基本不透明，又还在明显运动；全程只改 opacity 和 transform（合成线程）
     var HAND = { inA: .32, inB: .42, outA: .42, outB: .52 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→outB 淡出
-    function handoff(flyer, to, sp) {
+    function handoff(flyer, to, sp, viewAnim) {
       var T = sp.T, out = [], from = flyer.from, dst = flyer.to;
-      var real = isHome(to) ? [to.querySelector('.hero-word'), to.querySelector('.hero-liquid') || document.querySelector('.hero-liquid')] : [wordmark];
-      var dv = isHome(to) ? matOf(to).f : 0; // 新视图此刻（起点帧）还偏着的距离
+      var homeDst = isHome(to);
+      var real = homeDst ? [to.querySelector('.hero-word'), to.querySelector('.hero-liquid') || document.querySelector('.hero-liquid')] : [wordmark];
       var k0 = from.f / dst.f;
-      var L0x = dst.xs[0], L0y = dst.base - lift * dst.f + dv; // 真字标第一个字母此刻的左上角（屏幕坐标）
-      var F0x = from.xs[0], F0y = from.base - lift * from.f;   // 替身第一个字母起点的左上角
-      var easing = sp.css || 'linear';
+      var Lx = dst.xs[0], Ly = dst.base - lift * dst.f;       // 真字标第一个字母终点的左上角（屏幕坐标）
+      var Fx = from.xs[0], Fy = from.base - lift * from.f;   // 替身第一个字母起点的左上角
+      // 首页大字在新视图里，而新视图自己也在动（先停一会儿、再按自己的曲线滑回原位，不是和替身同一条线性路径）。
+      // 真字标在视图里，屏幕位置 = 自己的变换 + 视图此刻的位移，所以自己的变换要把视图位移扣掉。视图位移不是线性的，逐点采样：
+      // 临时建一条同关键帧、线性、暂停的动画，把进度拨到各点读视图的 transform，读完撤掉
+      var N = 24, V = [];
+      for (var i = 0; i <= N; i++) V.push(0);
+      if (homeDst && viewAnim && viewAnim.effect && viewAnim.effect.getKeyframes) {
+        var probe = to.animate(viewAnim.effect.getKeyframes(), { duration: 1000, easing: 'linear', fill: 'both' });
+        probe.pause();
+        for (var j = 0; j <= N; j++) { probe.currentTime = 1000 * j / N; V[j] = matOf(to).f; }
+        probe.cancel();
+      }
+      var dv0 = V[0], easing = sp.css || 'linear';
       real.forEach(function (r) {
         if (!r || !r.animate) return;
-        var rc = r.getBoundingClientRect(), Ox = rc.left, Oy = rc.top; // 变换原点取元素自己的左上角
-        var tx = F0x - Ox - k0 * (L0x - Ox), ty = F0y - Oy - k0 * (L0y - Oy);
-        out.push(r.animate([
-          { transformOrigin: '0 0', transform: 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + k0.toFixed(5) + ')' },
-          { transformOrigin: '0 0', transform: 'none' }
-        ], { duration: T, easing: easing, fill: 'both' }));
+        var rc = r.getBoundingClientRect(), Ox = rc.left, Oy = rc.top - dv0; // 变换原点：元素自己的左上角在没有视图位移时的位置
+        var kf = [];
+        for (var i = 0; i <= N; i++) {
+          var o = i / N, k = k0 + (1 - k0) * o;
+          var fx = Fx + (Lx - Fx) * o, fy = Fy + (Ly - Fy) * o; // 替身第一个字母此刻的位置（线性，和 flyFrames 一致）
+          var tx = fx - Ox - k * (Lx - Ox), ty = fy - Oy - k * (Ly - Oy) - V[i];
+          kf.push({ offset: o, transformOrigin: '0 0', transform: i === N ? 'none' : 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + k.toFixed(5) + ')' });
+        }
+        out.push(r.animate(kf, { duration: T, easing: easing, fill: 'both' }));
         // visibility 也写进关键帧：飞行中真字标被 .brand-flying 藏着，这里让它在淡入期间（以及之前的透明期）算作可见
         out.push(r.animate([{ opacity: 0, visibility: 'visible' }, { opacity: 1, visibility: 'visible' }],
           { delay: T * HAND.inA, duration: T * (HAND.inB - HAND.inA), easing: 'linear', fill: 'both' }));
       });
-      // 只淡出替身的字母；圆点替身（在同一个组里）要一直留到落定，它还在跳弧线，落定时再换成真圆点（见 dot 闪烁的修复）
+      // 只淡出替身的字母；圆点替身（在同一个组里）要一直留到落定，它还在跳弧线，落定时再换成真圆点
       Array.prototype.forEach.call(flyer.el.querySelectorAll('.brand-flyer'), function (l) {
         if (l.animate) out.push(l.animate([{ opacity: 1 }, { opacity: 0 }], { delay: T * HAND.outA, duration: T * (HAND.outB - HAND.outA), easing: 'linear', fill: 'both' }));
       });
@@ -1840,11 +1854,12 @@
         ], opts));
       });
       // 新视图：从此刻的样子（看不见时是偏开 18px、透明）等一会儿再浮现；已经露出多少，等待就缩短多少
-      anims.push(to.animate([
+      var viewAnim = to.animate([
         { offset: 0, opacity: enter.op, transform: 'translateY(' + enter.y.toFixed(1) + 'px)' },
         { offset: hold * (1 - enter.op), opacity: enter.op, transform: 'translateY(' + enter.y.toFixed(1) + 'px)', easing: 'cubic-bezier(.25, .6, .35, 1)' },
         { offset: 1, opacity: 1, transform: 'none' }
-      ], opts));
+      ], opts);
+      anims.push(viewAnim);
       // 页脚：在此刻的位置淡出，看不见的时候换到新位置，再跟在新内容后面浮现。落定时撤掉动画，页脚正好就在那个位置上，不会跳
       if (foot) {
         var fa = footSeen.top - (footNow - sTo), fb = footNew - footNow, ty = function (v) { return 'translateY(' + v.toFixed(1) + 'px)'; };
@@ -1856,7 +1871,7 @@
           { offset: 1, opacity: 1, transform: ty(fb) }
         ], opts));
       }
-      if (flyer) anims = anims.concat(flyer.anims, handoff(flyer, to, sp));
+      if (flyer) anims = anims.concat(flyer.anims, handoff(flyer, to, sp, viewAnim));
       if (dotFly) anims.push(dotFly.anim);
       anims = anims.concat(mo.anims);
       root.classList.add('scroll-hold'); // 切换途中页面不能滚（见下面 hold）
