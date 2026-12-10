@@ -1166,6 +1166,35 @@
     var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     function revealEdge() { return coarse ? innerHeight + 96 : innerHeight * .96; }
 
+    // iPhone Safari：落在 innerHeight 之下（悬浮底栏后面）的那一截画面，页面里的任何动画（合成的、逐帧改样式的）都不会被重绘，要等动画结束才一次冒出来
+    // （?debug 录屏确认：样式值在变，画面不动）。只在 iOS WebKit 上：这样的行内部分（日期分钟、标题、摘要）先藏着，
+    // 滚动到 innerHeight 以内再单独淡入上移；页面滚不到那个位置时（滚到底也进不来）不藏，免得永远看不见
+    var iosWk = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var held = [], holdOn = false;
+    function releaseHeld(force) {
+      held = held.filter(function (c) {
+        if (!c.isConnected) return false;
+        if (!force && c.getBoundingClientRect().bottom > innerHeight - 4) return true;
+        c.style.opacity = '';
+        if (c.animate) c.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 700, easing: easeOut });
+        return false;
+      });
+      if (!held.length && holdOn) { removeEventListener('scroll', onHeldScroll); holdOn = false; }
+    }
+    var heldTick = false;
+    function onHeldScroll() { if (!heldTick) { heldTick = true; requestAnimationFrame(function () { heldTick = false; releaseHeld(false); }); } }
+    function hold(el) {
+      if (!el.matches || !el.matches('li')) return;
+      var room = root.scrollHeight - innerHeight - scrollY;
+      Array.prototype.forEach.call(el.querySelectorAll('.post-meta, .post-title, .post-desc'), function (c) {
+        var over = c.getBoundingClientRect().bottom - (innerHeight - 4);
+        if (over <= 0 || over > room) return;
+        c.style.opacity = '0';
+        held.push(c);
+      });
+      if (held.length && !holdOn) { holdOn = true; addEventListener('scroll', onHeldScroll, { passive: true }); }
+    }
+
     // 动画结束后撤掉图层提升（.done），文字恢复清晰渲染
     function settle(el) {
       var finished = false;
@@ -1193,30 +1222,10 @@
         if (!el.animate) { settle(el); el.classList.add('in'); return; }
         el.style.transition = 'none';
         el.classList.add('in');
-        // iPhone Safari：伸进底栏后面（innerHeight 之下）的那一截，合成图层上的动画不会被画出来（?debug 录屏里动画状态、样式值都正常，画面上摘要却直到结束才冒出来）。
-        // 这样的条目改用主线程逐帧写 opacity/transform（普通重绘，不依赖图层），不加模糊
-        var low = coarse && el.getBoundingClientRect().bottom > innerHeight - 8;
-        var a;
-        if (low) {
-          var t0 = performance.now() + base + Math.min(i, 8) * 60, raf = 0, dead = false;
-          el.style.willChange = 'auto'; // CSS 里 .in:not(.done) 有 will-change，会把它重新提升成合成图层
-          el.style.opacity = '0'; el.style.transform = 'translateY(' + dir + 'px)';
-          a = { oncancel: null, onfinish: null, cancel: function () {
-            if (dead) return; dead = true; cancelAnimationFrame(raf);
-            el.style.opacity = ''; el.style.transform = ''; el.style.willChange = ''; if (this.oncancel) this.oncancel();
-          } };
-          (function frame(now) {
-            if (dead) return;
-            var t = Math.min(1, Math.max(0, (now - t0) / 900)), e = 1 - Math.pow(1 - t, 4);
-            el.style.opacity = String(e); el.style.transform = 'translateY(' + (dir * (1 - e)).toFixed(2) + 'px)';
-            if (t < 1) { raf = requestAnimationFrame(frame); return; }
-            dead = true; el.style.opacity = ''; el.style.transform = ''; el.style.willChange = ''; if (a.onfinish) a.onfinish();
-          })(performance.now());
-        } else {
-          var from = { opacity: 0, transform: 'translateY(' + dir + 'px)' }, to = { opacity: 1, transform: 'none' };
-          if (blur) { from.filter = 'blur(6px)'; to.filter = 'none'; }
-          a = el.animate([from, to], { duration: 900, delay: base + Math.min(i, 8) * 60, easing: easeOut, fill: 'backwards' });
-        }
+        if (iosWk) hold(el);
+        var from = { opacity: 0, transform: 'translateY(' + dir + 'px)' }, to = { opacity: 1, transform: 'none' };
+        if (blur) { from.filter = 'blur(6px)'; to.filter = 'none'; }
+        var a = el.animate([from, to], { duration: 900, delay: base + Math.min(i, 8) * 60, easing: easeOut, fill: 'backwards' });
         el.__rv = a;
         var end = function () { if (el.__rv !== a) return; el.__rv = null; el.style.transition = ''; el.classList.add('done'); };
         a.onfinish = end; a.oncancel = end;
@@ -1315,6 +1324,7 @@
     // visible 为真时（页内切换途中掉头回到这篇文章），重置后浮现观察器马上就会判为“已进入视口”的那些直接恢复原样：
     // 屏幕上已经看得见的部分不重置，否则会一闪；判断和观察器一致（按未浮现时的位置加上切换起始帧的位移 dy、视口底部留 4%），落定后和播完再进来一样
     window.__revealReset = function (scope, visible, dy) {
+      held = held.filter(function (c) { if (!scope.contains(c)) return true; c.style.opacity = ''; return false; });
       var els = Array.prototype.slice.call(scope.querySelectorAll('[data-reveal].in'));
       if (!els.length) return;
       els.forEach(function (el) {
