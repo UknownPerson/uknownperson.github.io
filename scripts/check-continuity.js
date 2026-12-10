@@ -28,7 +28,7 @@ const base = process.argv[2] || 'http://localhost:4000';
         // 标题、日期替身：同一个 key 下看得见的替身按透明度加权的位置（替身可能换成另一个，但看起来应该在同一处）
         const g = {};
         document.querySelectorAll('.morph-ghost').forEach(el => {
-          const o = +getComputedStyle(el).opacity, r = R(el), k = el.textContent.trim();
+          const o = +getComputedStyle(el).opacity, r = R(el), k = (el.getAttribute('data-k') || '') + ' ' + el.textContent.trim();
           const q = g[k] = g[k] || [0, 0, 0]; q[0] += o; q[1] += o * r.left; q[2] += o * r.top;
         });
         for (const k in g) if (g[k][0] > .05) out['ghost ' + k] = [Math.min(g[k][0], 1), g[k][1] / g[k][0], g[k][2] / g[k][0]];

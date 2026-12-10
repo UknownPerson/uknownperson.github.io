@@ -1796,6 +1796,7 @@
         hidden.push(b);
         olds.forEach(function (g) { hidden.push(g.src); });
       });
+      ghosts.forEach(function (g) { if (g.key) g.el.setAttribute('data-k', g.key); }); // 自动检查按 key 认替身（几篇文章的分钟数、“·”文字一样）
       hidden.forEach(function (el) { el.classList.add('morph-src'); });
       return { anims: anims, ghosts: ghosts, hidden: hidden, plan: plan.sort() };
     }
