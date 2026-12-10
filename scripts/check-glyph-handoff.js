@@ -21,7 +21,7 @@ const DPRS = dArg ? [+dArg] : [1, 3];
 const THEMES = opt('theme', 'light,dark').split(',');
 const DIRS = opt('dir', 'both') === 'both' ? ['article-home', 'home-article'] : [opt('dir')];
 const FRAME = 1000 / 60;
-const START = +opt('start', .66); // 和 site.js HAND.inA 一致：重影就是在这之前真字标已经可见造成的
+const START = +opt('start', .32); // 和 site.js HAND.inA 一致：重影就是在这之前真字标已经可见造成的
 
 async function metrics(page, shots) {
   return page.evaluate(async shots => {

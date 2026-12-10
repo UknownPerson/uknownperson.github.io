@@ -1451,7 +1451,7 @@
       // 大字完整露出时，字母顶端始终在裁线下面，这条裁线不会裁到任何东西
       var cut = function (box) { return { clipPath: 'inset(' + (box.cut || 0).toFixed(2) + 'px 0 0 0)' }; };
       anims.push(el.animate([cut(from), cut(to)], opts));
-      return { el: el, anims: anims };
+      return { el: el, anims: anims, from: from, to: to };
     }
 
     // ---------- 圆点跟着字标飞 ----------
@@ -1709,28 +1709,36 @@
       return { anims: anims, ghosts: ghosts, hidden: hidden, plan: plan.sort() };
     }
 
-    // 替身和真字标的交接：替身是 DOM 文字，首页大字是粒子画布里的文字（另一套光栅化：像素对齐、抗锯齿、字距取整都略有不同），
-    // 在终点硬换会看到字形微微一变（高分屏上边缘错开一个物理像素、抗锯齿不同）。所以交接放在飞行的后半段，和飞行一起播完：
-    // 真字标（一直在终点位置，只是被藏着）先淡入，替身此时还完全不透明，字形中间始终是满墨；真字标完全显现后替身再淡出，
-    // 在落定的那一刻正好消失。全程只改 opacity（合成线程），落定时不再有“停住再换”的一步
-    // 注意：交接只能放在替身已经几乎到位（弹簧收敛到 <0.25px）之后；放在 40%–70% 时替身还在飞，真字标已在终点，两层叠着就是“重影”
-    var HAND = { inA: .66, inB: .84, outA: .84 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→1 淡出
-    function handoff(flyer, to, sp, dotFly) {
-      var T = sp.T, out = [];
+    // 替身和真字标的交接：替身是 DOM 文字，首页大字是粒子画布里的文字（另一套光栅化，边缘和抗锯齿略有不同），硬换会看到字形微微一变。
+    // 要在飞行途中换（运动盖住差别），两层就必须每一刻都重合，否则就是重影。做法：给真字标（首页是大字 + 粒子画布）套一条和替身
+    // 同样的变换动画——起点把它的第一个字母摆到替身第一个字母的起点位置并按字号比缩放，终点是 none，用同一条弹簧曲线播放。
+    // 替身每个字母的位置/字号本来就是起点到终点的线性插值，真字标整体的“位移+缩放”线性插值和它逐字重合。
+    // 换层放在弹簧走完约 90%–98% 的时候（约 32%–52% 的时间），此时新视图已经基本不透明，又还在明显运动；全程只改 opacity 和 transform（合成线程）
+    var HAND = { inA: .32, inB: .42, outA: .42, outB: .52 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→outB 淡出
+    function handoff(flyer, to, sp) {
+      var T = sp.T, out = [], from = flyer.from, dst = flyer.to;
       var real = isHome(to) ? [to.querySelector('.hero-word'), to.querySelector('.hero-liquid') || document.querySelector('.hero-liquid')] : [wordmark];
+      var dv = isHome(to) ? matOf(to).f : 0; // 新视图此刻（起点帧）还偏着的距离
+      var k0 = from.f / dst.f;
+      var L0x = dst.xs[0], L0y = dst.base - lift * dst.f + dv; // 真字标第一个字母此刻的左上角（屏幕坐标）
+      var F0x = from.xs[0], F0y = from.base - lift * from.f;   // 替身第一个字母起点的左上角
+      var easing = sp.css || 'linear';
       real.forEach(function (r) {
         if (!r || !r.animate) return;
+        var rc = r.getBoundingClientRect(), Ox = rc.left, Oy = rc.top; // 变换原点取元素自己的左上角
+        var tx = F0x - Ox - k0 * (L0x - Ox), ty = F0y - Oy - k0 * (L0y - Oy);
+        out.push(r.animate([
+          { transformOrigin: '0 0', transform: 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + k0.toFixed(5) + ')' },
+          { transformOrigin: '0 0', transform: 'none' }
+        ], { duration: T, easing: easing, fill: 'both' }));
         // visibility 也写进关键帧：飞行中真字标被 .brand-flying 藏着，这里让它在淡入期间（以及之前的透明期）算作可见
         out.push(r.animate([{ opacity: 0, visibility: 'visible' }, { opacity: 1, visibility: 'visible' }],
           { delay: T * HAND.inA, duration: T * (HAND.inB - HAND.inA), easing: 'linear', fill: 'both' }));
       });
-      if (flyer.el.animate) out.push(flyer.el.animate([{ opacity: 1 }, { opacity: 0 }], { delay: T * HAND.outA, duration: T * (1 - HAND.outA), easing: 'linear', fill: 'both' }));
-      // 圆点：替身组和字标一起在 outA→1 淡出，而真圆点要等落定才显示，中间会有一段半透明、随后“啪”地出现的闪烁。
-      // 所以回首页时让真圆点在替身开始淡出的那一刻就变成可见（此时替身已停在原位，两者重合同色），落定后无缝接上
-      if (dotFly && isHome(to)) {
-        var rd = to.querySelector('.hero-dot');
-        if (rd && rd.animate) out.push(rd.animate([{ visibility: 'visible' }, { visibility: 'visible' }], { delay: T * HAND.outA, duration: 1, fill: 'forwards' }));
-      }
+      // 只淡出替身的字母；圆点替身（在同一个组里）要一直留到落定，它还在跳弧线，落定时再换成真圆点（见 dot 闪烁的修复）
+      Array.prototype.forEach.call(flyer.el.querySelectorAll('.brand-flyer'), function (l) {
+        if (l.animate) out.push(l.animate([{ opacity: 1 }, { opacity: 0 }], { delay: T * HAND.outA, duration: T * (HAND.outB - HAND.outA), easing: 'linear', fill: 'both' }));
+      });
       return out;
     }
 
@@ -1848,7 +1856,7 @@
           { offset: 1, opacity: 1, transform: ty(fb) }
         ], opts));
       }
-      if (flyer) anims = anims.concat(flyer.anims, handoff(flyer, to, sp, dotFly));
+      if (flyer) anims = anims.concat(flyer.anims, handoff(flyer, to, sp));
       if (dotFly) anims.push(dotFly.anim);
       anims = anims.concat(mo.anims);
       root.classList.add('scroll-hold'); // 切换途中页面不能滚（见下面 hold）
