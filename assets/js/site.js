@@ -1166,19 +1166,6 @@
     var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     function revealEdge() { return coarse ? innerHeight + 96 : innerHeight * .96; }
 
-    // iPhone Safari：落在 innerHeight 之下（悬浮底栏后面）的那一截画面，页面里的任何动画都不会被重绘，要等动画结束才一次冒出来
-    // （?debug 录屏确认：样式值在变，画面不动）。只在 iOS WebKit 上：文章列表的行如果有部分落在那里，整行不再作为一个整体播动画，
-    // 而是行里还在 innerHeight 以内的部分（日期分钟、标题、摘要）各自浮现，落在以下的部分直接显示
-    var iosWk = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    function splitRow(el) {
-      if (!iosWk || !el.matches || !el.matches('li')) return null;
-      var inside = [], outside = false;
-      Array.prototype.forEach.call(el.querySelectorAll('.post-meta, .post-title, .post-desc'), function (c) {
-        if (c.getBoundingClientRect().bottom > innerHeight - 4) outside = true; else inside.push(c);
-      });
-      return outside ? inside : null;
-    }
-
     // 动画结束后撤掉图层提升（.done），文字恢复清晰渲染
     function settle(el) {
       var finished = false;
@@ -1206,16 +1193,6 @@
         if (!el.animate) { settle(el); el.classList.add('in'); return; }
         el.style.transition = 'none';
         el.classList.add('in');
-        var part = splitRow(el);
-        if (part) {
-          el.classList.add('done');
-          part.forEach(function (c) {
-            var f = { opacity: 0, transform: 'translateY(' + dir + 'px)' }, t = { opacity: 1, transform: 'none' };
-            if (blur) { f.filter = 'blur(6px)'; t.filter = 'none'; }
-            c.animate([f, t], { duration: 900, delay: base + Math.min(i, 8) * 60, easing: easeOut, fill: 'backwards' });
-          });
-          return;
-        }
         var from = { opacity: 0, transform: 'translateY(' + dir + 'px)' }, to = { opacity: 1, transform: 'none' };
         if (blur) { from.filter = 'blur(6px)'; to.filter = 'none'; }
         var a = el.animate([from, to], { duration: 900, delay: base + Math.min(i, 8) * 60, easing: easeOut, fill: 'backwards' });
