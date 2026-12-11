@@ -358,17 +358,18 @@
     function measure(el, text, name) {
       if (!el || !text) return;
       var cs = getComputedStyle(el), size = parseFloat(cs.fontSize);
-      ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-      var m = ctx.measureText(text);
-      if (!(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > 0)) return;
+      // canvas 给的墨迹边界在小字号下会取整（14px 时误差近 1px），所以放大到 200px 量、再按比例缩回实际字号
+      ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' 200px ' + cs.fontFamily;
+      var m = ctx.measureText(text), k = size / 200, up = m.actualBoundingBoxAscent * k, down = m.actualBoundingBoxDescent * k;
+      if (!(up + down > 0)) return;
       var probe = document.createElement('span');
       probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
       el.appendChild(probe);
       var base = probe.getBoundingClientRect().top, box = el.getBoundingClientRect();
       el.removeChild(probe);
-      var inkMid = base - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+      var inkMid = base - (up - down) / 2;
       root.style.setProperty(name, ((inkMid - (box.top + box.height / 2)) / size).toFixed(4));
-      if (window.__dbg) window.__dbg('ink ' + name + ' ' + ctx.font + ' 墨迹↑' + m.actualBoundingBoxAscent.toFixed(2) + ' ↓' + m.actualBoundingBoxDescent.toFixed(2) + ' 字体↑' + (m.fontBoundingBoxAscent || 0).toFixed(2) + ' ↓' + (m.fontBoundingBoxDescent || 0).toFixed(2) + ' 基线' + (base - box.top).toFixed(2) + ' 盒高' + box.height.toFixed(2) + ' 偏' + (inkMid - box.top - box.height / 2).toFixed(2) + 'px');
+      if (window.__dbg) window.__dbg('ink ' + name + ' ' + ctx.font + ' ' + size + 'px 墨迹↑' + up.toFixed(2) + ' ↓' + down.toFixed(2) + ' 基线' + (base - box.top).toFixed(2) + ' 盒高' + box.height.toFixed(2) + ' 偏' + (inkMid - box.top - box.height / 2).toFixed(2) + 'px');
     }
     function all() {
       var nav = document.querySelectorAll('.site-nav a'), text = '';
