@@ -507,11 +507,11 @@
       return [Math.min(window.devicePixelRatio || 1, 3), r.width, r.height, r.left, r.top + scrollY, r.left - hr.left, r.top - hr.top,
         getComputedStyle(letters[0]).fontSize].map(function (v) { return typeof v === 'number' ? v.toFixed(2) : v; }).join();
     }
-    // 页内切换（brand-flying）和过渡期间（scroll-hold）真字在飞：它的框带着缩放和位移，此刻量到的不是静止布局。
+    // 页内切换（brand-flying、views-moving）和跨页过渡期间（scroll-hold）真字在飞：它的框带着缩放和位移，此刻量到的不是静止布局。
     // iPhone 上切换一开始页面滚回顶部，Safari 栏位恢复，立刻触发 resize；那时按飞行中的小字框建画布，画布就比真字窄一圈、偏高，
     // 等飞完再 resize 一次才跳回正确位置（录屏里的 bug）。所以飞行期间一律不重建，记下来，飞完补一次
     var rebuildLate = false;
-    function inFlight() { return root.classList.contains('brand-flying') || root.classList.contains('scroll-hold'); }
+    function inFlight() { return root.classList.contains('brand-flying') || root.classList.contains('views-moving') || root.classList.contains('scroll-hold'); }
     function rebuild() {
       if (inFlight()) { rebuildLate = true; return; }
       if (ready && layoutKey() !== built) setup();
@@ -1675,8 +1675,21 @@
         'textWrap', 'textWrapMode', 'textWrapStyle', 'wordBreak', 'overflowWrap', 'lineBreak', 'hyphens', 'textIndent', 'fontFeatureSettings', 'fontKerning', 'textRendering', 'wordSpacing'].forEach(function (k) { if (cs[k]) c.style[k] = cs[k]; });
       c.style.boxSizing = 'border-box'; ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].forEach(function (k) { c.style[k] = cs[k]; });
       c.style.width = r.width + 'px';
+      // 列表标题末尾的 → 平时透明，悬停时才出现：点下去那一刻它正露着，替身要从同样的样子出发，落地途中再淡出（见 recolor）
+      var sa = el.querySelector('.post-arrow'), ca = c.querySelector('.post-arrow');
+      if (sa && ca) { var as = getComputedStyle(sa); ca.style.transition = 'none'; ca.style.opacity = as.opacity; ca.style.transform = as.transform; }
       document.body.appendChild(c);
       return c;
+    }
+    // 落地的替身：颜色从此刻（比如悬停时的强调色）渐变到新元素的颜色、悬停箭头淡出，落定换成真元素时没有突变
+    function recolor(g, b, opts, anims) {
+      var c1 = getComputedStyle(b).color, c0 = g.c || getComputedStyle(g.el).color;
+      if (c0 !== c1) anims.push(g.el.animate([{ color: c0 }, { color: c1 }], opts));
+      var ca = g.el.querySelector('.post-arrow');
+      if (ca) {
+        var a0 = g.ao != null ? g.ao : num(getComputedStyle(ca).opacity, 0);
+        if (a0 > 0) anims.push(ca.animate([{ opacity: a0 }, { opacity: 0 }], { duration: opts.duration * .3, easing: 'ease-out', fill: 'both' }));
+      }
     }
     // 只比可见文字：列表标题末尾的 → 是装饰（aria-hidden），文章页大标题没有它，不能因此判为“文字不同”
     function words(el) {
@@ -1692,8 +1705,9 @@
     function num(v, d) { v = parseFloat(v); return isNaN(v) ? d : v; }
     // 替身（字标或标题）此刻的样子
     function matOf(el) { var t = getComputedStyle(el).transform; return t && t !== 'none' ? new DOMMatrix(t) : new DOMMatrix(); }
-    function flyerBox(flyer) {
+    function flyerBox(flyer, off) {
       var xs = [], clip = [], chars = [], f = 0, base = 0;
+      off = off || 0; // 切换途中滚动过：整组替身带着一段竖直偏移（见 follow），屏幕位置要加上
       Array.prototype.forEach.call(flyer.el.querySelectorAll('.brand-flyer'), function (sp) {
         // 替身按两头较大的字号排版、用 transform 缩放（flyFrames）：此刻真正的字号和可见宽度要乘上缩放 m.a，
         // 否则途中改主意时新替身会从“大字号、错误裁宽”的样子起步（k 压进 n、u 被裁掉一截）
@@ -1705,7 +1719,7 @@
         base = m.f + lift * f;
       });
       var cut = /inset\(\s*([\d.]+)px/.exec(getComputedStyle(flyer.el).clipPath || '');
-      return { xs: xs, clip: clip, chars: chars, base: base, f: f, cut: cut ? +cut[1] : 0 };
+      return { xs: xs, clip: clip, chars: chars, base: base + off, f: f, cut: cut ? Math.max(+cut[1] + off, 0) : 0 };
     }
     // 年份那段的真实宽度（offsetWidth 取整，会差零点几像素，落定时日期微微一跳）；替身可能带缩放，除掉
     function preW(el) { var g = el.closest('.morph-ghost'), k = g ? matOf(g).a || 1 : 1; return el.getBoundingClientRect().width / k; }
@@ -1895,6 +1909,7 @@
           var mine = alike(g.src, b), k1 = fb / g.f;
           if (mine) {
             landed = true;
+            recolor(g, b, opts, anims);
             // 落地后就是新元素的样子：保持（或逐渐变成）不透明
             anims.push(g.el.animate([
               { offset: 0, transform: tf(g.x, g.y, g.k), opacity: g.op },
@@ -1980,6 +1995,7 @@
 
     function start(to, sTo) {
       if (window.__theme) window.__theme.finish(); // 墨滴进行中：先让它直接落定，再切换页面
+      root.classList.add('views-moving'); // 先停用悬停：下面量到、复制给替身的是各元素平时的样子（被点的那行除外，见 ghost、recolor）
       var old = fx;
       var from = old ? old.to : current; // 从哪儿出发：静止时是当前视图，途中是上一次要去的地方（和等它播完再点一样）
       var forward = depth(to) > depth(from); // 往深处走（首页 → 文章列表 → 文章）算“前进”：旧内容往上走、新内容从下面上来
@@ -1994,17 +2010,20 @@
       function seenOf(v) { return seen.filter(function (s) { return s.v === v; })[0] || { op: 0 }; }
       var fromOp = seenOf(from).op;
       var footSeen = foot ? { op: num(getComputedStyle(foot).opacity, 1), top: foot.getBoundingClientRect().top } : null;
-      var oldFly = old && old.flyer ? flyerBox(old.flyer) : null;
+      if (old) follow(); // 先把滚动偏移更新到此刻，下面量到的才是屏幕上真实的位置
+      var gOff = old ? old.gOff : 0, fOff = old ? old.fOff : 0;
+      var oldFly = old && old.flyer ? flyerBox(old.flyer, fOff) : null;
       var oldDot = null;
-      if (old && old.dotFly) { var dm = matOf(old.dotFly.el); var pr = old.dotFly.anim.effect.getComputedTiming().progress; oldDot = { x: dm.e, y: dm.f, sx: dm.a, sy: dm.d, p: pr == null ? null : old.dotFly.toHome ? pr : 1 - pr }; }
+      if (old && old.dotFly) { var dm = matOf(old.dotFly.el); var pr = old.dotFly.anim.effect.getComputedTiming().progress; oldDot = { x: dm.e, y: dm.f + fOff, sx: dm.a, sy: dm.d, p: pr == null ? null : old.dotFly.toHome ? pr : 1 - pr }; }
       var heroFrom = !oldFly && isHome(from) && fromOp > .01 ? heroBox(from) : null;
       var srcs = {}, fromAbove = false;
       (old ? old.ghosts : []).forEach(function (g) {
         if (!g.key) return;
         var mm = matOf(g.el);
         (srcs[g.key] = srcs[g.key] || { ghosts: [] }).ghosts.push({
-          el: g.el, src: g.src, key: g.key, x: mm.e, y: mm.f, k: mm.a || 1,
-          op: num(getComputedStyle(g.el).opacity, 1), f: num(getComputedStyle(g.el).fontSize, 16),
+          el: g.el, src: g.src, key: g.key, x: mm.e, y: mm.f + gOff, k: mm.a || 1,
+          op: num(getComputedStyle(g.el).opacity, 1), f: num(getComputedStyle(g.el).fontSize, 16), c: getComputedStyle(g.el).color,
+          ao: g.el.querySelector('.post-arrow') ? num(getComputedStyle(g.el.querySelector('.post-arrow')).opacity, 0) : null,
           date: g.date, rowX: g.date ? matOf(g.date.row).e : 0, preOp: g.date ? num(getComputedStyle(g.date.pre).opacity, 1) : 0
         });
       });
@@ -2020,7 +2039,7 @@
       if (old) {
         old.anims.forEach(function (a) { a.cancel(); });
         old.hidden.forEach(function (el) { el.classList.remove('morph-src'); });
-        old.ghosts.forEach(function (g) { if (!g.key) g.el.remove(); }); // 有 key 的都在 srcs 里，下面接着飞或者淡出
+        old.ghosts.forEach(function (g) { if (!g.key) g.el.remove(); else g.el.style.translate = ''; }); // 有 key 的都在 srcs 里，下面接着飞或者淡出（滚动偏移已经算进起点）
       }
       root.classList.add('brand-flying'); // 先藏起小字标并去掉它的位移，量到的才是它静止时的位置
       chrome(to, !forward);
@@ -2122,9 +2141,10 @@
         });
       }
       window.__extras = extras; // 自动检查用：这次切换里单独升起的行数
-      root.classList.add('scroll-hold'); // 切换途中页面不能滚（见下面 hold）
+      // 字标替身两头各自是否跟着页面滚动：首页大字在页面里（1），顶栏小字标固定在屏幕上（0）；途中接着飞的从它此刻的比例出发
+      var fSrc = oldFly ? old.fW : heroFrom ? 1 : 0, fDst = homeTo ? 1 : 0;
       fx = { from: from, to: to, views: [to].concat(leaving.map(function (s) { return s.v; })), anims: anims, sTo: sTo, flyer: flyer,
-        ghosts: mo.ghosts, hidden: mo.hidden, dotFly: dotFly, sp: sp };
+        ghosts: mo.ghosts, hidden: mo.hidden, dotFly: dotFly, sp: sp, fSrc: fSrc, fDst: fDst, fW: fSrc, gOff: 0, fOff: 0 };
       // 这次切换做了哪些选择（自动检查用来对比“途中改主意”和“播完再点”）
       plan = { from: from.getAttribute('data-path'), to: to.getAttribute('data-path'), forward: forward, toLeft: nav ? nav.classList.contains('to-left') : null,
         fly: flyer ? (oldFly ? 'carry' : 'fly') : 'none', flyTo: flyer ? (homeTo ? 'hero' : 'mark') : null, bigFrom: bigFrom,
@@ -2132,7 +2152,7 @@
       // 动画自己在合成线程上按弹簧曲线播放（见 spring()），主线程不再逐帧改 currentTime；播完落定、快落定时让圆点往下滴都用定时回调
       var state = fx, a0 = anims[0];
       if (sp.css) {
-        a0.onfinish = function () { if (fx === state) settle(state.to, state.sTo); };
+        a0.onfinish = function () { if (fx === state) settle(state.to, landScroll(state)); };
         if (!dotFly && isHome(to) && window.__dot) setTimeout(function () { if (fx === state) window.__dot.drop(); }, sp.t85);
       } else {
         // 不支持 linear() 缓动的旧浏览器：回到按帧改 currentTime 的做法（动画暂停，进度由弹簧曲线算出）
@@ -2143,7 +2163,7 @@
           var el = now - state.t0, ps = sp.ps, pr = ps[Math.min(Math.round(el / sp.T * (ps.length - 1)), ps.length - 1)];
           anims.forEach(function (an) { an.currentTime = pr * sp.T; });
           if (!dotFly && el >= sp.t85 && isHome(to) && window.__dot) window.__dot.drop();
-          if (el >= sp.T) { settle(state.to, state.sTo); return; }
+          if (el >= sp.T) { settle(state.to, landScroll(state)); return; }
           requestAnimationFrame(tick);
         });
       }
@@ -2168,7 +2188,10 @@
       var N = 96, pts = [];
       for (var i = 0; i <= N; i++) pts.push((i === N ? 1 : ps[Math.round(i / N * (ps.length - 1))]).toFixed(4));
       var ok = window.CSS && CSS.supports && CSS.supports('animation-timing-function', 'linear(0, 1)');
-      springCache = { T: Math.round(t * 1000), t85: t85, ps: ps, css: ok ? 'linear(' + pts.join(',') + ')' : '' };
+      // 调试用慢放：地址加 ?slow=8 后这个标签页里的页内切换放慢 8 倍（?slow=1 恢复），方便看清途中打断、滚动时的每一帧
+      var slow = 1;
+      try { var q = /[?&]slow=(\d+(?:\.\d+)?)/.exec(location.search); if (q) sessionStorage.setItem('views-slow', q[1]); slow = Math.min(Math.max(+sessionStorage.getItem('views-slow') || 1, 1), 20); } catch (e) {}
+      springCache = { T: Math.round(t * 1000 * slow), t85: t85 * slow, ps: ps, css: ok ? 'linear(' + pts.join(',') + ')' : '' };
       return springCache;
     }
     (window.requestIdleCallback || function (f) { setTimeout(f, 300); })(spring); // 曲线事先算好，点击时不占时间
@@ -2227,7 +2250,7 @@
         state.hidden.forEach(function (el) { el.classList.remove('morph-src'); });
       }
       views.forEach(function (v) { v.classList.remove('is-leaving'); });
-      root.classList.remove('brand-flying', 'scroll-hold');
+      root.classList.remove('brand-flying', 'views-moving');
       views.forEach(function (v) {
         if (v === keep) { v.removeAttribute('inert'); return; }
         v.setAttribute('inert', '');
@@ -2247,20 +2270,27 @@
       waiting.forEach(function (fn) { requestAnimationFrame(fn); });
     }
 
-    // 切换途中不让页面滚动：替身（字标、标题）是按屏幕位置固定飞的，旧视图的位移也是按切换开始时的滚动位置算好的，
-    // 中途一滚，真内容跟着走、替身不动，落定时还会一下跳回去。切换只有半秒多，这段时间里滚轮、手指拖动、方向键都先不理，
-    // 拖滚动条之类拦不住的，滚了就立刻放回原位
-    function hold(e) { if (fx && e.cancelable) e.preventDefault(); }
-    addEventListener('wheel', hold, { passive: false });
-    addEventListener('touchmove', hold, { passive: false });
-    addEventListener('keydown', function (e) {
-      if (!fx || e.metaKey || e.ctrlKey || e.altKey) return;
-      var t = e.target;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      if (/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| |Spacebar)$/.test(e.key)) e.preventDefault();
-    });
+    // 切换途中可以滚动。旧视图、新视图、页脚都在页面里，本来就跟着滚；替身（标题、日期、字标）是按屏幕位置飞的，
+    // 滚了多少就用 translate（和动画的 transform 分开，叠在外面）把它们挪多少，始终和真内容对齐，落定时也不会跳。
+    // 字标替身的两头不一样：首页大字在页面里，顶栏小字标固定在屏幕上，所以按飞行进度在两者之间取比例
+    function landScroll(state) { return Math.abs(scrollY - state.sTo) > 1 ? null : state.sTo; } // 用户滚过就停在用户滚到的地方
+    var following = false;
+    function follow() {
+      following = false;
+      var state = fx;
+      if (!state) return;
+      var d = scrollY - state.sTo, w = state.fSrc + (state.fDst - state.fSrc) * progressOf(state);
+      var g = Math.abs(d) < .5 ? 0 : -d, f = g * w;
+      if (g !== state.gOff) {
+        state.ghosts.forEach(function (x) { x.el.style.translate = g ? '0 ' + g.toFixed(1) + 'px' : ''; });
+        state.gOff = g;
+      }
+      if (state.flyer && Math.abs(f - state.fOff) > .05) { state.flyer.el.style.translate = f ? '0 ' + f.toFixed(1) + 'px' : ''; state.fOff = f; }
+      state.fW = w;
+      if (g && state.flyer && !following) { following = true; requestAnimationFrame(follow); } // 字标的比例随进度变，滚过之后逐帧跟到落定
+    }
     addEventListener('scroll', function () {
-      if (fx && Math.abs(scrollY - fx.sTo) > 1) scrollTo(0, fx.sTo);
+      if (fx && !following) { following = true; requestAnimationFrame(follow); }
     }, { passive: true });
 
     var idle = [];
@@ -2305,13 +2335,13 @@
             if (!fx && scrollY > 0) scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); // 点当前页：回到顶部
             return;
           }
-          remember(); // 途中滚动位置固定在这次要去的位置上，记下的和播完再记的一样
+          remember(); // 途中滚动过也记此刻的位置：回来时就是离开时看到的地方
           var next = { view: true, scroll: 0 };
           if (isArticle(path)) {
             var here = dest.getAttribute('data-path'), cur = history.state || {};
             // 从首页或列表打开：记下来源和它的滚动位置，上一条记录就是来源页。从一篇文章翻到另一篇：沿用那篇的来源
             if (isArticle(here)) { next.from = cur.from || '/posts/'; next.fromScroll = cur.fromScroll; }
-            else { next.from = here; next.fromScroll = fx ? fx.sTo : scrollY; next.back = true; }
+            else { next.from = here; next.fromScroll = scrollY; next.back = true; }
           }
           history.pushState(next, '', path);
         }

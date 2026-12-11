@@ -14,6 +14,9 @@
   will-change: transform;
   pointer-events: none;
 }
+/* 进度条在文章视图里面：切换途中视图带着 transform，fixed 会变成相对视图定位，进度条就落到内容左上角（标题左边的一小截橙线）。
+   途中先藏起来，落定后按此刻的滚动位置重新画 */
+.views-moving .read-progress { visibility: hidden; }
 
 .article-page { max-width: 42rem; margin-inline: auto; }
 /* 头部下面的线是真元素（.rule，共享元素）：从文章列表里那一行的下划线飞过来 */
@@ -139,9 +142,9 @@
   .copy-code { opacity: 0; }
   .code-block:hover .copy-code, .copy-code:focus-visible, .copy-code.done { opacity: 1; }
   .copy-code:hover { color: var(--ink); }
-  .article-pager a:hover { color: var(--accent); }
-  .pager-prev:hover span { transform: translateX(-4px); }
-  .pager-next:hover span { transform: translateX(4px); }
+  :where(html:not(.views-moving)) .article-pager a:hover { color: var(--accent); }
+  :where(html:not(.views-moving)) .pager-prev:hover span { transform: translateX(-4px); }
+  :where(html:not(.views-moving)) .pager-next:hover span { transform: translateX(4px); }
 }
 
 
