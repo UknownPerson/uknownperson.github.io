@@ -377,7 +377,7 @@
         if (c2.parentNode) el.removeChild(c2);
         window.__dbg('inkx ' + (f || 'own') + (x.lang ? ' lang=' + x.lang : '') + ' ↑' + (mm.actualBoundingBoxAscent * k).toFixed(2) + ' ↓' + (mm.actualBoundingBoxDescent * k).toFixed(2) + ' w' + (mm.width * k).toFixed(2));
       });
-      if (window.__dbg) window.__dbg('ink ' + name + ' ' + ctx.font + ' ' + size + 'px 墨迹↑' + up.toFixed(2) + ' ↓' + down.toFixed(2) + ' 基线' + (base - box.top).toFixed(2) + ' 盒高' + box.height.toFixed(2) + ' 偏' + (inkMid - box.top - box.height / 2).toFixed(2) + 'px');
+      if (window.__dbg) window.__dbg('ink ' + name + ' ' + ctx.font + ' ' + size + 'px 墨迹↑' + up.toFixed(2) + ' ↓' + down.toFixed(2) + ' 盒顶' + box.top.toFixed(2) + ' 基线' + (base - box.top).toFixed(2) + ' 胶囊' + (function (b) { return b.top + '/' + b.marginTop + '/' + b.height; })(getComputedStyle(el, '::before')) + ' 盒高' + box.height.toFixed(2) + ' 偏' + (inkMid - box.top - box.height / 2).toFixed(2) + 'px');
     }
     function all() {
       var nav = document.querySelectorAll('.site-nav a'), text = '';
