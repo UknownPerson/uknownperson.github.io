@@ -1232,6 +1232,8 @@
       var dir = navEnter && root.classList.contains('vt-back') ? -14 : 14;
       var blur = !opts.noBlur && !root.classList.contains('lite');
       var base = opts.base || 0;
+      var hold = window.__revealHold ? window.__revealHold - performance.now() : 0; // 页内切到文章：等页面开始浮现再播（见 views）
+      if (hold > base) base = hold;
       if (!easeOut) easeOut = getComputedStyle(root).getPropertyValue('--ease-out').trim() || 'cubic-bezier(.2,.8,.2,1)';
       // 错开的顺序按“行”算：文章列表里一行拆成日期、标题、摘要、线几个浮现单元，按单元个数排会很快排满上限，后面的行就同时开始；
       // 所以同一行的单元只错开一点点，每换一行才错开一档
@@ -2194,7 +2196,12 @@
       // 以前从首页大字切走时新页面在 99ms 开始浮现、184ms 就到了 90%，那时大字才飞了一半多，和新页面的大标题（“文章”）叠在一起。
       // 所以从首页大字切走时，透明度单独按时间走：约 210ms（大字已飞完 80% 多）开始，420ms 慢起慢收，
       // 一半在约 350ms（大字已贴近顶栏），90% 在约 475ms。位移仍跟着弹簧，等到进度 0.84（约 230ms）再升起
-      var hold = bigFrom ? .84 : .2;
+      // 其他方向（文章 / 列表 → 首页、列表 ⇄ 文章）以前在进度 0.2（约 56ms）就开始浮现、约 150ms 到 90%，旧页面 74ms 才淡完，
+      // 新旧内容叠在一起，飞行的标题还没到位新页面就已经亮了。现在所有方向都按上面这一套：旧内容先退场，等飞行的元素到位八成以上再浮现，
+      // 透明度按时间走（约 210ms 起、420ms 慢起慢收），位移同样等到进度 0.84 再升起
+      var hold = .84, fadeAt = sp.T * .275, fadeFor = sp.T * .55, fadeEase = 'cubic-bezier(.33, 0, .2, 1)';
+      // 文章正文、返回链接、元信息这些浮现单元自己还带上移和模糊：等页面开始浮现时再播，否则播到一大半页面才亮出来，看不见
+      window.__revealHold = to.getAttribute('data-view') === 'article' && enter.op === 0 ? performance.now() + fadeAt : 0;
       // 旧视图（途中可能有两个）：从此刻的透明度、位置淡出并轻轻离开
       leaving.forEach(function (s) {
         var y0 = y(s);
@@ -2206,28 +2213,34 @@
       });
       // 新视图：从此刻的样子（看不见时是偏开 18px、透明）等一会儿再浮现；已经露出多少，等待就缩短多少
       var rise0 = 'translateY(' + enter.y.toFixed(1) + 'px)';
-      var viewAnim = to.animate(bigFrom ? [
+      var viewAnim = to.animate([
         { offset: 0, transform: rise0 },
         { offset: hold * (1 - enter.op), transform: rise0, easing: 'cubic-bezier(.25, .6, .35, 1)' },
         { offset: 1, transform: 'none' }
-      ] : [
-        { offset: 0, opacity: enter.op, transform: rise0 },
-        { offset: hold * (1 - enter.op), opacity: enter.op, transform: rise0, easing: 'cubic-bezier(.25, .6, .35, 1)' },
-        { offset: 1, opacity: 1, transform: 'none' }
       ], opts);
       anims.push(viewAnim);
-      if (bigFrom) anims.push(to.animate([{ opacity: enter.op }, { opacity: 1 }],
-        { delay: sp.T * .275 * (1 - enter.op), duration: sp.T * .55, easing: 'cubic-bezier(.33, 0, .2, 1)', fill: 'both' }));
+      anims.push(to.animate([{ opacity: enter.op }, { opacity: 1 }],
+        { delay: fadeAt * (1 - enter.op), duration: fadeFor, easing: fadeEase, fill: 'both' }));
       // 页脚：在此刻的位置淡出，看不见的时候换到新位置，再跟在新内容后面浮现。落定时撤掉动画，页脚正好就在那个位置上，不会跳
       if (foot) {
         var fa = footSeen.top - (footNow - sTo), fb = footNew - footNow, ty = function (v) { return 'translateY(' + v.toFixed(1) + 'px)'; };
+        // 位移跟着弹簧（进度 0.3 时看不见了，换到新位置，0.84 起升起）；透明度按时间走，淡出和以前一样（进度 0.3 对应的时刻淡完），
+        // 淡入和新页面同一时刻、同样的时长和缓动，不再抢在新内容前面（以前约 90～120ms 就开始）
         anims.push(foot.animate([
-          { offset: 0, opacity: footSeen.op, transform: ty(fa), easing: 'cubic-bezier(.33, 0, .67, 1)' },
-          { offset: .3, opacity: 0, transform: ty(fa + rise * m) },
-          { offset: .3, opacity: 0, transform: ty(fb - rise * m) },
-          { offset: bigFrom ? .52 : .36, opacity: 0, transform: ty(fb - rise * m), easing: 'cubic-bezier(.25, .6, .35, 1)' },
-          { offset: 1, opacity: 1, transform: ty(fb) }
+          { offset: 0, transform: ty(fa), easing: 'cubic-bezier(.33, 0, .67, 1)' },
+          { offset: .3, transform: ty(fa + rise * m) },
+          { offset: .3, transform: ty(fb - rise * m) },
+          { offset: hold, transform: ty(fb - rise * m), easing: 'cubic-bezier(.25, .6, .35, 1)' },
+          { offset: 1, transform: ty(fb) }
         ], opts));
+        var outAt = timeAt(sp, .3) / sp.T, inAt = fadeAt / sp.T;
+        anims.push(foot.animate([
+          { offset: 0, opacity: footSeen.op, easing: 'cubic-bezier(.33, 0, .67, 1)' },
+          { offset: outAt, opacity: 0 },
+          { offset: Math.max(inAt, outAt), opacity: 0, easing: fadeEase },
+          { offset: Math.min(inAt + fadeFor / sp.T, 1), opacity: 1 },
+          { offset: 1, opacity: 1 }
+        ], { duration: sp.T, easing: 'linear', fill: 'both' }));
       }
       if (flyer) anims = anims.concat(flyer.anims, handoff(flyer, to, sp, viewAnim));
       if (dotFly) anims.push(dotFly.anim);
@@ -2316,6 +2329,12 @@
       return springCache;
     }
     (window.requestIdleCallback || function (f) { setTimeout(f, 300); })(spring); // 曲线事先算好，点击时不占时间
+    // 弹簧走到进度 p 的时刻（毫秒，含慢放）
+    function timeAt(sp, p) {
+      var ps = sp.ps, lo = 0, hi = ps.length - 1;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (ps[mid] < p) lo = mid + 1; else hi = mid; }
+      return lo / (ps.length - 1) * sp.T;
+    }
     function progressOf(state) {
       var ct = state.anims[0].currentTime, ps = state.sp.ps;
       if (ct == null) return 0;
