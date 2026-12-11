@@ -3,6 +3,7 @@
  *
  *   theme   明暗切换（墨滴动画，可中途倒回）
  *   header  顶栏滚动状态、回到顶部
+ *   inkCenter 悬停胶囊对准文字墨迹（视觉居中）
  *   prose   文章正文：标题锚点、代码复制
  *   particles 首页粒子字
  *   progress 阅读进度条
@@ -344,6 +345,39 @@
         scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
       });
     });
+  });
+
+  /* ============================== 胶囊的视觉居中 ============================== */
+  /* 悬停 / 按下的胶囊按行盒几何居中，可中文字面在行盒里并不居中：各平台字体（苹方、雅黑、思源黑体）上下留白不一样，
+     文字墨迹会比行盒中心偏上或偏下约 0.3–1px，看着就不在胶囊正中。这里在页面上实测：放一个 0 高的探针找出文字基线，
+     用 canvas 量出文字墨迹的上下边界，算出墨迹中心比链接盒中心低多少，换成 em 写进 --ink-dy，胶囊跟着挪，让胶囊中心对准墨迹中心。
+     正文字体按顶栏导航量（一排共用一个值，几个胶囊高度一致），字标按自己的字体量；网页字体加载完再量一次。 */
+  run('inkCenter', function () {
+    var ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx || !('actualBoundingBoxAscent' in ctx.measureText('a'))) return;
+    function measure(el, text, name) {
+      if (!el || !text) return;
+      var cs = getComputedStyle(el), size = parseFloat(cs.fontSize);
+      ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      var m = ctx.measureText(text);
+      if (!(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > 0)) return;
+      var probe = document.createElement('span');
+      probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+      el.appendChild(probe);
+      var base = probe.getBoundingClientRect().top, box = el.getBoundingClientRect();
+      el.removeChild(probe);
+      var inkMid = base - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+      root.style.setProperty(name, ((inkMid - (box.top + box.height / 2)) / size).toFixed(4));
+    }
+    function all() {
+      var nav = document.querySelectorAll('.site-nav a'), text = '';
+      nav.forEach(function (a) { text += a.textContent.trim(); });
+      measure(nav[0], text, '--ink-dy');
+      var mark = document.querySelector('.wordmark');
+      if (mark) measure(mark, mark.textContent.trim(), '--ink-dy-display');
+    }
+    all();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { run('inkCenter', all); });
   });
 
   /* ============================== 文章正文 ============================== */

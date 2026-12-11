@@ -68,7 +68,7 @@ main { --main-pb: clamp(4rem, 10vw, 8rem); flex: 1; padding-block: clamp(2rem, 5
 
 /* ========== 链接和按钮的悬停、按下：全站一套 ==========
    文字类（顶栏导航、字标、“全部 →”“← 首页”、页脚、文末、404 的链接）：
-     底色是一枚跟着文字宽度走的胶囊，左右各留 0.7rem，高度按字号算（1.2em + 0.6rem），垂直居中在文字上，上下不碰顶栏当前项的下划线；
+     底色是一枚跟着文字宽度走的胶囊，左右各留 0.7rem，高度按字号算（1.2em + 0.6rem），上下对准文字墨迹的中心（视觉居中，不是行盒的几何居中），不碰顶栏当前项的下划线；
      悬停时胶囊从 0.8 倍长到原大、文字变成正文色；按下时胶囊立刻出现（触屏没有悬停），整个链接缩到 0.95，箭头朝它指的方向挪 3px。
    整块类（文章列表的一行、文末的上一篇 / 下一篇）：底色是圆角 10px 的卡片，左右出血 1rem；悬停时卡片铺上、标题变强调色，按下时卡片出现、整块缩到 0.985。
    明暗按钮、复制按钮本身就是圆形 / 圆角的按钮：悬停铺同样的底色，按下同样缩到 0.95。
@@ -88,7 +88,7 @@ main { --main-pb: clamp(4rem, 10vw, 8rem); flex: 1; padding-block: clamp(2rem, 5
   right: -0.7rem;
   top: 50%;
   height: calc(1.2em + 0.6rem);
-  margin-top: calc((1.2em + 0.6rem) / -2);
+  margin-top: calc((1.2em + 0.6rem) / -2 + var(--ink-dy, 0) * 1em); /* --ink-dy：脚本实测的墨迹中心偏移，让胶囊对准文字墨迹而不是行盒 */
   z-index: -1;
   border-radius: 999px;
   background: var(--tap-bg);
@@ -100,6 +100,7 @@ main { --main-pb: clamp(4rem, 10vw, 8rem); flex: 1; padding-block: clamp(2rem, 5
 :is(.text-link, .footer-nav a, .site-nav a, .wordmark, .article-end a, .not-found-links a)::after { content: ""; position: absolute; inset: -0.85rem -0.75rem; }
 .site-nav a::after { inset: -0.2rem -0.7rem; } /* 顶栏的点击范围上下贴着顶栏，不往外溢 */
 .wordmark::after { inset: -0.7rem -0.8rem; }
+.wordmark { --ink-dy: var(--ink-dy-display, 0); } /* 字标是另一套字体，偏移单独量 */
 .copy-code::before { content: ""; position: absolute; inset: -0.6rem; }
 .theme-toggle::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; } /* 明暗按钮本身 34px，四周再扩一圈到约 46px */
 :is(.text-link, .footer-nav a, .site-nav a, .article-end a, .not-found-links a) { transition: color 160ms, text-decoration-color 160ms, opacity 400ms, transform 220ms var(--ease-out); }
