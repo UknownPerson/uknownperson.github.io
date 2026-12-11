@@ -2092,6 +2092,16 @@
       // 所以从首页大字切走时，透明度单独按时间走：约 210ms（大字已飞完 80% 多）开始，420ms 慢起慢收，
       // 一半在约 350ms（大字已贴近顶栏），90% 在约 475ms。位移仍跟着弹簧，等到进度 0.84（约 230ms）再升起
       var hold = bigFrom ? .84 : .2;
+      // 旧视图（途中可能有两个）：从此刻的透明度、位置淡出并轻轻离开
+      leaving.forEach(function (s) {
+        var y0 = y(s);
+        anims.push(s.v.animate([
+          { offset: 0, opacity: s.op, transform: 'translateY(' + y0.toFixed(1) + 'px)', easing: 'cubic-bezier(.33, 0, .67, 1)' },
+          { offset: .3, opacity: 0, transform: 'translateY(' + (y0 + rise * m).toFixed(1) + 'px)' },
+          { offset: 1, opacity: 0, transform: 'translateY(' + (y0 + rise * m).toFixed(1) + 'px)' }
+        ], opts));
+      });
+      // 新视图：从此刻的样子（看不见时是偏开 18px、透明）等一会儿再浮现；已经露出多少，等待就缩短多少
       var rise0 = 'translateY(' + enter.y.toFixed(1) + 'px)';
       var viewAnim = to.animate(bigFrom ? [
         { offset: 0, transform: rise0 },
