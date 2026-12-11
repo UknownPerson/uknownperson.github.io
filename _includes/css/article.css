@@ -142,9 +142,9 @@
   .copy-code { opacity: 0; }
   .code-block:hover .copy-code, .copy-code:focus-visible, .copy-code.done { opacity: 1; }
   .copy-code:hover { color: var(--ink); }
-  :where(html:not(.views-moving)) .article-pager a:hover { color: var(--accent); }
-  :where(html:not(.views-moving)) .pager-prev:hover span { transform: translateX(-4px); }
-  :where(html:not(.views-moving)) .pager-next:hover span { transform: translateX(4px); }
+  .article-pager a:hover { color: var(--accent); }
+  .pager-prev:hover span { transform: translateX(-4px); }
+  .pager-next:hover span { transform: translateX(4px); }
 }
 
 

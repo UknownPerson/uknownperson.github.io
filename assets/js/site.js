@@ -1681,9 +1681,45 @@
       document.body.appendChild(c);
       return c;
     }
+    // 列表标题不悬停时的颜色：悬停只改 .post-title 自己的颜色，不悬停时它跟整行一样（继承）。切换途中悬停照常生效，
+    // 新视图里那行可能正被指着，直接量标题会量到强调色或过渡到一半的颜色
+    function restColor(b) {
+      var row = b.classList.contains('post-title') && b.closest('.post-row');
+      return getComputedStyle(row || b).color;
+    }
+    // 切换途中悬停照常生效。列表标题在飞的时候真标题藏着（morph-src），屏幕上是替身，所以替身要跟着它要落到的那一行的悬停状态变：
+    // 那行被指着，替身标题就像真标题悬停时那样变成强调色、→ 滑入；移开就退回去。时长、缓动和 CSS 里的悬停过渡一样。
+    // 由 mouseover/mouseout 触发（指针移动、滚动、内容在指针下移动导致悬停对象变化时浏览器都会派发），平时不跑
+    var fineHover = matchMedia('(hover: hover) and (pointer: fine)');
+    function hoverSync() {
+      var state = fx;
+      if (!state || !state.hov.length) return;
+      var rs = null;
+      state.hov.forEach(function (g) {
+        var on = fineHover.matches && g.row.matches(':hover');
+        if (on === g.on) return;
+        g.on = on;
+        rs = rs || getComputedStyle(root);
+        var el = g.el, ca = el.querySelector('.post-arrow'), ease = rs.getPropertyValue('--ease-out').trim() || 'ease-out';
+        var c0 = getComputedStyle(el).color, a0 = ca ? getComputedStyle(ca) : null, ao = a0 && a0.opacity, at = a0 && a0.transform;
+        stopHover(el, false);
+        var hv = el.__hv = [el.animate([{ color: c0 }, { color: on ? rs.getPropertyValue('--accent').trim() : g.rest }], { duration: 300, easing: 'ease', fill: 'forwards' })];
+        if (ca) {
+          hv.push(ca.animate([{ opacity: ao }, { opacity: on ? 1 : 0 }], { duration: 300, easing: 'ease', fill: 'forwards' }));
+          hv.push(ca.animate([{ transform: at === 'none' ? 'none' : at }, { transform: on ? 'none' : 'translateX(-0.5em)' }], { duration: 500, easing: ease, fill: 'forwards' }));
+        }
+      });
+    }
+    // 撤掉替身上的悬停动画；keep 时先把此刻的样子写进内联样式（途中再切换，替身从这个样子接着飞）
+    function stopHover(el, keep) {
+      (el.__hv || []).forEach(function (a) { if (keep) { try { a.commitStyles(); } catch (e) {} } a.cancel(); });
+      el.__hv = null;
+    }
+    document.addEventListener('mouseover', hoverSync, { passive: true });
+    document.addEventListener('mouseout', hoverSync, { passive: true });
     // 落地的替身：颜色从此刻（比如悬停时的强调色）渐变到新元素的颜色、悬停箭头淡出，落定换成真元素时没有突变
     function recolor(g, b, opts, anims) {
-      var c1 = getComputedStyle(b).color, c0 = g.c || getComputedStyle(g.el).color;
+      var c1 = restColor(b), c0 = g.c || getComputedStyle(g.el).color;
       if (c0 !== c1) anims.push(g.el.animate([{ color: c0 }, { color: c1 }], opts));
       var ca = g.el.querySelector('.post-arrow');
       if (ca) {
@@ -1909,6 +1945,7 @@
           var mine = alike(g.src, b), k1 = fb / g.f;
           if (mine) {
             landed = true;
+            g.land = b;
             recolor(g, b, opts, anims);
             // 落地后就是新元素的样子：保持（或逐渐变成）不透明
             anims.push(g.el.animate([
@@ -1935,7 +1972,7 @@
             { offset: .3 * (1 - enter.op), opacity: enter.op },
             { offset: 1, transform: tf(rb.left, rb.top, 1), opacity: 1 }
           ], opts));
-          ghosts.push({ el: gb, src: b, key: key });
+          ghosts.push({ el: gb, src: b, key: key, land: b });
         }
         hidden.push(b);
         olds.forEach(function (g) { hidden.push(g.src); });
@@ -1995,7 +2032,7 @@
 
     function start(to, sTo) {
       if (window.__theme) window.__theme.finish(); // 墨滴进行中：先让它直接落定，再切换页面
-      root.classList.add('views-moving'); // 先停用悬停：下面量到、复制给替身的是各元素平时的样子（被点的那行除外，见 ghost、recolor）
+      root.classList.add('views-moving'); // 切换中：藏起阅读进度条（见 article.css），粒子画布不重建（见 inFlight）
       var old = fx;
       var from = old ? old.to : current; // 从哪儿出发：静止时是当前视图，途中是上一次要去的地方（和等它播完再点一样）
       var forward = depth(to) > depth(from); // 往深处走（首页 → 文章列表 → 文章）算“前进”：旧内容往上走、新内容从下面上来
@@ -2039,7 +2076,7 @@
       if (old) {
         old.anims.forEach(function (a) { a.cancel(); });
         old.hidden.forEach(function (el) { el.classList.remove('morph-src'); });
-        old.ghosts.forEach(function (g) { if (!g.key) g.el.remove(); else g.el.style.translate = ''; }); // 有 key 的都在 srcs 里，下面接着飞或者淡出（滚动偏移已经算进起点）
+        old.ghosts.forEach(function (g) { stopHover(g.el, true); if (!g.key) g.el.remove(); else g.el.style.translate = ''; }); // 有 key 的都在 srcs 里，下面接着飞或者淡出（滚动偏移已经算进起点）
       }
       root.classList.add('brand-flying'); // 先藏起小字标并去掉它的位移，量到的才是它静止时的位置
       chrome(to, !forward);
@@ -2159,7 +2196,10 @@
       // 字标替身两头各自是否跟着页面滚动：首页大字在页面里（1），顶栏小字标固定在屏幕上（0）；途中接着飞的从它此刻的比例出发
       var fSrc = oldFly ? old.fW : heroFrom ? 1 : 0, fDst = homeTo ? 1 : 0;
       fx = { from: from, to: to, views: [to].concat(leaving.map(function (s) { return s.v; })), anims: anims, sTo: sTo, flyer: flyer,
-        ghosts: mo.ghosts, hidden: mo.hidden, dotFly: dotFly, sp: sp, fSrc: fSrc, fDst: fDst, fW: fSrc, gOff: 0, fOff: 0, endH: endH };
+        ghosts: mo.ghosts, hidden: mo.hidden, dotFly: dotFly, sp: sp, fSrc: fSrc, fDst: fDst, fW: fSrc, gOff: 0, fOff: 0, endH: endH,
+        hov: mo.ghosts.filter(function (g) { return g.land && g.land.classList.contains('post-title') && g.land.closest('.post-row'); }) };
+      fx.hov.forEach(function (g) { g.row = g.land.closest('.post-row'); g.rest = restColor(g.land); g.on = false; });
+      hoverSync(); // 那一行此刻已经在指针下（比如途中掉头）
       // 这次切换做了哪些选择（自动检查用来对比“途中改主意”和“播完再点”）
       plan = { from: from.getAttribute('data-path'), to: to.getAttribute('data-path'), forward: forward, toLeft: nav ? nav.classList.contains('to-left') : null,
         fly: flyer ? (oldFly ? 'carry' : 'fly') : 'none', flyTo: flyer ? (homeTo ? 'hero' : 'mark') : null, bigFrom: bigFrom,
@@ -2258,8 +2298,14 @@
       var state = fx;
       fx = null;
       var snaps = state ? snapShared(state) : null;
+      // 落地的列表标题：记下替身最后的样子（颜色、→），换成真标题后真标题从这个样子按 CSS 过渡到它此刻该有的悬停状态，不会一下跳过去
+      var hand = state ? state.hov.map(function (g) {
+        var ca = g.el.querySelector('.post-arrow'), a = ca && getComputedStyle(ca), e = a && a.transform !== 'none' ? new DOMMatrix(a.transform).e / num(a.fontSize, 16) : 0;
+        return { b: g.land, c: getComputedStyle(g.el).color, ao: a ? num(a.opacity, 0) : 0, ax: ca ? e : -.5 };
+      }) : [];
       if (state) {
         state.anims.forEach(function (a) { a.cancel(); });
+        state.ghosts.forEach(function (g) { stopHover(g.el, false); });
         if (state.flyer) state.flyer.el.remove();
         state.ghosts.forEach(function (g) { g.el.remove(); });
         state.hidden.forEach(function (el) { el.classList.remove('morph-src'); });
@@ -2277,6 +2323,15 @@
       current = keep;
       if (changed && isHome(keep)) dispatchEvent(new Event('resize')); // 首页粒子字、圆点重新量一次位置
       document.querySelectorAll('.hero-dot.dot-away').forEach(function (x) { x.classList.remove('dot-away'); });
+      hand.forEach(function (h) {
+        var b = h.b, ba = b.querySelector('.post-arrow'), bs = getComputedStyle(b), as = ba && getComputedStyle(ba);
+        if (bs.color === h.c && (!ba || Math.abs(num(as.opacity, 0) - h.ao) < .02)) return;
+        b.style.transition = 'none'; b.style.color = h.c;
+        if (ba) { ba.style.transition = 'none'; ba.style.opacity = h.ao; ba.style.transform = 'translateX(' + h.ax.toFixed(3) + 'em)'; }
+        void getComputedStyle(b).color; if (ba) void getComputedStyle(ba).opacity; // 先按替身的样子算一次样式，下面撤掉内联样式时才会触发过渡
+        b.style.transition = b.style.color = '';
+        if (ba) ba.style.transition = ba.style.opacity = ba.style.transform = '';
+      });
       // 圆点跟着字标飞回来的：替身已经停在原位，真圆点直接接上；否则滴一次（已经滴过的不会再滴）
       if (isHome(keep) && window.__dot) { if (state && state.dotFly) window.__dot.show(); else window.__dot.drop(); }
       bar();

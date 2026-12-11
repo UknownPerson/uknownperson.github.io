@@ -85,11 +85,10 @@
 .year-group + .year-group { margin-top: 3rem; }
 .year-group h2 { margin-bottom: 1rem; }
 
-/* 页内切换途中（views-moving）不响应悬停：列表在指针下面移动时，一行行的底线、底色、强调色会被扫得忽亮忽灭，
-   点开时那一行也要先收起悬停样子再飞。落定后指针还停在哪一行，就按平常的过渡亮起来。:where 不增加优先级 */
+/* 切换途中悬停照常生效。正在飞的标题由替身显示，替身跟着它要落到的那一行的悬停状态变色、显出箭头（见 site.js hoverSync） */
 @media (hover: hover) and (pointer: fine) {
-  :where(html:not(.views-moving)) .post-list li:hover::after { transform: scaleX(1); }
-  :where(html:not(.views-moving)) .post-list li:hover::before { opacity: 1; transform: none; }
-  :where(html:not(.views-moving)) .post-row:hover .post-title { color: var(--accent); }
-  :where(html:not(.views-moving)) .post-row:hover .post-arrow { opacity: 1; transform: none; }
+  .post-list li:hover::after { transform: scaleX(1); }
+  .post-list li:hover::before { opacity: 1; transform: none; }
+  .post-row:hover .post-title { color: var(--accent); }
+  .post-row:hover .post-arrow { opacity: 1; transform: none; }
 }
