@@ -2092,9 +2092,7 @@
     // 替身每个字母的位置/字号本来就是起点到终点的线性插值，真字标整体的“位移+缩放”线性插值和它逐字重合。
     // 换层放在弹簧走完约 90%–98% 的时候（约 32%–52% 的时间），此时新视图已经基本不透明，又还在明显运动；全程只改 opacity 和 transform（合成线程）
     function handIn() { document.querySelectorAll('.hand-in').forEach(function (r) { r.classList.remove('hand-in'); }); }
-    var HAND = isHome(to)
-        ? { inA: .18, inB: .28, outA: .28, outB: .38 }
-        : { inA: .32, inB: .42, outA: .42, outB: .52 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→outB 淡出
+    var HAND = { inA: .32, inB: .42, outA: .42, outB: .52 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→outB 淡出
     function handoff(flyer, to, sp, viewAnim) {
       var T = sp.T, out = [], from = flyer.from, dst = flyer.to;
       var homeDst = isHome(to);
