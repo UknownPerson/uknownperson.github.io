@@ -171,12 +171,12 @@
     try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (meter) meter.lt += e.duration; }); }).observe({ type: 'longtask' }); } catch (e) {}
     function report(tag) {
       var m = meter; meter = null;
-      push('perf ' + m.label + ' ' + tag + ' 准备' + m.sync.toFixed(1) + 'ms 首帧' + m.first.toFixed(1) + 'ms 帧' + m.n + ' 最长' + m.worst.toFixed(1) + 'ms >20ms:' + m.slow + ' 长任务' + m.lt.toFixed(0) + 'ms');
+      push('perf ' + m.label + ' ' + tag + ' 准备' + m.sync.toFixed(1) + 'ms 首帧' + m.first.toFixed(1) + 'ms 帧' + m.n + ' 最长' + m.worst.toFixed(1) + 'ms >20ms:' + m.slow + ' 长任务' + m.lt.toFixed(0) + 'ms' + (m.laps.length ? ' [' + m.laps.join(' ') + ']' : ''));
     }
     window.__perf = {
       begin: function (label) {
         if (meter) report('被打断');
-        var m = meter = { label: label, t0: performance.now(), sync: 0, first: 0, prev: 0, n: 0, worst: 0, slow: 0, lt: 0 };
+        var m = meter = { label: label, t0: performance.now(), l0: performance.now(), laps: [], sync: 0, first: 0, prev: 0, n: 0, worst: 0, slow: 0, lt: 0 };
         requestAnimationFrame(function f(t) {
           if (meter !== m) return;
           if (!m.prev) m.first = performance.now() - m.t0;
@@ -185,6 +185,7 @@
           requestAnimationFrame(f);
         });
       },
+      lap: function (name) { if (meter) { var t = performance.now(); meter.laps.push(name + (t - meter.l0).toFixed(1)); meter.l0 = t; } },
       started: function () { if (meter) meter.sync = performance.now() - meter.t0; },
       end: function () { if (meter) report('落定'); },
       ink: function (ms) { if (!ink) ink = { n: 0, sum: 0, worst: 0 }; ink.n++; ink.sum += ms; if (ms > ink.worst) ink.worst = ms; },

@@ -467,6 +467,8 @@
       ' float edge = aa > 0. ? 1. - smoothstep(1. - aa, 1., r) : 1.;' +
       ' float a = alpha * edge; o = vec4(C * a, a); }');
     if (!maskProg || !dotProg) return;
+    // uniform 的位置每帧都要用，查一次记下来（getUniformLocation 每次都要按名字去查）
+    function uloc(p, name) { var c = p.__u || (p.__u = {}); return name in c ? c[name] : (c[name] = gl.getUniformLocation(p, name)); }
 
     function texture(unit) {
       var t = gl.createTexture();
@@ -493,6 +495,8 @@
 
     var host = word.parentNode, dpr = 1, W = 0, H = 0, cell = 2, fontPx = 300, ink = [0, 0, 0];
     var N = 0, cx, cy, hx, hy, x, y, vx, vy, al, wait, on, stir, seed, list = [], dotData, holeData;
+    // 按原位分桶（BC×BC 的格子）：搅动时只看手指附近那几格里的粒子，不用每帧把几万颗粒子挨个过一遍
+    var BC = 24, bw = 0, bh = 0, bStart, bItems, cand;
 
     function inkColor() {
       var c = getComputedStyle(word).color.match(/[\d.]+/g) || [0, 0, 0];
@@ -623,6 +627,16 @@
           al[k] = tmp[k * 4 + 2]; li[k] = tmp[k * 4 + 3]; seed[k] = Math.random();
         }
         dotData = new Float32Array(N * 5); holeData = new Float32Array(N * 5);
+        bw = Math.ceil(W / BC) + 1; bh = Math.ceil(H / BC) + 1;
+        bStart = new Int32Array(bw * bh + 1); bItems = new Int32Array(N); cand = new Int32Array(N);
+        var bOf = new Int32Array(N);
+        for (var k2 = 0; k2 < N; k2++) {
+          var bi2 = Math.min(Math.max(Math.floor(hy[k2] / BC), 0), bh - 1) * bw + Math.min(Math.max(Math.floor(hx[k2] / BC), 0), bw - 1);
+          bOf[k2] = bi2; bStart[bi2 + 1]++;
+        }
+        for (var b2 = 0; b2 < bw * bh; b2++) bStart[b2 + 1] += bStart[b2];
+        var fill = bStart.slice(0, bw * bh);
+        for (k2 = 0; k2 < N; k2++) bItems[fill[bOf[k2]]++] = k2;
         gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf); gl.bufferData(gl.ARRAY_BUFFER, dotData.byteLength, gl.DYNAMIC_DRAW);
         gl.bindBuffer(gl.ARRAY_BUFFER, holeBuf); gl.bufferData(gl.ARRAY_BUFFER, holeData.byteLength, gl.DYNAMIC_DRAW);
 
@@ -635,7 +649,7 @@
         // 网格
         gw = Math.ceil(W / G) + 1; gh = Math.ceil(H / G) + 1;
         var nv = gw * gh;
-        mx = new Float32Array(nv); my = new Float32Array(nv); mvx = new Float32Array(nv); mvy = new Float32Array(nv);
+        meshFlat = true; mx = new Float32Array(nv); my = new Float32Array(nv); mvx = new Float32Array(nv); mvy = new Float32Array(nv);
         verts = new Float32Array(nv * 2);
         var uvs = new Float32Array(nv * 2), idx = new Uint32Array((gw - 1) * (gh - 1) * 6), q = 0;
         for (var j2 = 0; j2 < gh; j2++) for (var i2 = 0; i2 < gw; i2++) {
@@ -684,7 +698,9 @@
       return word.getAnimations ? Array.prototype.some.call(letters, function (el) { return el.getAnimations().some(function (a) { return a.playState === 'running' || a.playState === 'pending'; }); }) : false;
     }
 
+    var meshDirty = true, meshFlat = true; // 网格点有没有改过（要不要重新上传）、是不是全在原位（位移全是 0）
     function writeVerts() {
+      meshDirty = true;
       for (var j = 0, v = 0; j < gh; j++) for (var i = 0; i < gw; i++, v++) {
         verts[v * 2] = Math.min(i * G, W) + mx[v]; verts[v * 2 + 1] = Math.min(j * G, H) + my[v];
       }
@@ -692,6 +708,7 @@
     // 液面在某点的位移（双线性插值）
     var dsp = [0, 0];
     function disp(px, py) {
+      if (meshFlat) { dsp[0] = dsp[1] = 0; return; } // 网格没晃：位移处处为 0，不用插值
       var fx = Math.min(Math.max(px / G, 0), gw - 1.001), fy = Math.min(Math.max(py / G, 0), gh - 1.001);
       var i = fx | 0, j = fy | 0, tx = fx - i, ty = fy - j, v = j * gw + i;
       dsp[0] = (mx[v] * (1 - tx) + mx[v + 1] * tx) * (1 - ty) + (mx[v + gw] * (1 - tx) + mx[v + gw + 1] * tx) * ty;
@@ -728,6 +745,7 @@
         e += Math.abs(mx[v]) + Math.abs(my[v]) + Math.abs(mvx[v]) + Math.abs(mvy[v]);
       }
       if (e / n < .002) { mx.fill(0); my.fill(0); mvx.fill(0); mvy.fill(0); e = 0; }
+      meshFlat = !e;
       writeVerts();
       return e;
     }
@@ -759,9 +777,9 @@
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       if (n) {
         gl.useProgram(dotProg);
-        gl.uniform2f(gl.getUniformLocation(dotProg, 'S'), W, H);
-        gl.uniform1f(gl.getUniformLocation(dotProg, 'D'), dpr);
-        gl.uniform3f(gl.getUniformLocation(dotProg, 'C'), 1, 1, 1);
+        gl.uniform2f(uloc(dotProg, 'S'), W, H);
+        gl.uniform1f(uloc(dotProg, 'D'), dpr);
+        gl.uniform3f(uloc(dotProg, 'C'), 1, 1, 1);
         gl.bindVertexArray(holeVao);
         gl.bindBuffer(gl.ARRAY_BUFFER, holeBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, holeData, 0, n * 5);
         gl.drawArrays(gl.POINTS, 0, n);
@@ -770,23 +788,23 @@
       // 字形
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(maskProg);
-      gl.uniform1i(gl.getUniformLocation(maskProg, 'M0'), 0);
-      gl.uniform1i(gl.getUniformLocation(maskProg, 'M1'), 2);
-      gl.uniform1i(gl.getUniformLocation(maskProg, 'M2'), 3);
-      gl.uniform4fv(gl.getUniformLocation(maskProg, 'SL'), slots);
-      gl.uniform3f(gl.getUniformLocation(maskProg, 'OF'), offs[0] / H, offs[1] / H, offs[2] / H);
-      gl.uniform1i(gl.getUniformLocation(maskProg, 'Hole'), 1);
-      gl.uniform3f(gl.getUniformLocation(maskProg, 'C'), ink[0], ink[1], ink[2]);
-      gl.uniform2f(gl.getUniformLocation(maskProg, 'S'), W, H);
+      gl.uniform1i(uloc(maskProg, 'M0'), 0);
+      gl.uniform1i(uloc(maskProg, 'M1'), 2);
+      gl.uniform1i(uloc(maskProg, 'M2'), 3);
+      gl.uniform4fv(uloc(maskProg, 'SL'), slots);
+      gl.uniform3f(uloc(maskProg, 'OF'), offs[0] / H, offs[1] / H, offs[2] / H);
+      gl.uniform1i(uloc(maskProg, 'Hole'), 1);
+      gl.uniform3f(uloc(maskProg, 'C'), ink[0], ink[1], ink[2]);
+      gl.uniform2f(uloc(maskProg, 'S'), W, H);
       gl.bindVertexArray(quadVao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts);
+      if (meshDirty) { gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts); meshDirty = false; }
       gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_INT, 0);
       // 粒子
       if (n) {
         gl.useProgram(dotProg);
-        gl.uniform2f(gl.getUniformLocation(dotProg, 'S'), W, H);
-        gl.uniform1f(gl.getUniformLocation(dotProg, 'D'), dpr);
-        gl.uniform3f(gl.getUniformLocation(dotProg, 'C'), ink[0], ink[1], ink[2]);
+        gl.uniform2f(uloc(dotProg, 'S'), W, H);
+        gl.uniform1f(uloc(dotProg, 'D'), dpr);
+        gl.uniform3f(uloc(dotProg, 'C'), ink[0], ink[1], ink[2]);
         gl.bindVertexArray(dotVao);
         gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, dotData, 0, n * 5);
         gl.drawArrays(gl.POINTS, 0, n);
@@ -869,7 +887,14 @@
         // 作用在这一帧手指划过的整条线段上，快划时留下连续的一道，而不是间隔的几个点
         var ax = ptr.x - ptr.vx, ay = ptr.y - ptr.vy, sl2 = ptr.vx * ptr.vx + ptr.vy * ptr.vy;
         var minX = Math.min(ax, ptr.x) - RR, maxX = Math.max(ax, ptr.x) + RR, minY = Math.min(ay, ptr.y) - RR, maxY = Math.max(ay, ptr.y) + RR;
-        for (k = 0; k < N; k++) {
+        // 候选：已经离开原位的粒子（位置任意）全部看；还在字上的只看原位落在范围附近格子里的（入场时按字母的上下偏移放宽）
+        var nc = 0, c, oLo = Math.min(offs[0], offs[1], offs[2], 0), oHi = Math.max(offs[0], offs[1], offs[2], 0);
+        for (i = 0; i < list.length; i++) cand[nc++] = list[i];
+        var i0 = Math.min(Math.max(Math.floor(minX / BC), 0), bw - 1), i1 = Math.min(Math.max(Math.floor(maxX / BC), 0), bw - 1);
+        var j0 = Math.min(Math.max(Math.floor((minY - oHi) / BC), 0), bh - 1), j1 = Math.min(Math.max(Math.floor((maxY - oLo) / BC), 0), bh - 1);
+        for (var bj = j0; bj <= j1; bj++) for (var bb = bj * bw + i0, be = bStart[bj * bw + i1 + 1], q2 = bStart[bb]; q2 < be; q2++) if (!on[bItems[q2]]) cand[nc++] = bItems[q2];
+        for (c = 0; c < nc; c++) {
+          k = cand[c];
           // 还在字上的粒子，位置按它此刻在字上的位置算（入场时随字母升起）
           var PX = on[k] ? x[k] : hx[k], PY = on[k] ? y[k] : hy[k] + offs[li[k]];
           if (PX < minX || PX > maxX || PY < minY || PY > maxY) continue;
@@ -2041,6 +2066,7 @@
       var m = forward ? -1 : 1, rise = 18;
       var sp = spring(), opts = sp.css ? { duration: sp.T, fill: 'both', easing: sp.css } : { duration: sp.T, fill: 'both' };
       var foot = document.querySelector('.site-footer');
+      var lap = window.__perf ? window.__perf.lap : function () {};
 
       // 1. 记下此刻画面上每样东西的样子（透明度、屏幕位置）
       var seen = (old ? old.views : [current]).map(function (v) {
@@ -2074,6 +2100,7 @@
         if (forward ? near(r) : onScreen(r)) { srcs[it.key] = { el: it.el, rect: r, op: fromOp, ghosts: [] }; if (r.top < headerBottom()) fromAbove = true; }
       });
 
+      lap('量');
       // 2. 撤掉上一次的动画（替身元素先留着，下面接着用），把页面排成新视图
       if (old) {
         old.anims.forEach(function (a) { a.cancel(); });
@@ -2108,6 +2135,7 @@
       // 每次进入文章都重新浮现正文；途中掉头回来时屏幕上已经看得见的部分不重置，否则会一闪
       if (to.getAttribute('data-view') === 'article' && window.__revealReset) window.__revealReset(to, enter.op > 0, -rise * m); // 按播完再进来时观察器看到的位置（新视图起始帧偏开 18px）判断
 
+      lap('排');
       // 3. 字标：首页大字 ⇄ 顶栏小字标。起点是正在飞的替身（途中）或者首页大字/顶栏字标（静止时），终点按要去的视图定
       var mark = wordmarkBox(), homeTo = isHome(to) ? heroBox(to) : null;
       var flySrc = oldFly || heroFrom || (homeTo ? mark : null), flyDst = homeTo || mark;
@@ -2125,7 +2153,9 @@
       if (dotHide && window.__dot) window.__dot.hide();
 
       // 4. 先量新位置、做好替身，再给视图加位移动画：否则量到的是新视图起始帧（还偏着 18px）的位置，替身落地后差一截
+      lap('字标');
       var mo = morphs(to, srcs, enter, opts, m, rise);
+      lap('替身');
       var anims = [];
       // 关键帧的 offset 是弹簧进度，不是时间（缓动套在整段上）。弹簧开头走得很快：进度 0.42 只用了约 100ms，
       // 以前从首页大字切走时新页面在 99ms 开始浮现、184ms 就到了 90%，那时大字才飞了一半多，和新页面的大标题（“文章”）叠在一起。
@@ -2194,6 +2224,7 @@
           extras++;
         });
       }
+      lap('动画');
       window.__extras = extras; // 自动检查用：这次切换里单独升起的行数
       // 字标替身两头各自是否跟着页面滚动：首页大字在页面里（1），顶栏小字标固定在屏幕上（0）；途中接着飞的从它此刻的比例出发
       var fSrc = oldFly ? old.fW : heroFrom ? 1 : 0, fDst = homeTo ? 1 : 0;
