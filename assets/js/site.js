@@ -2087,26 +2087,24 @@
       // 4. 先量新位置、做好替身，再给视图加位移动画：否则量到的是新视图起始帧（还偏着 18px）的位置，替身落地后差一截
       var mo = morphs(to, srcs, enter, opts, m, rise);
       var anims = [];
-      // 关键帧的 offset 是弹簧进度，不是时间（缓动套在整段上）：弹簧开头走得很快，进度 0.42 只用了约 1/15 的时长，
-      // 那时大字才飞了不到一半，新页面的大标题（“文章”）就已经开始浮现，和还很大的 ukn 叠在一起。
-      // 从首页大字飞走时等到进度 0.9（约 0.3 秒，大字已经缩到接近顶栏的大小）再浮现
-      var hold = bigFrom ? .9 : .2;
-      // 旧视图（途中可能有两个）：从此刻的透明度、位置淡出并轻轻离开
-      leaving.forEach(function (s) {
-        var y0 = y(s);
-        anims.push(s.v.animate([
-          { offset: 0, opacity: s.op, transform: 'translateY(' + y0.toFixed(1) + 'px)', easing: 'cubic-bezier(.33, 0, .67, 1)' },
-          { offset: .3, opacity: 0, transform: 'translateY(' + (y0 + rise * m).toFixed(1) + 'px)' },
-          { offset: 1, opacity: 0, transform: 'translateY(' + (y0 + rise * m).toFixed(1) + 'px)' }
-        ], opts));
-      });
-      // 新视图：从此刻的样子（看不见时是偏开 18px、透明）等一会儿再浮现；已经露出多少，等待就缩短多少
-      var viewAnim = to.animate([
-        { offset: 0, opacity: enter.op, transform: 'translateY(' + enter.y.toFixed(1) + 'px)' },
-        { offset: hold * (1 - enter.op), opacity: enter.op, transform: 'translateY(' + enter.y.toFixed(1) + 'px)', easing: 'cubic-bezier(.25, .6, .35, 1)' },
+      // 关键帧的 offset 是弹簧进度，不是时间（缓动套在整段上）。弹簧开头走得很快：进度 0.42 只用了约 100ms，
+      // 以前从首页大字切走时新页面在 99ms 开始浮现、184ms 就到了 90%，那时大字才飞了一半多，和新页面的大标题（“文章”）叠在一起。
+      // 所以从首页大字切走时，透明度单独按时间走：约 210ms（大字已飞完 80% 多）开始，420ms 慢起慢收，
+      // 一半在约 350ms（大字已贴近顶栏），90% 在约 475ms。位移仍跟着弹簧，等到进度 0.84（约 230ms）再升起
+      var hold = bigFrom ? .84 : .2;
+      var rise0 = 'translateY(' + enter.y.toFixed(1) + 'px)';
+      var viewAnim = to.animate(bigFrom ? [
+        { offset: 0, transform: rise0 },
+        { offset: hold * (1 - enter.op), transform: rise0, easing: 'cubic-bezier(.25, .6, .35, 1)' },
+        { offset: 1, transform: 'none' }
+      ] : [
+        { offset: 0, opacity: enter.op, transform: rise0 },
+        { offset: hold * (1 - enter.op), opacity: enter.op, transform: rise0, easing: 'cubic-bezier(.25, .6, .35, 1)' },
         { offset: 1, opacity: 1, transform: 'none' }
       ], opts);
       anims.push(viewAnim);
+      if (bigFrom) anims.push(to.animate([{ opacity: enter.op }, { opacity: 1 }],
+        { delay: sp.T * .275 * (1 - enter.op), duration: sp.T * .55, easing: 'cubic-bezier(.33, 0, .2, 1)', fill: 'both' }));
       // 页脚：在此刻的位置淡出，看不见的时候换到新位置，再跟在新内容后面浮现。落定时撤掉动画，页脚正好就在那个位置上，不会跳
       if (foot) {
         var fa = footSeen.top - (footNow - sTo), fb = footNew - footNow, ty = function (v) { return 'translateY(' + v.toFixed(1) + 'px)'; };
