@@ -166,6 +166,30 @@
       if (box) box.textContent = lines.slice(-26).join('\n');
     }
     window.__dbg = function (m) { push(m + ' | ' + state()); };
+    // 性能计：页内切换从点击到落定的帧间隔、开头同步准备耗时、长任务；首页粒子字每帧计算耗时。只在调试面板打开时记
+    var meter = null, ink = null;
+    try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (meter) meter.lt += e.duration; }); }).observe({ type: 'longtask' }); } catch (e) {}
+    function report(tag) {
+      var m = meter; meter = null;
+      push('perf ' + m.label + ' ' + tag + ' 准备' + m.sync.toFixed(1) + 'ms 首帧' + m.first.toFixed(1) + 'ms 帧' + m.n + ' 最长' + m.worst.toFixed(1) + 'ms >20ms:' + m.slow + ' 长任务' + m.lt.toFixed(0) + 'ms');
+    }
+    window.__perf = {
+      begin: function (label) {
+        if (meter) report('被打断');
+        var m = meter = { label: label, t0: performance.now(), sync: 0, first: 0, prev: 0, n: 0, worst: 0, slow: 0, lt: 0 };
+        requestAnimationFrame(function f(t) {
+          if (meter !== m) return;
+          if (!m.prev) m.first = performance.now() - m.t0;
+          else { var d = t - m.prev; m.n++; if (d > m.worst) m.worst = d; if (d > 20) m.slow++; }
+          m.prev = t;
+          requestAnimationFrame(f);
+        });
+      },
+      started: function () { if (meter) meter.sync = performance.now() - meter.t0; },
+      end: function () { if (meter) report('落定'); },
+      ink: function (ms) { if (!ink) ink = { n: 0, sum: 0, worst: 0 }; ink.n++; ink.sum += ms; if (ms > ink.worst) ink.worst = ms; },
+      inkStop: function () { if (ink) { push('perf 粒子 ' + ink.n + '帧 平均' + (ink.sum / ink.n).toFixed(2) + 'ms 最长' + ink.worst.toFixed(2) + 'ms'); ink = null; } }
+    };
     document.addEventListener('DOMContentLoaded', function () {
       box = document.createElement('pre');
       box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;max-height:45vh;overflow:hidden;margin:0;padding:4px 6px;background:rgba(0,0,0,.78);color:#9f9;font:9px/1.25 monospace;z-index:99999;pointer-events:none;white-space:pre-wrap;word-break:break-all';

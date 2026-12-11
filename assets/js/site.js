@@ -851,6 +851,7 @@
 
     var intro = false;
     function step() {
+      var p0 = window.__perf ? performance.now() : 0;
       t += 1 / 60;
       if (ptr.on && word.closest('[inert]')) ptr.on = false; // 首页已经切走（藏起来了）：鼠标还停在原处也不再搅，否则会一直逐帧空转
       if (intro) { intro = readOffsets() || entering(); } else if (offs[0] || offs[1] || offs[2]) { offs[0] = offs[1] = offs[2] = 0; }
@@ -941,7 +942,8 @@
       var waves = 0;
       ptr.vx *= .6; ptr.vy *= .6;
       render(n);
-      if (!n && !ptr.on && !waves && !intro) { running = false; return; }
+      if (p0) window.__perf.ink(performance.now() - p0);
+      if (!n && !ptr.on && !waves && !intro) { running = false; if (p0) window.__perf.inkStop(); return; }
       requestAnimationFrame(step);
     }
 
@@ -2297,6 +2299,7 @@
     function settle(keep, scroll) {
       var state = fx;
       fx = null;
+      if (state && window.__perf) window.__perf.end();
       var snaps = state ? snapShared(state) : null;
       // 落地的列表标题：记下替身最后的样子（颜色、→），换成真标题后真标题从这个样子按 CSS 过渡到它此刻该有的悬停状态，不会一下跳过去
       var hand = state ? state.hov.map(function (g) {
@@ -2390,7 +2393,9 @@
       }
       // 从别的页面切换进来、那段切换动画还没播完时又点了：先让它直接播完
       if (window.__vt && window.__vt.skipTransition) { try { window.__vt.skipTransition(); } catch (e) {} }
+      if (window.__perf) window.__perf.begin((current.getAttribute('data-view') || '?') + '→' + (target.getAttribute('data-view') || '?'));
       start(target, sTo);
+      if (window.__perf) window.__perf.started();
     }
 
     function remember() {
