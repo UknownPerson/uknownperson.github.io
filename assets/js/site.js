@@ -2050,7 +2050,7 @@
         if (v === to) v.removeAttribute('inert'); else v.setAttribute('inert', '');
       });
       // 页脚在视图下面：切换期间几个视图叠着，页脚的位置由最高的那个决定。量出它在新视图下该在哪、现在排在哪
-      var footNew = 0, footNow = 0, maxS = null;
+      var footNew = 0, footNow = 0, endH = null;
       if (foot) {
         // 用 position:absolute 把离开的视图挪出排版流来量，不用 display:none：display 切一下会让里面所有 CSS 动画
         // （首页大字的 rise 入场）从头重播，播放期间粒子画布会逐帧读样式、重画，整段切换都拖在主线程上
@@ -2060,7 +2060,8 @@
         footNow = docTop(foot);
         // 落定后页面能滚到的最远处：页脚挪到新位置，下面的部分不变。途中滚动不越过它，否则长文章切回首页时
         // 会滚进只剩旧文章在淡出的空白里，落定时页面变短又一下跳回来
-        maxS = Math.max(root.scrollHeight - (footNow - footNew) - innerHeight, 0);
+        // 记的是落定后的页面高度而不是“最远滚动位置”：手机上一滚，浏览器的地址栏会收起、视口变高，最远位置跟着变
+        endH = root.scrollHeight - (footNow - footNew);
       }
       scrollTo(0, sTo);
       var y = function (s) { return s.top - s.v.getBoundingClientRect().top; }; // 此刻屏幕位置 - 新排版下的位置 = 起点位移
@@ -2158,7 +2159,7 @@
       // 字标替身两头各自是否跟着页面滚动：首页大字在页面里（1），顶栏小字标固定在屏幕上（0）；途中接着飞的从它此刻的比例出发
       var fSrc = oldFly ? old.fW : heroFrom ? 1 : 0, fDst = homeTo ? 1 : 0;
       fx = { from: from, to: to, views: [to].concat(leaving.map(function (s) { return s.v; })), anims: anims, sTo: sTo, flyer: flyer,
-        ghosts: mo.ghosts, hidden: mo.hidden, dotFly: dotFly, sp: sp, fSrc: fSrc, fDst: fDst, fW: fSrc, gOff: 0, fOff: 0, maxS: maxS };
+        ghosts: mo.ghosts, hidden: mo.hidden, dotFly: dotFly, sp: sp, fSrc: fSrc, fDst: fDst, fW: fSrc, gOff: 0, fOff: 0, endH: endH };
       // 这次切换做了哪些选择（自动检查用来对比“途中改主意”和“播完再点”）
       plan = { from: from.getAttribute('data-path'), to: to.getAttribute('data-path'), forward: forward, toLeft: nav ? nav.classList.contains('to-left') : null,
         fly: flyer ? (oldFly ? 'carry' : 'fly') : 'none', flyTo: flyer ? (homeTo ? 'hero' : 'mark') : null, bigFrom: bigFrom,
@@ -2305,7 +2306,8 @@
     }
     addEventListener('scroll', function () {
       if (!fx) return;
-      if (fx.maxS != null && scrollY > fx.maxS + 1) scrollTo(0, Math.max(fx.maxS, fx.sTo)); // 到新页面的底就停
+      var end = fx.endH != null ? Math.max(fx.endH - innerHeight, 0) : null;
+      if (end != null && scrollY > end + 1) scrollTo(0, Math.max(end, fx.sTo)); // 到新页面的底就停
       if (!following) { following = true; requestAnimationFrame(follow); }
     }, { passive: true });
 
