@@ -39,6 +39,7 @@
   .prose { font-size: 1rem; line-height: 1.9; }
 }
 .prose > :last-child { margin-bottom: 0; }
+.prose > :first-child { margin-top: 0; }
 .prose :is(p, ul, ol, blockquote, pre, table, figure, .highlighter-rouge) { margin: 0 0 1.5rem; }
 .prose :is(ul, ol) { padding-left: 1.4rem; }
 .prose li + li { margin-top: 0.35rem; }
