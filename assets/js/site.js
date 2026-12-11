@@ -1421,10 +1421,12 @@
     function depth(v) { var p = v.getAttribute('data-path'); return p === '/' ? 0 : isArticle(p) ? 2 : 1; }
 
     // 文章在本页打开：取回文章页，把它 <main> 里的内容放进一个新视图（取过的留着，来回切换不用再取）
+    var loading = {}; // 正在取的文章：按下时开始取、松开时又要，两次用同一个请求，不会做出两个视图
     function load(path) {
       var have = viewFor(path);
       if (have) { attach(have); return Promise.resolve(have); }
-      return fetch(path, { credentials: 'same-origin' }).then(function (r) {
+      if (loading[path]) return loading[path];
+      var p = loading[path] = fetch(path, { credentials: 'same-origin' }).then(function (r) {
         if (!r.ok) throw new Error(r.status);
         return r.text();
       }).then(function (html) {
@@ -1439,9 +1441,12 @@
         v.setAttribute('data-title', doc.title);
         v.setAttribute('inert', '');
         while (main.firstChild) v.appendChild(document.adoptNode(main.firstChild));
-        if (needMath(doc) && !window.katex) return loadMath(doc).then(function () { return finish(v); });
+        // KaTeX 正在取（或本页还没有）就等它连同 render.js、字体一起到齐：katex.min.js 先到、render.js 还没到时直接挂上去，公式会是原文
+        if (needMath(doc) && (mathP || !window.katex || !window.__math)) return loadMath(doc).then(function () { return finish(v); });
         return finish(v);
       });
+      p.then(function () { delete loading[path]; }, function () { delete loading[path]; });
+      return p;
     }
     // 含公式的文章（head 里有 katex 样式表）：本页还没有 KaTeX 就先取回来，连字体一起等到，再渲染，免得挂上去之后高度变化
     function needMath(doc) { return !!doc.querySelector('link[href*="katex.min.css"]'); }
