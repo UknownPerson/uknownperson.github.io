@@ -169,8 +169,10 @@
     // 性能计：页内切换从点击到落定的帧间隔、开头同步准备耗时、长任务；首页粒子字每帧计算耗时。只在调试面板打开时记
     var meter = null, ink = null;
     try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (meter) meter.lt += e.duration; }); }).observe({ type: 'longtask' }); } catch (e) {}
+    var bench = null; // ?debug&bench=N 自动来回切换时收集每一程的数据
     function report(tag) {
       var m = meter; meter = null;
+      if (bench && tag === '落定') (bench[m.label] = bench[m.label] || []).push([m.worst, m.slow, m.n, m.sync]);
       push('perf ' + m.label + ' ' + tag + ' 准备' + m.sync.toFixed(1) + 'ms 首帧' + m.first.toFixed(1) + 'ms 帧' + m.n + ' 最长' + m.worst.toFixed(1) + 'ms >20ms:' + m.slow + ' 长任务' + m.lt.toFixed(0) + 'ms' + (m.laps.length ? ' [' + m.laps.join(' ') + ']' : ''));
     }
     window.__perf = {
@@ -201,6 +203,27 @@
     addEventListener('pagereveal', function (e) { window.__dbg('pagereveal vt=' + !!e.viewTransition); if (e.viewTransition) e.viewTransition.finished.then(function () { window.__dbg('vt finished'); }, function () { window.__dbg('vt aborted'); }); });
     addEventListener('resize', function () { window.__dbg('resize'); });
     if (window.visualViewport) visualViewport.addEventListener('resize', function () { window.__dbg('vv resize'); });
+    // 自动测量：?debug&bench=N。页面加载完 3 秒后，用和点击一样的方式来回切换 N 轮（首页 → 文章 → 首页 → 文章列表 → 首页），
+    // 每一程等落定后再停 0.8 秒，最后每种切换各记一行中位数：最长帧、超过 20ms 的帧数、总帧数、开头同步准备耗时
+    var bm = /[?&]bench=(\d+)/.exec(location.search);
+    if (bm) addEventListener('load', function () {
+      var rounds = Math.min(+bm[1] || 5, 20), steps = [], med = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; };
+      function link(sel) { var v = document.querySelector('.view:not([inert])'); return v && v.querySelector(sel); }
+      function nav(href) { return document.querySelector('.site-nav a[href="' + href + '"]'); }
+      for (var i = 0; i < rounds; i++) steps.push(function () { var rows = link('.post-row') && document.querySelectorAll('.view:not([inert]) .post-row'); return rows && rows[rows.length - 1]; },
+        function () { return nav('/'); }, function () { return nav('/posts/'); }, function () { return nav('/'); });
+      function next() {
+        var s = steps.shift();
+        if (!s) {
+          Object.keys(bench).forEach(function (k) { var a = bench[k]; push('bench ' + k + ' ' + a.length + '轮 最长中位' + med(a.map(function (x) { return x[0]; })).toFixed(1) + 'ms >20ms中位' + med(a.map(function (x) { return x[1]; })) + ' 帧中位' + med(a.map(function (x) { return x[2]; })) + ' 准备中位' + med(a.map(function (x) { return x[3]; })).toFixed(1) + 'ms'); });
+          bench = null; return;
+        }
+        var a = s();
+        if (a) a.click();
+        setTimeout(function wait() { if (window.__views && window.__views.busy()) return setTimeout(wait, 100); setTimeout(next, 800); }, 100);
+      }
+      setTimeout(function () { bench = {}; next(); }, 3000);
+    });
     // 页面出现后的 3 秒里每 150ms 记一次
     var n = 0;
     (function tick() { if (document.body && n % 1 === 0) window.__dbg('t'); if (++n < 20) setTimeout(tick, 150); })();
