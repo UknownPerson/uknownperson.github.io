@@ -2075,7 +2075,8 @@
 
       // 1. 记下此刻画面上每样东西的样子（透明度、屏幕位置）
       var seen = (old ? old.views : [current]).map(function (v) {
-        return { v: v, op: num(getComputedStyle(v).opacity, 1), top: v.getBoundingClientRect().top };
+        var r = v.getBoundingClientRect();
+        return { v: v, op: num(getComputedStyle(v).opacity, 1), top: r.top, w: r.width };
       });
       function seenOf(v) { return seen.filter(function (s) { return s.v === v; })[0] || { op: 0 }; }
       var fromOp = seenOf(from).op;
@@ -2125,9 +2126,10 @@
       if (foot) {
         // 用 position:absolute 把离开的视图挪出排版流来量，不用 display:none：display 切一下会让里面所有 CSS 动画
         // （首页大字的 rise 入场）从头重播，播放期间粒子画布会逐帧读样式、重画，整段切换都拖在主线程上
-        leaving.forEach(function (s) { s.v.style.position = 'absolute'; });
+        // 宽度按此刻的定死：绝对定位、宽度 auto 时浏览器要先算整篇内容的最小/最大宽度（公式文章几千个节点），量完又排回原样
+        leaving.forEach(function (s) { s.v.style.position = 'absolute'; if (s.w > 0) s.v.style.width = s.w + 'px'; });
         footNew = docTop(foot);
-        leaving.forEach(function (s) { s.v.style.position = ''; });
+        leaving.forEach(function (s) { s.v.style.position = ''; s.v.style.width = ''; });
         footNow = docTop(foot);
         // 落定后页面能滚到的最远处：页脚挪到新位置，下面的部分不变。途中滚动不越过它，否则长文章切回首页时
         // 会滚进只剩旧文章在淡出的空白里，落定时页面变短又一下跳回来
