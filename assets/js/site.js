@@ -1710,8 +1710,15 @@
       // 列表标题末尾的 → 平时透明，悬停时才出现：点下去那一刻它正露着，替身要从同样的样子出发，落地途中再淡出（见 recolor）
       var sa = el.querySelector('.post-arrow'), ca = c.querySelector('.post-arrow');
       if (sa && ca) { var as = getComputedStyle(sa); ca.style.transition = 'none'; ca.style.opacity = as.opacity; ca.style.transform = as.transform; }
-      document.body.appendChild(c);
+      ghostLayer().appendChild(c);
       return c;
+    }
+    // 替身都放进一个铺满屏幕、排版独立的层（见 transitions.css 的 .morph-layer）：做替身时边加边量，
+    // 直接放在 body 下每加一个都要让整页重新排版一次，放在这一层里只排这一层
+    var layer = null;
+    function ghostLayer() {
+      if (!layer || !layer.isConnected) { layer = document.createElement('div'); layer.className = 'morph-layer'; document.body.appendChild(layer); }
+      return layer;
     }
     // 列表标题不悬停时的颜色：悬停只改 .post-title 自己的颜色，不悬停时它跟整行一样（继承）。切换途中悬停照常生效，
     // 新视图里那行可能正被指着，直接量标题会量到强调色或过渡到一半的颜色

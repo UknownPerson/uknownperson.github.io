@@ -129,6 +129,8 @@
 .hero-dot.dot-away { visibility: hidden; }
 /* 替身在飞的时候，真正的大字（粒子画布）和顶栏小字标都先藏起来 */
 /* 两个视图共有的文章标题、日期、摘要、小标题：替身从旧位置移到新位置，真元素在过程中藏起来。层级低于顶栏，滑到顶栏下面会被盖住 */
+/* 替身所在的层：铺满屏幕，层级和替身原来一样（低于顶栏）；尺寸、排版独立，里面加减替身不会让整页重新排版 */
+.morph-layer { position: fixed; inset: 0; z-index: 10; pointer-events: none; contain: size layout style; }
 .morph-ghost {
   position: fixed;
   top: 0;
