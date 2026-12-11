@@ -15,10 +15,9 @@
 .footer-mark { color: var(--ink); font: 850 0.9375rem/1 var(--display); letter-spacing: -0.03em; }
 .footer-year { color: var(--faint); font-variant-numeric: tabular-nums; }
 .footer-nav { display: flex; gap: 1.5rem; flex: none; }
-.footer-nav a { display: inline-flex; align-items: baseline; gap: 0.3em; color: var(--muted); text-decoration: none; transition: color 160ms; }
+.footer-nav a { display: inline-flex; align-items: baseline; gap: 0.3em; color: var(--muted); text-decoration: none; }
 
 @media (hover: hover) and (pointer: fine) {
-  .footer-nav a:hover { color: var(--ink); }
 }
 
 /* ========== 文章末尾 ==========
@@ -50,8 +49,4 @@
   text-decoration: underline;
   text-decoration-color: var(--line);
   text-underline-offset: 0.3em;
-  transition: color 160ms, text-decoration-color 160ms;
-}
-@media (hover: hover) and (pointer: fine) {
-  .article-end a:hover { color: var(--ink); text-decoration-color: currentColor; }
 }

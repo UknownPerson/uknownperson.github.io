@@ -22,18 +22,18 @@
 /* 离开的视图里，悬停/聚焦的那条强调色线不要再慢慢收回：点开文章时指针下的那行失去悬停，线在原处收缩约 0.6 秒，
    会在转场的画面里留下一小段橙线（旧视图淡出、替身接管之后它还看得见）。直接收掉 */
 .view.is-leaving .post-list li::after, .view[inert] .post-list li::after { transition: none; transform: scaleX(0); }
-/* 悬停时整行从左铺上一层浅底色，左右各出血一点，不贴着文字边 */
+/* 整块类的底色卡片（和文末上一篇 / 下一篇同一套）：悬停或按下时整行从左铺上一层浅底色，左右各出血 1rem，圆角 10px */
 .post-list li::before {
   content: "";
   position: absolute;
   inset: 0 -1rem;
   z-index: -1;
-  border-radius: 6px;
-  background: var(--surface);
+  border-radius: 10px;
+  background: var(--tap-bg);
   opacity: 0;
   transform: scaleX(.96);
   transform-origin: left;
-  transition: opacity 300ms, transform 600ms var(--ease-out);
+  transition: opacity 220ms, transform 320ms var(--ease-out);
   pointer-events: none;
 }
 .post-list { isolation: isolate; }
@@ -46,9 +46,12 @@
   gap: 0.35rem 1.5rem;
   padding: 1.5rem 0;
   text-decoration: none;
-  transition: transform 200ms var(--ease);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 220ms var(--ease-out);
 }
-.post-row:active { transform: translateY(1px) scale(.995); }
+.post-row:active { transform: scale(var(--press-block)); }
+/* 按下时卡片立刻出现（触屏没有悬停） */
+.post-list li:has(> .post-row:active)::before { opacity: 1; transform: none; transition-duration: 80ms, 200ms; }
 .is-short .post-row { grid-template-columns: 7.5rem minmax(0, 1fr); }
 .post-row time { color: var(--muted); font: 0.8125rem/1.6 var(--mono); }
 .post-meta { display: flex; gap: 0.5em; justify-self: start; white-space: nowrap; }

@@ -39,7 +39,6 @@
   font-size: 0.875rem;
   text-decoration: none;
   white-space: nowrap;
-  transition: color 160ms, transform 200ms var(--ease);
 }
 /* 下划线用真实元素（不是 ::after）：当前页的下划线有 view-transition-name，切换页面时从“首页”滑到“文章” */
 .nav-ink {
@@ -51,7 +50,6 @@
   transform-origin: right;
   transition: transform 400ms var(--ease);
 }
-.site-nav a:active { transform: scale(.94); }
 .site-nav a[aria-current] { color: var(--ink); }
 .site-nav a[aria-current] .nav-ink { transform: scaleX(1); transform-origin: left; view-transition-name: nav-ink; }
 
@@ -102,7 +100,9 @@
   pointer-events: auto;
   transition: transform 450ms var(--ease-out), border-color 300ms, background-color 400ms, color 400ms;
 }
-.theme-toggle:active { transform: scale(.88); transition-duration: 120ms; }
+/* 按下和全站一样缩到 0.95（按下 220ms，底色立刻铺上） */
+.theme-toggle:active { transform: scale(var(--press)); transition-duration: 220ms, 300ms, 80ms, 400ms; }
+.theme-toggle:not(.is-following):active { background: var(--tap-bg); }
 /* 切换中：按钮颜色按墨滴在按钮处的覆盖程度 --cover（0 深 → 1 浅）逐帧混合，不再额外渐变 */
 .theme-toggle.is-following {
   transition: transform 450ms var(--ease-out);
@@ -137,11 +137,12 @@
 
 @media (hover: hover) and (pointer: fine) {
   .wordmark:hover { letter-spacing: 0.02em; }
-  .site-nav a:hover { color: var(--ink); }
   .site-nav a:hover .nav-ink { transform: scaleX(1); transform-origin: left; }
   /* 已选中的那一项：下划线向右收起，再从左边重新画出来（脚本在鼠标移入时加 .redraw，播完撤掉） */
   .site-nav a[aria-current].redraw .nav-ink { animation: nav-redraw 700ms var(--ease); transform-origin: left !important; }
   .theme-toggle:hover { border-color: var(--ink); transform: rotate(-12deg); }
+  .theme-toggle:not(.is-following):hover { background: var(--tap-bg); }
+  .theme-toggle:hover:active { transform: rotate(-12deg) scale(var(--press)); }
 }
 
 /* 前半段“向右收起”原来靠把变换原点换到右边，原点不能在合成线程播，整条动画会逐帧在主线程算。

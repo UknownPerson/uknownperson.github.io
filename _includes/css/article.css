@@ -97,8 +97,10 @@
   color: var(--muted);
   font-size: 0.75rem;
   cursor: pointer;
-  transition: opacity 200ms, color 200ms;
+  transition: opacity 200ms, color 160ms, background-color 220ms, transform 220ms var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
 }
+.copy-code:active { transform: scale(var(--press)); background: var(--tap-bg); color: var(--ink); transition-duration: 200ms, 160ms, 80ms, 220ms; }
 .copy-code.done { color: var(--accent); animation: copied 450ms cubic-bezier(.34, 1.56, .64, 1); }
 @keyframes copied { 40% { transform: scale(1.12); } }
 
@@ -118,7 +120,26 @@
   padding-top: 1.75rem;
   border-top: 1px solid var(--line);
 }
-.article-pager a { display: block; font-weight: 650; line-height: 1.5; text-decoration: none; transition: color 160ms; }
+.article-pager a { display: block; font-weight: 650; line-height: 1.5; text-decoration: none; transition: color 160ms, transform 220ms var(--ease-out); }
+/* 整块类的底色卡片，和文章列表的一行同一套：圆角 10px、左右出血 1rem，从靠近的一侧铺开 */
+.article-pager a::before {
+  content: "";
+  position: absolute;
+  inset: -0.75rem -1rem;
+  z-index: -1;
+  border-radius: 10px;
+  background: var(--tap-bg);
+  opacity: 0;
+  transform: scaleX(.96);
+  transform-origin: left;
+  transition: opacity 220ms, transform 320ms var(--ease-out);
+  pointer-events: none;
+}
+.pager-next::before { transform-origin: right; }
+.article-pager a:active { transform: scale(var(--press-block)); }
+.article-pager a:active::before { opacity: 1; transform: none; transition-duration: 80ms, 200ms; }
+.pager-prev:active span { transform: translateX(-3px); }
+.pager-next:active span { transform: translateX(3px); }
 .article-pager span { display: block; margin-bottom: 0.35rem; color: var(--muted); font: 400 0.75rem/1.5 var(--mono); transition: transform 500ms var(--ease-out); }
 .pager-next { grid-column: 2; text-align: right; }
 @media (max-width: 30rem) {
@@ -141,10 +162,11 @@
   .heading-anchor:hover { color: var(--accent); }
   .copy-code { opacity: 0; }
   .code-block:hover .copy-code, .copy-code:focus-visible, .copy-code.done { opacity: 1; }
-  .copy-code:hover { color: var(--ink); }
+  .copy-code:hover { color: var(--ink); background: var(--tap-bg); }
   .article-pager a:hover { color: var(--accent); }
-  .pager-prev:hover span { transform: translateX(-4px); }
-  .pager-next:hover span { transform: translateX(4px); }
+  .article-pager a:hover::before { opacity: 1; transform: none; }
+  .pager-prev:hover span { transform: translateX(-3px); }
+  .pager-next:hover span { transform: translateX(3px); }
 }
 
 

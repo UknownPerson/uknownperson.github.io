@@ -93,6 +93,3 @@ body > main.shell {
 .not-found-links { display: flex; gap: 1.75rem; font-size: 0.9375rem; }
 .not-found-links a { text-underline-offset: 0.4em; text-decoration-thickness: 1px; text-decoration-color: var(--line); }
 
-@media (hover: hover) and (pointer: fine) {
-  .not-found-links a:hover { color: var(--accent); text-decoration-color: var(--accent); }
-}
