@@ -369,6 +369,14 @@
       el.removeChild(probe);
       var inkMid = base - (up - down) / 2;
       root.style.setProperty(name, ((inkMid - (box.top + box.height / 2)) / size).toFixed(4));
+      if (window.__dbg && name === '--ink-dy') ['', '"Noto Sans CJK SC"', '"Noto Sans CJK JP"', 'sans-serif', 'lang'].forEach(function (f) {
+        var c2 = document.createElement('canvas'), x = c2.getContext('2d');
+        if (f === 'lang') { el.appendChild(c2); x.lang = document.documentElement.lang; f = ''; }
+        x.font = cs.fontWeight + ' 200px ' + (f || cs.fontFamily);
+        var mm = x.measureText(text);
+        if (c2.parentNode) el.removeChild(c2);
+        window.__dbg('inkx ' + (f || 'own') + (x.lang ? ' lang=' + x.lang : '') + ' ↑' + (mm.actualBoundingBoxAscent * k).toFixed(2) + ' ↓' + (mm.actualBoundingBoxDescent * k).toFixed(2) + ' w' + (mm.width * k).toFixed(2));
+      });
       if (window.__dbg) window.__dbg('ink ' + name + ' ' + ctx.font + ' ' + size + 'px 墨迹↑' + up.toFixed(2) + ' ↓' + down.toFixed(2) + ' 基线' + (base - box.top).toFixed(2) + ' 盒高' + box.height.toFixed(2) + ' 偏' + (inkMid - box.top - box.height / 2).toFixed(2) + 'px');
     }
     function all() {
