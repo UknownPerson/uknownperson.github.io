@@ -40,8 +40,6 @@
   text-decoration: none;
   white-space: nowrap;
 }
-/* 顶栏胶囊的上边和高度由脚本按屏幕像素算好（--pill-top、--pill-h），让胶囊中心落在文字墨迹中心；脚本没跑时退回通用写法 */
-.site-nav a::before { top: var(--pill-top, 50%); height: var(--pill-h, calc(1.2em + 0.6rem)); margin-top: var(--pill-mt, calc((1.2em + 0.6rem) / -2 + var(--ink-dy, 0) * 1em)); }
 /* 下划线表示当前所在的页面。没选中的项悬停时从左画出下划线；已选中的那一项悬停时下划线原样留着、不再播任何动效，只多一层胶囊底色。用真实元素（不是 ::after）：当前页的下划线有 view-transition-name，切换页面时从“首页”滑到“文章” */
 .nav-ink {
   position: absolute;

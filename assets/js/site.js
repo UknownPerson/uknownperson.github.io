@@ -349,53 +349,46 @@
 
   /* ============================== 胶囊的视觉居中 ============================== */
   /* 悬停 / 按下的胶囊按行盒几何居中，可中文字面在行盒里并不居中：各平台字体（苹方、雅黑、思源黑体）上下留白不一样，
-     文字墨迹会比行盒中心偏上或偏下约 0.3–1px，看着就不在胶囊正中。这里在页面上实测：放一个 0 高的探针找出文字基线，
-     用 canvas 量出文字墨迹的上下边界（按页面语言选字形，放大到 200px 量再缩回，避开小字号取整），让胶囊中心对准墨迹中心。
-     顶栏导航再细到屏幕像素：浏览器画字时基线对齐到整像素，胶囊边缘也对齐到整像素，所以按屏幕像素算出胶囊的上边和高度
-     （高度在 1.2em + 0.6rem 上下取整，奇偶选能让中心落在墨迹中心的那个），一排共用一套，几个胶囊高度一致。
-     其他文字链接按顶栏量出的偏移（em）挪；字标按自己的字体量。网页字体加载完、窗口尺寸变了再量一次。 */
+     文字墨迹会比行盒中心偏上或偏下约 0.3–1px；浏览器画字时基线、画胶囊时边缘又各自对齐到整像素，再差最多半像素。
+     所以在胶囊要出现的那一刻（指针移入、按下、键盘聚焦）量这一个链接：放一个 0 高的探针找出文字基线，
+     用 canvas 量出文字墨迹的上下边界（按页面语言选字形，放大到 200px 量再缩回，避开小字号取整），
+     再按屏幕像素算出胶囊的上边和高度（高度在 1.2em + 0.6rem 上下取整，奇偶选能让中心落在墨迹中心的那个），写进这个链接的
+     --pill-top / --pill-h。每次出现都现量，页面排版、字体、窗口尺寸怎么变都对得上；量不了时退回 CSS 的几何居中。 */
   run('inkCenter', function () {
     var ctx = document.createElement('canvas').getContext('2d');
     if (!ctx || !('actualBoundingBoxAscent' in ctx.measureText('a'))) return;
     if ('lang' in ctx) ctx.lang = root.lang || 'zh-CN';
-    function ink(el, text) {
-      var cs = getComputedStyle(el), size = parseFloat(cs.fontSize);
+    var SEL = '.text-link, .footer-nav a, .site-nav a, .wordmark, .article-end a, .not-found-links a';
+    function tune(el) {
+      var text = el.textContent.trim();
+      if (!text) return;
+      var cs = getComputedStyle(el), size = parseFloat(cs.fontSize), k = size / 200;
       ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' 200px ' + cs.fontFamily;
-      var m = ctx.measureText(text), k = size / 200;
+      var m = ctx.measureText(text), up = m.actualBoundingBoxAscent * k, down = m.actualBoundingBoxDescent * k;
+      if (!(up + down > 0)) return;
       var probe = document.createElement('span');
       probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
       el.appendChild(probe);
-      var r = { size: size, up: m.actualBoundingBoxAscent * k, down: m.actualBoundingBoxDescent * k, base: probe.getBoundingClientRect().top, box: el.getBoundingClientRect() };
+      var base = probe.getBoundingClientRect().top, box = el.getBoundingClientRect();
       el.removeChild(probe);
-      return r.up + r.down > 0 ? r : null;
+      var dpr = window.devicePixelRatio || 1, rem = parseFloat(getComputedStyle(root).fontSize);
+      var mid = Math.round(base * dpr) - (up - down) / 2 * dpr; // 墨迹中心，屏幕像素
+      var want = (1.2 * size + 0.6 * rem) * dpr, best = null;
+      [Math.floor(want), Math.ceil(want)].forEach(function (h) {
+        var top = Math.round(mid - h / 2), miss = Math.abs(top + h / 2 - mid) + Math.abs(h - want) / 100;
+        if (!best || miss < best.miss) best = { top: top, h: h, miss: miss };
+      });
+      el.style.setProperty('--pill-top', (best.top / dpr - box.top).toFixed(3) + 'px');
+      el.style.setProperty('--pill-h', (best.h / dpr).toFixed(3) + 'px');
+      el.style.setProperty('--pill-mt', '0px');
+      if (window.__dbg) window.__dbg('ink ' + text + ' ' + size + 'px 墨迹↑' + up.toFixed(2) + ' ↓' + down.toFixed(2) + ' 基线' + base.toFixed(2) + ' 盒' + box.top.toFixed(2) + '+' + box.height.toFixed(2) + ' 墨迹中心' + (mid / dpr).toFixed(2) + ' 胶囊' + (best.top / dpr).toFixed(2) + '+' + (best.h / dpr).toFixed(2) + ' 中心差' + ((best.top + best.h / 2 - mid) / dpr).toFixed(2) + 'px dpr' + dpr);
     }
-    // 墨迹中心比盒子中心低多少（em），不计像素对齐
-    function offset(r) { return (r.base - (r.up - r.down) / 2 - r.box.top - r.box.height / 2) / r.size; }
-    function all() {
-      var nav = document.querySelector('.site-nav'), links = nav ? nav.querySelectorAll('a') : [], text = '';
-      links.forEach(function (a) { text += a.textContent.trim(); });
-      var r = links.length && text && ink(links[0], text);
-      if (r) {
-        root.style.setProperty('--ink-dy', offset(r).toFixed(4));
-        var dpr = window.devicePixelRatio || 1, rem = parseFloat(getComputedStyle(root).fontSize);
-        var mid = Math.round(r.base * dpr) - (r.up - r.down) / 2 * dpr; // 墨迹中心，屏幕像素
-        var want = (1.2 * r.size + 0.6 * rem) * dpr, best = null;
-        [Math.floor(want), Math.ceil(want)].forEach(function (h) {
-          var top = Math.round(mid - h / 2), miss = Math.abs(top + h / 2 - mid) + Math.abs(h - want) / 100;
-          if (!best || miss < best.miss) best = { top: top, h: h, miss: miss };
-        });
-        nav.style.setProperty('--pill-top', (best.top / dpr - r.box.top).toFixed(4) + 'px');
-        nav.style.setProperty('--pill-h', (best.h / dpr).toFixed(4) + 'px');
-        nav.style.setProperty('--pill-mt', '0px');
-        if (window.__dbg) window.__dbg('ink 顶栏 ' + r.size + 'px 墨迹↑' + r.up.toFixed(2) + ' ↓' + r.down.toFixed(2) + ' 基线' + r.base.toFixed(2) + ' 盒' + r.box.top.toFixed(2) + '+' + r.box.height.toFixed(2) + ' 墨迹中心' + (mid / dpr).toFixed(2) + ' 胶囊' + (best.top / dpr).toFixed(2) + '+' + (best.h / dpr).toFixed(2) + ' 中心差' + ((best.top + best.h / 2 - mid) / dpr).toFixed(2) + 'px dpr' + dpr);
-      }
-      var mark = document.querySelector('.wordmark'), w = mark && mark.textContent.trim() && ink(mark, mark.textContent.trim());
-      if (w) root.style.setProperty('--ink-dy-display', offset(w).toFixed(4));
+    function on(e) {
+      var el = e.target && e.target.closest ? e.target.closest(SEL) : null;
+      if (!el || (e.type === 'pointerover' && e.relatedTarget && el.contains(e.relatedTarget))) return;
+      run('inkCenter', function () { tune(el); });
     }
-    all();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { run('inkCenter', all); });
-    var timer = 0;
-    addEventListener('resize', function () { clearTimeout(timer); timer = setTimeout(function () { run('inkCenter', all); }, 150); });
+    ['pointerover', 'pointerdown', 'focusin'].forEach(function (t) { document.addEventListener(t, on, true); });
   });
 
   /* ============================== 文章正文 ============================== */

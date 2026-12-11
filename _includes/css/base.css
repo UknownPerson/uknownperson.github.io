@@ -86,9 +86,10 @@ main { --main-pb: clamp(4rem, 10vw, 8rem); flex: 1; padding-block: clamp(2rem, 5
   position: absolute;
   left: -0.7rem;
   right: -0.7rem;
-  top: 50%;
-  height: calc(1.2em + 0.6rem);
-  margin-top: calc((1.2em + 0.6rem) / -2 + var(--ink-dy, 0) * 1em); /* --ink-dy：脚本实测的墨迹中心偏移，让胶囊对准文字墨迹而不是行盒 */
+  /* 上边和高度由脚本在胶囊出现时按文字墨迹和屏幕像素算好（--pill-top、--pill-h），脚本没量时退回几何居中 */
+  top: var(--pill-top, 50%);
+  height: var(--pill-h, calc(1.2em + 0.6rem));
+  margin-top: var(--pill-mt, calc((1.2em + 0.6rem) / -2));
   z-index: -1;
   border-radius: 999px;
   background: var(--tap-bg);
@@ -100,7 +101,6 @@ main { --main-pb: clamp(4rem, 10vw, 8rem); flex: 1; padding-block: clamp(2rem, 5
 :is(.text-link, .footer-nav a, .site-nav a, .wordmark, .article-end a, .not-found-links a)::after { content: ""; position: absolute; inset: -0.85rem -0.75rem; }
 .site-nav a::after { inset: -0.2rem -0.7rem; } /* 顶栏的点击范围上下贴着顶栏，不往外溢 */
 .wordmark::after { inset: -0.7rem -0.8rem; }
-.wordmark { --ink-dy: var(--ink-dy-display, 0); } /* 字标是另一套字体，偏移单独量 */
 .copy-code::before { content: ""; position: absolute; inset: -0.6rem; }
 .theme-toggle::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; } /* 明暗按钮本身 34px，四周再扩一圈到约 46px */
 :is(.text-link, .footer-nav a, .site-nav a, .article-end a, .not-found-links a) { transition: color 160ms, text-decoration-color 160ms, opacity 400ms, transform 220ms var(--ease-out); }
