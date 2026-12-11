@@ -2092,7 +2092,7 @@
     // 替身每个字母的位置/字号本来就是起点到终点的线性插值，真字标整体的“位移+缩放”线性插值和它逐字重合。
     // 换层放在弹簧走完约 90%–98% 的时候（约 32%–52% 的时间），此时新视图已经基本不透明，又还在明显运动；全程只改 opacity 和 transform（合成线程）
     function handIn() { document.querySelectorAll('.hand-in').forEach(function (r) { r.classList.remove('hand-in'); }); }
-    var HAND = { inA: .32, inB: .42, outA: .83, outB: .97 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→outB 淡出
+    var HAND = { inA: .32, inB: .42, outA: .42, outB: .52 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→outB 淡出
     function handoff(flyer, to, sp, viewAnim) {
       var T = sp.T, out = [], from = flyer.from, dst = flyer.to;
       var homeDst = isHome(to);
@@ -2267,8 +2267,17 @@
         { offset: 1, transform: 'none' }
       ], opts);
       anims.push(viewAnim);
-      anims.push(to.animate([{ opacity: enter.op }, { opacity: 1 }],
-        { delay: fadeAt * (1 - enter.op), duration: fadeFor, easing: fadeEase, fill: 'both' }));
+      // 首页大字（.hero-name）的不透明度由字标交接自己控制。视图整体淡入会把它再乘一次，
+      // 交接后到页面全亮之前就会发暗（顶栏小字标不在视图里，所以只有切回首页才有）。
+      // 所以首页只让大字以外的部分淡入，大字那一层保持不透明。
+      var fade = { delay: fadeAt * (1 - enter.op), duration: fadeFor, easing: fadeEase, fill: 'both' };
+      if (isHome(to)) {
+        to.querySelectorAll('.hero .intro-text, .recent').forEach(function (el) {
+          anims.push(el.animate([{ opacity: enter.op }, { opacity: 1 }], fade));
+        });
+      } else {
+        anims.push(to.animate([{ opacity: enter.op }, { opacity: 1 }], fade));
+      }
       // 页脚：在此刻的位置淡出，看不见的时候换到新位置，再跟在新内容后面浮现。落定时撤掉动画，页脚正好就在那个位置上，不会跳
       if (foot) {
         var fa = footSeen.top - (footNow - sTo), fb = footNew - footNow, ty = function (v) { return 'translateY(' + v.toFixed(1) + 'px)'; };
