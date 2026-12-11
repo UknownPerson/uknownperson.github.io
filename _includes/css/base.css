@@ -117,3 +117,4 @@ a:active > .arrow-up { transform: translateY(-3px); }
   :is(.text-link, .footer-nav a, .site-nav a, .article-end a, .not-found-links a):hover { color: var(--ink); }
   :is(.article-end a, .not-found-links a):hover { text-decoration-color: currentColor; }
 }
+.site-nav a::before { background: none; }
