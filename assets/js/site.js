@@ -360,7 +360,10 @@
     if ('lang' in ctx) ctx.lang = root.lang || 'zh-CN';
     var SEL = '.text-link, .footer-nav a, .site-nav a, .wordmark, .article-end a, .not-found-links a';
     function tune(el) {
-      var text = el.textContent.trim();
+      // 只量文字本身：箭头悬停时会挪动，不算在墨迹里
+      var text = el.textContent;
+      el.querySelectorAll('.arrow').forEach(function (a) { text = text.replace(a.textContent, ''); });
+      text = text.trim();
       if (!text) return;
       var cs = getComputedStyle(el), size = parseFloat(cs.fontSize), k = size / 200;
       ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' 200px ' + cs.fontFamily;
