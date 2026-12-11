@@ -1303,7 +1303,7 @@
     // 页内打开文章时，新放进来的内容也按同样的方式浮现
     window.__revealWatch = function (scope) {
       split(scope);
-      scope.querySelectorAll('[data-reveal]:not(.in)').forEach(function (el) { pending.push(el); observer.observe(el); });
+      scope.querySelectorAll('[data-reveal]:not(.in)').forEach(function (el) { if (pending.indexOf(el) < 0) pending.push(el); observer.observe(el); });
       addEventListener('scroll', onScroll, { passive: true });
     };
     // visible 为真时（页内切换途中掉头回到这篇文章），重置后浮现观察器马上就会判为“已进入视口”的那些直接恢复原样：
@@ -1379,7 +1379,7 @@
     // 文章在本页打开：取回文章页，把它 <main> 里的内容放进一个新视图（取过的留着，来回切换不用再取）
     function load(path) {
       var have = viewFor(path);
-      if (have) return Promise.resolve(have);
+      if (have) { attach(have); return Promise.resolve(have); }
       return fetch(path, { credentials: 'same-origin' }).then(function (r) {
         if (!r.ok) throw new Error(r.status);
         return r.text();
@@ -1412,6 +1412,14 @@
         return Promise.race([fonts, new Promise(function (ok) { setTimeout(ok, 1500); })]);
       });
       return mathP;
+    }
+    // 取过的文章不在显示时从页面上拿下来（只留在 views 里），要去的时候再放回去：
+    // 一直挂着的话，藏起来的整篇文章（公式文章有几千个节点）每次重算样式、排版、明暗切换复制页面都要带上它，
+    // 而且 KaTeX 给读屏准备的那份公式是绝对定位的，会越出隐藏视图，把首页的滚动范围撑长
+    function attach(v) {
+      if (v.parentNode) return;
+      container.appendChild(v);
+      setTimeout(function () { void v.offsetHeight; }, 0); // 和 finish 一样，先排一次版，不留到切换开始那一下
     }
     function finish(v) {
       return Promise.resolve(v).then(function (v) {
@@ -2203,7 +2211,11 @@
       }
       views.forEach(function (v) { v.classList.remove('is-leaving'); });
       root.classList.remove('brand-flying', 'scroll-hold');
-      views.forEach(function (v) { if (v === keep) v.removeAttribute('inert'); else v.setAttribute('inert', ''); });
+      views.forEach(function (v) {
+        if (v === keep) { v.removeAttribute('inert'); return; }
+        v.setAttribute('inert', '');
+        if (v.getAttribute('data-view') === 'article' && v.parentNode) v.remove(); // 见 attach
+      });
       chrome(keep, nav && nav.classList.contains('to-left'));
       if (typeof scroll === 'number') scrollTo(0, scroll);
       var changed = keep !== current;
@@ -2243,6 +2255,7 @@
     };
 
     function go(target, sTo, animate) {
+      attach(target);
       var dest = fx ? fx.to : current; // 正在去哪儿（静止时就是当前视图）
       if (target === dest) {
         if (fx) { if (!animate) settle(target, sTo); } // 已经在去那儿了
@@ -2266,8 +2279,7 @@
     var want = null; // 最近一次要去的地址：文章还在取的时候又点了别处，以最后一次为准
     function navigate(path, push, scroll, animate) {
       want = path;
-      var have = viewFor(path);
-      (have ? Promise.resolve(have) : load(path)).then(function (target) {
+      load(path).then(function (target) {
         if (want !== path) return;
         var dest = fx ? fx.to : current; // 正在去哪儿
         if (push) {
@@ -2310,7 +2322,9 @@
     addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
       var a = e.target.closest && e.target.closest('a[href]');
-      if (!a || a.target || a.origin !== location.origin || a.hash || !isArticle(a.pathname) || viewFor(a.pathname)) return;
+      if (!a || a.target || a.origin !== location.origin || a.hash || !isArticle(a.pathname)) return;
+      var have = viewFor(a.pathname);
+      if (have && (have.parentNode || fx)) return; // 切换途中不动排版
       load(a.pathname).catch(function () {});
     }, { passive: true, capture: true });
 

@@ -105,8 +105,8 @@
   visibility: hidden;
   contain: size layout paint;   /* 内容完全不参与外部尺寸计算 */
 }
-/* 离场视图脱离网格流：不再参与行高，页面高度只由目标视图决定 */
-.view.is-leaving { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* 离场视图留在网格里，不裁切：从文章深处回首页时，裁到首页高度会让屏幕上那截文章当场消失，而不是淡出 */
+.view.is-leaving { pointer-events: none; }
 
 .brand-flyer {
   position: fixed;
