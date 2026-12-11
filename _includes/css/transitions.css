@@ -157,8 +157,8 @@
 .hand-in { visibility: visible !important; transform-origin: 0 0 !important; }
 
 /* 导航下划线按切换方向擦过去：往右（首页 → 文章）旧线向右收、新线从左长出；往左时反过来 */
-.site-nav.to-left .nav-ink { transform-origin: left; }
-.site-nav.to-left a[aria-current] .nav-ink { transform-origin: right; }
+.views-moving .site-nav.to-left .nav-ink { transform-origin: left; }
+.views-moving .site-nav.to-left a[aria-current] .nav-ink { transform-origin: right; }
 
 /* ========== 明暗切换：一团边缘柔和的“墨滴” ==========
    不用 View Transitions：Safari 在新建过渡时会先漏出一帧切换后的页面（深色切浅色时就是一下白闪），
