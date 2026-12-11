@@ -399,6 +399,23 @@
     }
   });
 
+  /* ============================== 复制时去掉词连接符 ==============================
+     标题、摘要里为按词断行插了 U+2060（见 head.html 的 __cjk）。看不见，但复制出去会夹在字中间，
+     粘到搜索框或文档里就对不上了。复制时把它去掉。 */
+  run('copy-clean', function () {
+    document.addEventListener('copy', function (e) {
+      var sel = getSelection(), data = e.clipboardData;
+      if (!sel || sel.isCollapsed || !data) return;
+      var text = sel.toString();
+      if (text.indexOf('\u2060') < 0) return;
+      var box = document.createElement('div');
+      for (var i = 0; i < sel.rangeCount; i++) box.appendChild(sel.getRangeAt(i).cloneContents());
+      data.setData('text/plain', text.replace(/\u2060/g, ''));
+      data.setData('text/html', box.innerHTML.replace(/\u2060/g, ''));
+      e.preventDefault();
+    });
+  });
+
   /* ============================== 首页粒子字 ==============================
    * 字上盖一层 WebGL 画布。字形被切成几万个 2 像素左右的小方块，每块是一颗粒子。
    * 静止时画布直接画字形本身，与页面文字重合，看起来就是普通文字。
@@ -2251,7 +2268,8 @@
       busy: function () { return !!fx; },
       whenIdle: function (fn) { if (!fx) fn(); else idle.push(fn); },
       progress: function () { return fx ? progressOf(fx) : null; }, // 自动检查用
-      plan: function () { return plan; }
+      plan: function () { return plan; },
+      has: function (path) { return !!viewFor(path); } // 已缓存的文章（不在页面上时也算），预取就不用再取
     };
 
     function go(target, sTo, animate) {
@@ -2365,7 +2383,7 @@
       if (!a || a.origin !== location.origin || a.target || a.hasAttribute('download')) return;
       var path = a.pathname;
       if (path === location.pathname || warmed[path] || /\.[a-z0-9]+$/i.test(path)) return; // 只管页面，不管 RSS、图片等文件
-      if (document.querySelector('.view[data-path="' + path + '"]')) return; // 首页 ⇄ 文章在本页切换，不用取
+      if (window.__views && window.__views.has(path)) return; // 首页 ⇄ 文章在本页切换，不用取
       warmed[path] = true;
       fetch(path, { cache: 'no-cache', credentials: 'same-origin' }).catch(function () { warmed[path] = false; });
     }
