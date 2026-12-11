@@ -368,6 +368,7 @@
       el.removeChild(probe);
       var inkMid = base - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
       root.style.setProperty(name, ((inkMid - (box.top + box.height / 2)) / size).toFixed(4));
+      if (window.__dbg) window.__dbg('ink ' + name + ' ' + ctx.font + ' 墨迹↑' + m.actualBoundingBoxAscent.toFixed(2) + ' ↓' + m.actualBoundingBoxDescent.toFixed(2) + ' 字体↑' + (m.fontBoundingBoxAscent || 0).toFixed(2) + ' ↓' + (m.fontBoundingBoxDescent || 0).toFixed(2) + ' 基线' + (base - box.top).toFixed(2) + ' 盒高' + box.height.toFixed(2) + ' 偏' + (inkMid - box.top - box.height / 2).toFixed(2) + 'px');
     }
     function all() {
       var nav = document.querySelectorAll('.site-nav a'), text = '';
