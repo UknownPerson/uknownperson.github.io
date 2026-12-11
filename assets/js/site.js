@@ -262,7 +262,8 @@
         }
         sum += 1 - clear;
       }
-      root.style.backgroundColor = 'color-mix(in srgb, var(--light-bg) ' + (sum / n * 100).toFixed(1) + '%, var(--dark-bg))';
+      var bg = 'color-mix(in srgb, var(--light-bg) ' + (sum / n * 100).toFixed(1) + '%, var(--dark-bg))';
+      if (bg !== state.bg) { state.bg = bg; root.style.backgroundColor = bg; } // 墨滴还没碰到这一条（或已经盖满）时值不变，不再每帧改根元素背景（那会重画整页）
     }
 
     function stopFollowing() {
@@ -1143,7 +1144,8 @@
       var pvx = 0, pvy = 0;
       if (has && t > pt) { var dts = Math.max((t - pt) / 1000, 1 / 240); pvx = (clientX - px) / dts; pvy = (clientY - py) / dts; }
       px = clientX; py = clientY; pt = t; has = true;
-      if (!dot.classList.contains('dropped')) return;
+      // 首页不在显示或正在切换（圆点藏着或由替身代替）：不量位置。量 getBoundingClientRect 会在每次指针移动时逼浏览器先把样式和排版算完
+      if (!dot.classList.contains('dropped') || root.classList.contains('views-moving') || dot.closest('[inert]')) return;
       var r = dot.getBoundingClientRect();
       var dx = r.left + r.width / 2 - clientX, dy = r.top + r.height / 2 - clientY, d = Math.hypot(dx, dy) || 1, R = fs * .22;
       if (d > R) return;
@@ -1582,48 +1584,63 @@
     // 字号不再逐帧变：替身按两头中较大的字号排好版，飞行时只用 transform 缩放（合成线程完成，不触发文字重排和布局）。
     // 位置、字号、裁切宽度仍然随进度线性变化，所以中间补若干关键帧，和原来逐帧改 fontSize/width 的画面一致
     var FLY_STEPS = 16;
-    function flyFrames(from, to, i, wa, wb, F) {
-      var K = [], WD = [];
+    function flyFrames(from, to, i, wa, wb, F, cw) {
+      var K = [], CUT = [], CH = [];
       for (var n = 0; n <= FLY_STEPS; n++) {
         var p = n / FLY_STEPS, f = from.f + (to.f - from.f) * p, k = f / F;
         var x = from.xs[i] + (to.xs[i] - from.xs[i]) * p, y = (from.base - lift * from.f) + ((to.base - lift * to.f) - (from.base - lift * from.f)) * p;
         var w = wa[i] + (wb[i] - wa[i]) * p;
         K.push({ offset: p, transform: 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + k.toFixed(5) + ')' });
-        WD.push({ offset: p, width: (w / k).toFixed(2) + 'px' });
+        var t = (w / k - cw).toFixed(2);
+        CUT.push({ offset: p, transform: 'translateX(' + t + 'px)' });
+        CH.push({ offset: p, transform: 'translateX(' + (-t).toFixed(2) + 'px)' });
       }
-      return [K, WD];
+      return [K, CUT, CH];
     }
     function makeFlyer(from, to, opts) {
       if (from.chars.join('') !== to.chars.join('')) return null;
       var el = document.createElement('span');
       el.className = 'brand-flyer-group';
       el.setAttribute('aria-hidden', 'true');
+      var box = document.createElement('span'); // 见下面的 cut：整组的裁线也用两层反向的位移来做
+      box.className = 'brand-flyer-shift';
+      el.appendChild(box);
       var anims = [];
       from.chars.forEach(function (c, i) {
         var sp = document.createElement('span');
         sp.className = 'brand-flyer';
         sp.textContent = c;
-        el.appendChild(sp);
+        box.appendChild(sp);
       });
       document.body.appendChild(el);
       // 基线离顶边的距离按替身实际排版的字号（两头较大的那个）量：基线位置会取整到像素，换个字号量再按比例换算会差零点几到几像素，
       // 落定时就是一次小瞬移（手机上首页大字落地差近 1px）。这样大字那头缩放系数为 1，基线和真元素一致
-      var F = Math.max(from.f, to.f), sp0 = el.firstChild;
+      var F = Math.max(from.f, to.f), sp0 = box.firstChild;
       sp0.style.fontSize = F.toFixed(2) + 'px';
       lift = (baseline(sp0) - sp0.getBoundingClientRect().top) / F;
-      var ink = measureInk(el.firstChild), wa = widths(from, ink), wb = widths(to, ink);
-      Array.prototype.forEach.call(el.children, function (sp, i) {
+      var ink = measureInk(box.firstChild), wa = widths(from, ink), wb = widths(to, ink);
+      var ka = from.f / F, kb = to.f / F;
+      Array.prototype.forEach.call(box.children, function (sp, i) {
         sp.style.fontSize = F.toFixed(2) + 'px';
         sp.style.transformOrigin = '0 0';
-        // transform 和 width 分成两条动画：width 不能在合成线程播，混在一起会拖着 transform 一起回到主线程
-        var ff = flyFrames(from, to, i, wa, wb, F);
-        anims.push(sp.animate(ff[0], opts), sp.animate(ff[1], opts));
+        // 右边的裁切不再逐帧改宽度（宽度只能在主线程播，每帧都要重新排版、重画大字）。改成三层，全部只动 transform：
+        // 外层（字母本身）宽度固定为全程最大的可见宽度 cw，裁掉左边；中间层同样宽，向左挪 cw - 可见宽度，它的右边就是裁线；
+        // 最里面的字再反向挪回来，位置不变。两条位移用同样的关键帧和缓动，任何时刻都正好抵消
+        var cw = Math.ceil(Math.max(wa[i] / ka, wb[i] / kb)) + 2;
+        var cut = document.createElement('span'), ch = document.createElement('span');
+        cut.className = 'brand-flyer-cut'; ch.className = 'brand-flyer-ch';
+        ch.textContent = sp.textContent; sp.textContent = '';
+        cut.appendChild(ch); sp.appendChild(cut);
+        sp.style.width = cut.style.width = cw + 'px';
+        var ff = flyFrames(from, to, i, wa, wb, F, cw);
+        anims.push(sp.animate(ff[0], opts), cut.animate(ff[1], opts), ch.animate(ff[2], opts));
       });
       // 大字那头：顶栏底边以上的部分本来被顶栏盖着，替身在那一刻也从顶栏底边裁起；裁线随进度线性收到 0（顶栏那头不裁）。
       // 大字完整露出时，字母顶端始终在裁线下面，这条裁线不会裁到任何东西
-      var cut = function (box) { return { clipPath: 'inset(' + (box.cut || 0).toFixed(2) + 'px 0 0 0)' }; };
-      anims.push(el.animate([cut(from), cut(to)], opts));
-      return { el: el, anims: anims, from: from, to: to };
+      // 裁线也不用 clip-path（同样只能在主线程播）：整组往下挪 cut，它的上边（contain: paint 的裁切边）就是裁线，里面那层再往上挪回来
+      var cut = function (b, s) { return { transform: 'translateY(' + (s * (b.cut || 0)).toFixed(2) + 'px)' }; };
+      anims.push(el.animate([cut(from, 1), cut(to, 1)], opts), box.animate([cut(from, -1), cut(to, -1)], opts));
+      return { el: el, box: box, anims: anims, from: from, to: to };
     }
 
     // ---------- 圆点跟着字标飞 ----------
@@ -1786,15 +1803,14 @@
       Array.prototype.forEach.call(flyer.el.querySelectorAll('.brand-flyer'), function (sp) {
         // 替身按两头较大的字号排版、用 transform 缩放（flyFrames）：此刻真正的字号和可见宽度要乘上缩放 m.a，
         // 否则途中改主意时新替身会从“大字号、错误裁宽”的样子起步（k 压进 n、u 被裁掉一截）
-        var m = matOf(sp), cs = getComputedStyle(sp), sc = m.a || 1;
+        var m = matOf(sp), cs = getComputedStyle(sp), sc = m.a || 1, cu = sp.querySelector('.brand-flyer-cut');
         f = num(cs.fontSize, 16) * sc;
         xs.push(m.e);
-        clip.push(m.e + num(cs.width, 0) * sc);
+        clip.push(m.e + (num(cs.width, 0) + (cu ? matOf(cu).e : 0)) * sc); // 可见宽度 = 固定宽度 + 中间层此刻的位移（负数）
         chars.push(sp.textContent);
         base = m.f + lift * f;
       });
-      var cut = /inset\(\s*([\d.]+)px/.exec(getComputedStyle(flyer.el).clipPath || '');
-      return { xs: xs, clip: clip, chars: chars, base: base + off, f: f, cut: cut ? Math.max(+cut[1] + off, 0) : 0 };
+      return { xs: xs, clip: clip, chars: chars, base: base + off, f: f, cut: Math.max(matOf(flyer.el).f + off, 0) };
     }
     // 年份那段的真实宽度（offsetWidth 取整，会差零点几像素，落定时日期微微一跳）；替身可能带缩放，除掉
     function preW(el) { var g = el.closest('.morph-ghost'), k = g ? matOf(g).a || 1 : 1; return el.getBoundingClientRect().width / k; }
@@ -2026,6 +2042,7 @@
     // 同样的变换动画——起点把它的第一个字母摆到替身第一个字母的起点位置并按字号比缩放，终点是 none，用同一条弹簧曲线播放。
     // 替身每个字母的位置/字号本来就是起点到终点的线性插值，真字标整体的“位移+缩放”线性插值和它逐字重合。
     // 换层放在弹簧走完约 90%–98% 的时候（约 32%–52% 的时间），此时新视图已经基本不透明，又还在明显运动；全程只改 opacity 和 transform（合成线程）
+    function handIn() { document.querySelectorAll('.hand-in').forEach(function (r) { r.classList.remove('hand-in'); }); }
     var HAND = { inA: .32, inB: .42, outA: .42, outB: .52 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→outB 淡出
     function handoff(flyer, to, sp, viewAnim) {
       var T = sp.T, out = [], from = flyer.from, dst = flyer.to;
@@ -2055,11 +2072,13 @@
           var fx = Fx + (Lx - Fx) * o, fy = Fy + (Ly - Fy) * o; // 替身第一个字母此刻的位置（线性，和 flyFrames 一致）
           var tx = fx - Ox - k * (Lx - Ox), ty = fy - Oy - k * (Ly - Oy) - V[i];
           // 用独立的 translate / scale 属性而不是 transform：顶栏字标在飞行期间被 CSS 的 transform: none !important 锁住（为了量静止位置），!important 会压过动画
-          kf.push({ offset: o, transformOrigin: '0 0', translate: i === N ? 'none' : tx.toFixed(2) + 'px ' + ty.toFixed(2) + 'px', scale: i === N ? 'none' : k.toFixed(5) });
+          kf.push({ offset: o, translate: i === N ? 'none' : tx.toFixed(2) + 'px ' + ty.toFixed(2) + 'px', scale: i === N ? 'none' : k.toFixed(5) });
         }
+        // 变换原点和 visibility 不写进关键帧（它们不能在合成线程播，写进去整条动画都会回到主线程逐帧算），改用 .hand-in：
+        // 原点设成左上角；飞行中真字标被 .brand-flying 藏着，这里让它算作可见（淡入之前 opacity 为 0，看不见）。落定或途中改主意时撤掉
+        r.classList.add('hand-in');
         out.push(r.animate(kf, { duration: T, easing: easing, fill: 'both' }));
-        // visibility 也写进关键帧：飞行中真字标被 .brand-flying 藏着，这里让它在淡入期间（以及之前的透明期）算作可见
-        out.push(r.animate([{ opacity: 0, visibility: 'visible' }, { opacity: 1, visibility: 'visible' }],
+        out.push(r.animate([{ opacity: 0 }, { opacity: 1 }],
           { delay: T * HAND.inA, duration: T * (HAND.inB - HAND.inA), easing: 'linear', fill: 'both' }));
       });
       // 只淡出替身的字母；圆点替身（在同一个组里）要一直留到落定，它还在跳弧线，落定时再换成真圆点
@@ -2117,6 +2136,7 @@
       // 2. 撤掉上一次的动画（替身元素先留着，下面接着用），把页面排成新视图
       if (old) {
         old.anims.forEach(function (a) { a.cancel(); });
+        handIn();
         old.hidden.forEach(function (el) { el.classList.remove('morph-src'); });
         old.ghosts.forEach(function (g) { stopHover(g.el, true); if (!g.key) g.el.remove(); else g.el.style.translate = ''; }); // 有 key 的都在 srcs 里，下面接着飞或者淡出（滚动偏移已经算进起点）
       }
@@ -2157,7 +2177,7 @@
       // 圆点跟着字标飞（回首页时从顶栏 n 的右下角冒出来，离开首页时缩回去）：途中改主意就从它此刻的位置接着飞
       // 首页大字那一头：要去首页用它的终点；离开首页用出发时量的；途中（字标已经在飞）按首页此刻的排版量，那一头是起点，反正会被挪到圆点此刻的位置
       var heroSide = homeTo || heroFrom || (flyer && (isHome(from) || oldDot) ? heroBox(viewHome()) : null);
-      var dotFly = flyer && heroSide && mark && (isHome(to) || isHome(from) || oldDot) ? flyDot(flyer.el, heroSide, mark, opts, isHome(to), oldDot) : null;
+      var dotFly = flyer && heroSide && mark && (isHome(to) || isHome(from) || oldDot) ? flyDot(flyer.box, heroSide, mark, opts, isHome(to), oldDot) : null;
       if (old && old.flyer) old.flyer.el.remove();
       if (!flyer) root.classList.remove('brand-flying');
       document.querySelectorAll('.view .hero-dot').forEach(function (x) { x.classList.toggle('dot-away', !!dotFly); }); // 飞行途中真圆点让位给替身
@@ -2353,6 +2373,7 @@
       }) : [];
       if (state) {
         state.anims.forEach(function (a) { a.cancel(); });
+        handIn();
         state.ghosts.forEach(function (g) { stopHover(g.el, false); });
         if (state.flyer) state.flyer.el.remove();
         state.ghosts.forEach(function (g) { g.el.remove(); });

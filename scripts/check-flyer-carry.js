@@ -9,7 +9,7 @@ const POINTS = (process.env.POINTS || '0.2,0.4,0.6,0.8').split(',').map(Number);
 
 const sample = () => [...document.querySelectorAll('.brand-flyer')].map(s => {
   const c = getComputedStyle(s), m = new DOMMatrix(c.transform), k = m.a;
-  return { ch: s.textContent, f: parseFloat(c.fontSize) * k, x: m.e, y: m.f, right: m.e + parseFloat(c.width) * k };
+  return { ch: s.textContent, f: parseFloat(c.fontSize) * k, x: m.e, y: m.f, right: m.e + (parseFloat(c.width) + (s.querySelector('.brand-flyer-cut') ? new DOMMatrix(getComputedStyle(s.querySelector('.brand-flyer-cut')).transform).e : 0)) * k };
 });
 async function go(page, path) { await page.evaluate(p => { const a = document.createElement('a'); a.href = p; document.body.appendChild(a); a.click(); a.remove(); }, path); }
 
@@ -34,7 +34,7 @@ async function go(page, path) { await page.evaluate(p => { const a = document.cr
           const a = document.createElement('a'); a.href = path; document.body.appendChild(a); a.click(); a.remove();
           return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r([...document.querySelectorAll('.brand-flyer')].map(s => {
             const c = getComputedStyle(s), m = new DOMMatrix(c.transform), k = m.a;
-            return { ch: s.textContent, f: parseFloat(c.fontSize) * k, x: m.e, y: m.f, right: m.e + parseFloat(c.width) * k };
+            return { ch: s.textContent, f: parseFloat(c.fontSize) * k, x: m.e, y: m.f, right: m.e + (parseFloat(c.width) + (s.querySelector('.brand-flyer-cut') ? new DOMMatrix(getComputedStyle(s.querySelector('.brand-flyer-cut')).transform).e : 0)) * k };
           })))));
         }, A);
         n++;

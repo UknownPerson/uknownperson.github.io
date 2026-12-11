@@ -120,8 +120,14 @@
   pointer-events: none;
   will-change: transform;
 }
-/* 飞行中的单个字母：右边按 site.js 算的宽度裁掉（k 的斜腿伸出字宽），上下不裁 */
-.brand-flyer-group > .brand-flyer { overflow: hidden; overflow: clip visible; }
+/* 飞行中的单个字母：右边按 site.js 算的宽度裁掉（k 的斜腿伸出字宽），上下不裁。
+   裁切宽度只靠位移变（见 site.js makeFlyer）：字母本身固定宽、裁左边，中间层裁右边，字在最里面。
+   中间层顶端对齐：字母这一行的基线由它自己的字体决定，和不分层时一样 */
+.brand-flyer-group .brand-flyer { overflow: hidden; overflow: clip visible; }
+.brand-flyer-cut { display: inline-block; vertical-align: top; overflow: hidden; overflow: clip visible; }
+.brand-flyer-ch { display: block; }
+/* 整组的裁线（首页大字被顶栏盖住的那截）：组往下挪、这一层往上挪回来，字母和圆点都放在这一层里 */
+.brand-flyer-shift { position: absolute; inset: 0; will-change: transform; }
 /* 三个字母的容器铺满屏幕：脚本给它加 clip-path，把首页大字被顶栏盖住的那截裁掉（contain: paint 让里面的 fixed 字母也受它裁切） */
 .brand-flyer-group { position: fixed; inset: 0; z-index: 30; pointer-events: none; contain: paint; }
 /* 跟着字标飞的圆点替身（site.js 的 flyDot）：以底边为原点缩放，落地压扁时贴着地面 */
@@ -147,6 +153,8 @@
 .brand-flying .wordmark { visibility: hidden; transform: none !important; transition: none !important; }
 .brand-flying .view .hero-word,
 .brand-flying .view .hero-liquid { visibility: hidden; }
+/* 交接中的真字标（site.js handoff）：飞行中算作可见（淡入前 opacity 为 0），按左上角缩放。不写进动画关键帧，动画才能整条在合成线程播 */
+.hand-in { visibility: visible !important; transform-origin: 0 0 !important; }
 
 /* 导航下划线按切换方向擦过去：往右（首页 → 文章）旧线向右收、新线从左长出；往左时反过来 */
 .site-nav.to-left .nav-ink { transform-origin: left; }
@@ -165,7 +173,8 @@
    羽化宽度随半径增大，移动越快、越远，边缘越虚，近似动态模糊。
    脚本在副本容器上设置 --tx、--ty（按钮中心）和 --tr（按钮到最远屏幕角的距离），都是相对动画层自身测量的，
    页面缩放（双指放大、浏览器缩放）时起点仍然对准按钮。 */
-@property --r { syntax: "<length>"; inherits: true; initial-value: 0px; }
+/* 不继承：只有 .theme-overlay 自己用它算遮罩。继承的话每帧半径一变，整份页面副本的每个元素都要重算一遍样式 */
+@property --r { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
 .theme-overlay {
   position: fixed;
