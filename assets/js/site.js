@@ -8,7 +8,6 @@
  *   progress 阅读进度条
  *   reveal  进场与滚动浮现
  *   views   首页 ⇄ 文章在同一个页面里切换，可随时打断、倒回
- *   navHover 当前导航项的悬停动效
  *   prefetch 按下链接时预先确认目标页面，跳转更快、不拿旧缓存
  *   fresh   发现页面是旧版本（浏览器缓存）时自动刷新
  */
@@ -2531,17 +2530,6 @@
     addEventListener('pagehide', remember);
     var st = history.state;
     if (st && typeof st.scroll === 'number' && st.scroll > 0) scrollTo(0, st.scroll);
-  });
-
-  /* ============================== 导航：当前项悬停 ============================== */
-  run('navHover', function () {
-    document.querySelectorAll('.site-nav a').forEach(function (a) {
-      a.addEventListener('pointerenter', function (e) {
-        if (e.pointerType !== 'mouse' || !a.hasAttribute('aria-current') || a.classList.contains('redraw')) return;
-        a.classList.add('redraw');
-      });
-      a.addEventListener('animationend', function (e) { if (e.animationName === 'nav-redraw') a.classList.remove('redraw'); });
-    });
   });
 
   /* ============================== 预取 ==============================

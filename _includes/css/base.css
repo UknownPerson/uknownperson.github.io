@@ -68,7 +68,7 @@ main { --main-pb: clamp(4rem, 10vw, 8rem); flex: 1; padding-block: clamp(2rem, 5
 
 /* ========== 链接和按钮的悬停、按下：全站一套 ==========
    文字类（顶栏导航、字标、“全部 →”“← 首页”、页脚、文末、404 的链接）：
-     底色是一枚跟着文字宽度走的胶囊，左右各留 0.7rem，高度按字号算（1.2em + 0.9rem），垂直居中在文字上；
+     底色是一枚跟着文字宽度走的胶囊，左右各留 0.7rem，高度按字号算（1.2em + 0.6rem），垂直居中在文字上，上下不碰顶栏当前项的下划线；
      悬停时胶囊从 0.8 倍长到原大、文字变成正文色；按下时胶囊立刻出现（触屏没有悬停），整个链接缩到 0.95，箭头朝它指的方向挪 3px。
    整块类（文章列表的一行、文末的上一篇 / 下一篇）：底色是圆角 10px 的卡片，左右出血 1rem；悬停时卡片铺上、标题变强调色，按下时卡片出现、整块缩到 0.985。
    明暗按钮、复制按钮本身就是圆形 / 圆角的按钮：悬停铺同样的底色，按下同样缩到 0.95。
@@ -87,8 +87,8 @@ main { --main-pb: clamp(4rem, 10vw, 8rem); flex: 1; padding-block: clamp(2rem, 5
   left: -0.7rem;
   right: -0.7rem;
   top: 50%;
-  height: calc(1.2em + 0.9rem);
-  margin-top: calc((1.2em + 0.9rem) / -2);
+  height: calc(1.2em + 0.6rem);
+  margin-top: calc((1.2em + 0.6rem) / -2);
   z-index: -1;
   border-radius: 999px;
   background: var(--tap-bg);
