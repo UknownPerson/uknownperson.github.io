@@ -210,9 +210,6 @@ radial-gradient(circle at calc(var(--tx) - var(--r) * 0.06) calc(var(--ty) + var
   line-height: 1.65;
 }
 .theme-overlay *, .theme-overlay *::before, .theme-overlay *::after { animation: none !important; transition: none !important; }
-/* 临时：性能对比实验开关 */
-.theme-overlay.fx-c .theme-overlay-page { will-change: transform; }
-.theme-overlay.fx-s .katex-display { overflow: clip; }
 /* 切换期间 html 背景色被拿去给滚动条那一条跟着墨滴变色（site.js paintGutter），页面背景改由 body 托底 */
 .theme-switching body { background: var(--bg); }
 

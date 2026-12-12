@@ -121,17 +121,51 @@
       page.style.width = px(body.width);
       page.style.left = px(body.left - o.left);
       page.style.top = px(body.top - o.top);
+      // 副本只露出视口这一块（遮罩层是 fixed 的，副本不跟着滚），所以比视口高得多的容器（文章正文）只复制和视口相交的子元素：
+      // 视口上方的换成一块空白、高度量好后补齐，下方的不复制，容器固定成原来的高度。
+      // 长文章副本的节点数因此只剩一屏左右，公式页尤其明显：复制、首帧样式计算和排版、结束时移除副本都跟着变少
+      var vh = innerHeight, BAND = 120, gaps = [];
+      function copy(el, depth) {
+        var r = el.getBoundingClientRect();
+        if ((window.__fx || '').indexOf('t') >= 0) return el.cloneNode(true); // 临时：性能对比实验开关
+        if (depth > 6 || r.height < vh * 1.5 || !el.children.length) return el.cloneNode(true);
+        var n, kids = [];
+        for (n = el.firstChild; n; n = n.nextSibling) {
+          if (n.nodeType === 3 && n.data.trim()) return el.cloneNode(true); // 直接含文字的容器：裁掉子元素会改变行内排版，整个复制
+          if (n.nodeType === 1) {
+            var d = getComputedStyle(n);
+            if (d.display === 'contents' || d.display.indexOf('inline') === 0 || d.float !== 'none') return el.cloneNode(true);
+          }
+        }
+        var c = el.cloneNode(false), first = null, above = false, below = false;
+        for (n = el.firstChild; n; n = n.nextSibling) {
+          if (n.nodeType !== 1) { c.appendChild(n.cloneNode(true)); continue; }
+          var nr = n.getBoundingClientRect(), pos = getComputedStyle(n).position;
+          var flow = pos === 'static' || pos === 'relative';
+          if (flow && (nr.width || nr.height) && nr.bottom < -BAND && !first) { above = true; continue; }
+          if (flow && (nr.width || nr.height) && nr.top > vh + BAND) { below = true; continue; }
+          var k = copy(n, depth + 1);
+          if (!first && flow) first = { real: n, copy: k };
+          c.appendChild(k);
+        }
+        if (below) { c.style.boxSizing = 'border-box'; c.style.height = px(r.height); }
+        if (above && first) {
+          var gap = document.createElement('div');
+          gap.style.height = '1px'; // 先给 1px，前后的外边距就不会从它身上穿过去叠在一起，量出来的差值才准
+          c.insertBefore(gap, first.copy);
+          gaps.unshift({ gap: gap, real: first.real, copy: first.copy }); // 里层的先进来，倒着放，外层先补
+        }
+        return c;
+      }
       Array.prototype.forEach.call(document.body.children, function (el) {
         if (el === overlay || el.tagName === 'SCRIPT' || el.classList.contains('theme-dock')) return;
-        page.appendChild(el.cloneNode(true));
+        page.appendChild(copy(el, 0));
       });
       page.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
       // 公式页：KaTeX 每个公式都有一份看得见的 HTML 和一份只给读屏软件的 MathML（隐藏在 1px 的裁剪框里），
       // MathML 的节点数和 HTML 差不多。副本只用来看、整个 aria-hidden，留着 MathML 只会让切换开头那几帧的样式计算和排版多算将近一倍，
       // 所以从副本里拿掉；真实页面里的 MathML 不动
-      var FX = window.__fx || ''; // 临时：性能对比实验开关
-      FX.split('').forEach(function (k) { overlay.classList.add('fx-' + k); });
-      if (FX.indexOf('k') < 0) page.querySelectorAll('.katex-mathml').forEach(function (el) { el.remove(); });
+      page.querySelectorAll('.katex-mathml').forEach(function (el) { el.remove(); });
       // 首页粒子字：复制出来的画布是空的，换成一块“镜像”画布，由粒子模块每帧按副本的主题颜色画上同样的内容，
       // 切换过程中粒子效果照常可用；粒子模块没准备好时改回显示普通文字
       var mirrors = [];
@@ -156,6 +190,11 @@
       }
 
       overlay.appendChild(page);
+      // 空白块从外往里逐个补齐：让视口里第一个复制出来的元素和真实页面对上
+      gaps.forEach(function (g) {
+        var dy = g.copy.getBoundingClientRect().top - g.real.getBoundingClientRect().top;
+        g.gap.style.height = px(Math.max(0, 1 * zoom - dy));
+      });
       mirrors.forEach(function (m) { var w = page.querySelector('.hero-name'); window.__heroMirror(m, w ? getComputedStyle(w).color : ''); });
       overlay.classList.add(growing ? 'is-growing' : 'is-shrinking'); // 量好了再开始动画
       return overlay;
