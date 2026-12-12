@@ -2717,8 +2717,9 @@
    * 索引 /search.json 构建时生成，第一次打开（或指针移到放大镜上）时才下载。
    * 搜标题、摘要、正文，空格隔开的几个词都要出现；标题命中 4 分、摘要 2 分、正文 1 分，同分新文章在前。命中的字用强调色标出。
    * 空着时列最近 6 篇。方向键选择，回车打开；指针移到哪行就选中哪行。
-   * 打开文章走页内切换（views）：浮层里那一行的标题、日期、摘要就是切换的起点，替身从浮层飞到文章页上，浮层和旧页面一起淡出；
-   * 没有页内切换的页面（直接打开的文章页等）走跨页切换，同样只让标题飞过去（head.html 的 __searchSwap）。
+   * 打开文章走页内切换（views）：浮层里那一行的标题、日期、分钟数、摘要、分隔线就是切换的起点（见 row 的 data-sk），
+   * 替身从浮层飞到文章页上，和从列表点开一样；浮层和旧页面一起淡出。
+   * 没有页内切换的页面（直接打开的文章页等）走跨页切换，这些元素同样飞过去（head.html 的 __searchSwap，交出的是整行）。
    */
   run('search', function () {
     var btn = document.getElementById('search-toggle');
@@ -2788,13 +2789,15 @@
     }
 
     var arrow = '<span class="post-arrow" aria-hidden="true">→</span>';
+    // data-sk：从这一行飞到文章页头部的元素，和列表里的 data-shared 一一对应（日期、分钟数、圆点、标题、摘要、分隔线）。
+    // 摘要只有显示的是文章摘要时才飞；显示的是正文片段就和文章页的摘要文字不同，摘要随页面浮现
     function row(r, n) {
       var p = r.p;
       return '<li role="none"><a class="post-row" id="search-opt-' + n + '" role="option" aria-selected="false" tabindex="-1" href="' + esc(p.u) + '"' + (p.m ? ' data-math' : '') + ' data-n="' + n + '">' +
-        '<span class="post-meta"><time data-sk="date">' + esc(p.d) + '</time><span class="read-min"><span class="rm-dot" aria-hidden="true">·</span> ' + p.r + ' 分钟</span></span>' +
+        '<span class="post-meta"><time data-sk="date">' + esc(p.d) + '</time><span class="read-min" data-sk="min"><span class="rm-dot" data-sk="dot" aria-hidden="true">·</span> <span class="rm-core">' + p.r + ' 分钟</span></span></span>' +
         '<span class="post-main"><span class="post-title" data-sk="title">' + r.title + arrow + '</span>' +
         (r.snip ? '<span class="post-desc"' + (r.isDesc ? ' data-sk="desc"' : '') + '>' + r.snip + '</span>' : '') + '</span>' +
-        '<span class="rule" aria-hidden="true"></span></a></li>';
+        '<span class="rule" data-sk="rule" aria-hidden="true"></span></a></li>';
     }
 
     function build() {
@@ -2985,8 +2988,8 @@
         return items;
       };
       if (window.__views && window.__views.openFrom && window.__views.openFrom(path, hook)) return;
-      // 没有页内切换：跨页跳过去，标题由浏览器的跨页切换飞到文章页（见 head.html）
-      swapEl = a && a.querySelector('[data-sk="title"]');
+      // 没有页内切换：跨页跳过去，这一行带 data-sk 的元素由浏览器的跨页切换飞到文章页（见 head.html）
+      swapEl = a;
       location.href = path;
     }
     window.__searchSwap = function () { return swapEl && swapEl.isConnected ? swapEl : null; };
