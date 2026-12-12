@@ -1357,6 +1357,17 @@
         setTimeout(function () { if (el.__rv === a) { a.cancel(); } }, base + di + 1500);
       });
       if (window.__dbg) dbgReveal(list);
+      if (window.__dbg && list.length) dbgClear(list);
+    }
+    // ?debug 面板：这一批里最后一个元素多久变清晰（模糊 < 0.5px）、多久完全没有滤镜，从这一批开始播算起
+    function dbgClear(list) {
+      var el = list[list.length - 1], t0 = performance.now(), sharp = 0, lab = (performance.now() - (window.__lastScroll || -1e9) < 250 ? '滚动' : '进场');
+      (function poll() {
+        var f = getComputedStyle(el).filter, m = /blur\(([\d.]+)px\)/.exec(f), b = f === 'none' ? 0 : m ? +m[1] : 0, t = performance.now() - t0;
+        if (!sharp && b < 0.5 && getComputedStyle(el).opacity > 0.5) sharp = t;
+        if (f === 'none' || t > 4000) { window.__dbg('浮现' + lab + ' ' + list.length + '个 最后一个 清晰' + Math.round(sharp) + 'ms 无滤镜' + Math.round(t) + 'ms'); return; }
+        requestAnimationFrame(poll);
+      })();
     }
     // ?debug 面板：浮现元素（日期、分钟、标题、摘要）每 150ms 的动画状态和计算样式，共 3 秒
     function dbgReveal(list) {
@@ -1440,7 +1451,7 @@
       });
       if (!pending.length) removeEventListener('scroll', onScroll);
     }
-    function onScroll() { if (!checking) { checking = true; requestAnimationFrame(sweep); } }
+    function onScroll() { window.__lastScroll = performance.now(); if (!checking) { checking = true; requestAnimationFrame(sweep); } }
     addEventListener('scroll', onScroll, { passive: true });
 
     // 页内打开文章时，新放进来的内容也按同样的方式浮现
