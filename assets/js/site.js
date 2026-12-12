@@ -126,9 +126,10 @@
         page.appendChild(el.cloneNode(true));
       });
       page.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
-      var FX = window.__fx || ''; // 临时：性能对比实验开关
-      FX.split('').forEach(function (k) { overlay.classList.add('fx-' + k); });
-      if (FX.indexOf('m') >= 0) page.querySelectorAll('.katex-mathml').forEach(function (el) { el.remove(); });
+      // 公式页：KaTeX 每个公式都有一份看得见的 HTML 和一份只给读屏软件的 MathML（隐藏在 1px 的裁剪框里），
+      // MathML 的节点数和 HTML 差不多。副本只用来看、整个 aria-hidden，留着 MathML 只会让切换开头那几帧的样式计算和排版多算将近一倍，
+      // 所以从副本里拿掉；真实页面里的 MathML 不动
+      page.querySelectorAll('.katex-mathml').forEach(function (el) { el.remove(); });
       // 首页粒子字：复制出来的画布是空的，换成一块“镜像”画布，由粒子模块每帧按副本的主题颜色画上同样的内容，
       // 切换过程中粒子效果照常可用；粒子模块没准备好时改回显示普通文字
       var mirrors = [];
@@ -163,10 +164,9 @@
       if (!canAnimate) { withoutTransitions(function () { apply(to, true); }); return; }
 
       var growing = to === 'light';
+      if (window.__perf) window.__perf.begin('明暗→' + (growing ? '浅' : '深'));
       var lap = window.__perf ? window.__perf.lap : function () {};
       root.classList.add('theme-switching');
-      root.classList.toggle('fx-w', (window.__fx || '').indexOf('w') >= 0); // 临时：性能对比实验开关
-      if (window.__perf) window.__perf.begin((window.__fx ? '[' + window.__fx + ']' : '') + '明暗→' + (growing ? '浅' : '深'));
       var overlay = makeOverlay(growing);
       lap('副本');
       // 深 → 浅：墨滴从 0 开始长，开头几十毫秒什么也看不到。这段时间把整个动画层先藏起来，等动画跑起来了再亮出来，
@@ -258,7 +258,6 @@
      * 覆盖比例的公式和 transitions.css 里 .theme-overlay 的遮罩一致：三个软边圆叠加。
      */
     function paintGutter(state, r) {
-      if ((window.__fx || '').indexOf('g') >= 0) return; // 临时：性能对比实验开关
       var left = state.gutter, w = innerWidth - left;
       if (w < 1) return; // 手机等浮动滚动条：没有这一条
       var x = left + w / 2, f = 0.2 * r + 28, h = innerHeight, n = 24, sum = 0;
