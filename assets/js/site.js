@@ -1759,11 +1759,13 @@
     // 旧位置和新位置各复制一份（替身），沿着同一条进度从旧位置移到新位置并交叉淡化；真元素在过程中先藏起来
     function shared(v) {
       // 声明式：模板里写 data-shared="title|date|min|dot|desc|label" 的元素就是共享元素，key = 所属文章的路径 + 种类
-      // （label 每个视图只取第一个）。新增共享元素只要在模板里加这个属性，替身、跨页命名、自动检查都会跟着覆盖
-      var list = [], art = v.getAttribute('data-view') === 'article', haveLabel = false, nTop = 0;
+      // （label 和列表顶线按出现顺序编号配对，见下）。新增共享元素只要在模板里加这个属性，替身、跨页命名、自动检查都会跟着覆盖
+      var list = [], art = v.getAttribute('data-view') === 'article', nLabel = 0, nTop = 0;
       v.querySelectorAll('[data-shared]').forEach(function (el) {
         var kind = el.getAttribute('data-shared');
-        if (kind === 'label') { if (!haveLabel) { haveLabel = true; list.push({ key: 'label', el: el }); } return; }
+        // 区块小标题按出现顺序一一配对：置顶文章 ⇄ 置顶文章，最近文章 ⇄ 文章页第一个年份（没有置顶时就是第一个对第一个）。
+        // 文字不同的（最近文章 ⇄ 2026）也飞：两个替身沿同一条路径交叉淡化，见 morphs 里的 isLabel
+        if (kind === 'label') { list.push({ key: 'label' + (nLabel++), el: el }); return; }
         // 每个列表最上面那条线：首页 ⇄ 文章列表之间按出现顺序一一配对（置顶 ⇄ 置顶，最近文章 ⇄ 最新年份；没有置顶时就是最近文章 ⇄ 最新年份）。
         // key 里不带 |（那是文章行的 key），以 rule 结尾走分隔线分支
         if (kind === 'toprule') { if (!art) list.push({ key: 'top' + (nTop++) + 'rule', el: el }); return; }
@@ -1932,10 +1934,11 @@
         var dg = olds.filter(function (g) { return g.date; })[0];
         var ref = dg ? dg.src : olds.length ? olds[0].src : s.el;
         var rb = b && b.getBoundingClientRect();
-        // 两头文字不一样的（最近文章 ⇄ 2026）不飞，新位置不在屏幕上的也不飞：跟着各自的视图淡出、浮现。日期例外（datePart）
+        // 两头文字不一样的不飞，新位置不在屏幕上的也不飞：跟着各自的视图淡出、浮现。日期（datePart）、分钟数、区块小标题例外
         var wa = words(ref), wb = b && words(b), part = b ? datePart(key, wa, wb) : null;
         var isMin = /\|min$/.test(key); // 阅读分钟数：列表“· 4 分钟” ⇄ 文章页“约 4 分钟读完”，文字不同也飞（见下面 minutes）
-        var fly = b && (wa === wb || part || isMin) && overlap && near(rb) && (onScreen(rb) || olds.length > 0 || onScreen(s.rect || rb));
+        var isLabel = /^label\d+$/.test(key); // 区块小标题：最近文章 ⇄ 2026 文字不同也飞，走下面的通用分支（旧替身淡出、新替身淡入，同一条路径）
+        var fly = b && (wa === wb || part || isMin || isLabel) && overlap && near(rb) && (onScreen(rb) || olds.length > 0 || onScreen(s.rect || rb));
         if (!fly) {
           // 途中已经在飞、这次不飞了：在原地跟着旧视图淡出、轻轻离开
           olds.forEach(function (g) {
