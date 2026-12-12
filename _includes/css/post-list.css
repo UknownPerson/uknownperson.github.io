@@ -59,8 +59,6 @@
 .read-min { color: var(--muted); font: 0.8125rem/1.6 var(--mono); }
 /* “·”单独作为共享元素飞（文章页的“·”是 flex 项）。内联元素的框只有字高、不含行距，替身按块排时字会低 2px，落定一跳；inline-block 的框和行一样高，两头一致 */
 .read-min .rm-dot { display: inline-block; }
-/* 置顶标记：和日期、分钟数同一行、同一套等宽小字，用强调色区分 */
-.pin-tag { color: var(--accent); font: 0.8125rem/1.6 var(--mono); }
 .post-main { display: grid; gap: 0.35rem; }
 /* 日期、标题、摘要的框紧贴文字（不撑满整列）：切换页面时它们会飞到文章页的对应位置，框和文字一致才不会错位 */
 .post-row time, .post-title, .post-desc { justify-self: start; }

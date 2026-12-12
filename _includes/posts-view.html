@@ -9,7 +9,7 @@
     {% assign pinned_posts = site.posts | where: "pinned", true %}
     {% if pinned_posts.size > 0 %}
       <section class="year-group pinned-group" aria-labelledby="pinned-title">
-        <h2 id="pinned-title" class="label" data-shared="label" data-reveal>置顶</h2>
+        <h2 id="pinned-title" class="label" data-shared="label" data-reveal>置顶文章</h2>
         {% include post-list.html posts=pinned_posts %}
       </section>
     {% endif %}

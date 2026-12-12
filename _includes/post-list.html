@@ -1,6 +1,5 @@
 {%- comment -%}
   参数：posts 文章数组；short=true 时日期只写月日（文章页按年份分组时用）
-  置顶文章（pinned: true）在日期、分钟数后面带“置顶”标记（共享元素 pin：首页 ⇄ 文章列表之间跟着这一行飞）
 {%- endcomment -%}
 {%- if include.short -%}{%- assign date_format = '%m.%d' -%}{%- else -%}{%- assign date_format = '%Y.%m.%d' -%}{%- endif -%}
 {% if include.posts.size > 0 %}
@@ -9,7 +8,7 @@
     {% for post in include.posts %}
       <li>
         <a class="post-row" href="{{ post.url | relative_url }}"{% if post.math %} data-math{% endif %}>
-          <span class="post-meta" data-reveal><time data-shared="date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: date_format }}</time><span class="read-min" data-shared="min"><span class="rm-dot" data-shared="dot" aria-hidden="true">·</span> <span class="rm-core">{% include read-min.html text=post.content %} 分钟</span></span>{% if post.pinned %}<span class="pin-tag" data-shared="pin">置顶</span>{% endif %}</span>
+          <span class="post-meta" data-reveal><time data-shared="date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: date_format }}</time><span class="read-min" data-shared="min"><span class="rm-dot" data-shared="dot" aria-hidden="true">·</span> <span class="rm-core">{% include read-min.html text=post.content %} 分钟</span></span></span>
           <span class="post-main">
             <span class="post-title" data-shared="title" data-reveal>{{ post.title | escape }}<span class="post-arrow" aria-hidden="true">→</span></span>
             {% if post.description %}<span class="post-desc" data-shared="desc" data-reveal>{{ post.description | strip_html | escape }}</span>{% endif %}

@@ -1758,7 +1758,7 @@
     // ---------- 两个视图共有的元素：同一篇文章的标题、日期、摘要，区块小标题 ----------
     // 旧位置和新位置各复制一份（替身），沿着同一条进度从旧位置移到新位置并交叉淡化；真元素在过程中先藏起来
     function shared(v) {
-      // 声明式：模板里写 data-shared="title|date|min|dot|desc|pin|label" 的元素就是共享元素，key = 所属文章的路径 + 种类
+      // 声明式：模板里写 data-shared="title|date|min|dot|desc|label" 的元素就是共享元素，key = 所属文章的路径 + 种类
       // （label 每个视图只取第一个）。新增共享元素只要在模板里加这个属性，替身、跨页命名、自动检查都会跟着覆盖
       var list = [], art = v.getAttribute('data-view') === 'article', haveLabel = false, haveTop = false;
       v.querySelectorAll('[data-shared]').forEach(function (el) {
@@ -2005,19 +2005,6 @@
             mlist.push({ el: noDot(ghost(s.el, s.rect, sk)), src: s.el, x: s.rect.left, y: s.rect.top, k: sk, op: s.op, f: fa / sk });
             hidden.push(s.el);
           }
-          // 置顶标记（列表里紧跟在分钟数后面）：两头都有时它自己作为共享元素（pin）飞；只有一头有（列表 ⇄ 文章页）时，
-          // 挂在分钟数的替身后面一起走：打开文章时跟着“· 2 分钟”淡出，返回列表时跟着它淡入、落在原位。真标记途中藏起来，
-          // 否则它留在原处，分钟数的替身从它上面飞过、叠在一起
-          var pk = key.slice(0, -4) + '|pin', sp = srcs[pk], fromPin = sp && !(sp.ghosts && sp.ghosts.length) ? sp.el : null, toPin = byKey[pk] || null;
-          var ride = function (c, pin, from) {
-            if (!pin || c.querySelector('.pin-ride')) return;
-            var p = pin.cloneNode(true), k = from === b ? 1 : (from === s.el ? sk : 1);
-            p.removeAttribute('data-shared'); p.removeAttribute('data-reveal'); p.classList.add('pin-ride'); p.setAttribute('aria-hidden', 'true');
-            p.style.marginLeft = ((pin.getBoundingClientRect().left - from.getBoundingClientRect().right) / k).toFixed(2) + 'px';
-            c.appendChild(p);
-          };
-          if (sp && toPin) fromPin = toPin = null; // 两头都有：标记自己飞
-          if (fromPin) { hidden.push(fromPin); mlist.forEach(function (g) { if (g.src && g.src.closest && g.src.closest('.post-meta')) ride(g.el, fromPin, g.src); }); }
           var mlead = mlist.slice().sort(function (p, q) { return q.op - p.op; })[0], clead = coreOf(mlead.el);
           mlist.forEach(function (g) {
             var cg = coreOf(g.el), mine = words(g.el) === wb;
@@ -2030,14 +2017,12 @@
               { offset: .55, opacity: 0 },
               { offset: 1, transform: tf(rb.left + cb - cg, rb.top, 1), opacity: 0 }
             ], opts));
-            if (mine) { mLanded = true; if (toPin) ride(g.el, toPin, b); }
+            if (mine) mLanded = true;
             g.key = key;
             ghosts.push(g);
           });
-          if (toPin) hidden.push(toPin);
           if (!mLanded) {
             var gmb = noDot(ghost(b, rb));
-            if (toPin) ride(gmb, toPin, b);
             var mx0 = enter.op > 0 ? rb.left : mlead.x + clead - cb, my0 = enter.op > 0 ? rb.top + enter.y : mlead.y;
             anims.push(gmb.animate([
               { offset: 0, transform: tf(mx0, my0, 1), opacity: enter.op },

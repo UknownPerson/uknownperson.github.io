@@ -84,6 +84,9 @@ body > main.shell {
 }
 
 .recent { margin-top: clamp(4.5rem, 11vw, 8rem); }
+/* 置顶文章一栏在最近文章上面：和文章页的分组一样隔开，不再按页脚收尾 */
+.recent.pinned-posts { margin-bottom: 0; }
+.pinned-posts + .recent { margin-top: 3rem; }
 
 /* ========== 404 ========== */
 .not-found { max-width: 36rem; padding-top: clamp(2rem, 8vw, 6rem); }
