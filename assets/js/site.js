@@ -24,6 +24,7 @@
     try { fn(); } catch (error) {
       root.classList.remove('motion');
       if (window.console) console.error('[site] ' + name + ' 出错', error);
+      if (window.__dbg) window.__dbg('[' + name + '] 出错 ' + error);
     }
   }
 

@@ -174,6 +174,7 @@
       if (box) box.textContent = lines.slice(-26).join('\n');
     }
     window.__dbg = function (m) { push(m + ' | ' + state()); };
+    addEventListener('error', function (e) { push('ERR ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
     // 性能计：页内切换从点击到落定的帧间隔、开头同步准备耗时、长任务；首页粒子字每帧计算耗时。只在调试面板打开时记
     var meter = null, ink = null;
     try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (meter) meter.lt += e.duration; }); }).observe({ type: 'longtask' }); } catch (e) {}
