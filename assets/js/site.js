@@ -225,16 +225,22 @@
       if (window.__perf) { lap('切色'); window.__perf.started(); }
 
       animation.addEventListener('finish', function () {
-        if (fx !== state || animation.playState !== 'finished') return; // 刚好在结束时又点了一下，动画已经倒回去了
-        // 墨滴最后是满的就是浅色，缩没了就是深色
-        var full = state.growing === (state.direction > 0);
-        fx = null;
-        apply(full ? 'light' : 'dark', true);
-        button.setAttribute('data-mode', full ? 'light' : 'dark');
-        stopFollowing(); // 动画结束，按钮重新跟随页面（此刻颜色已与页面一致）
-        overlay.remove();
-        nextFrame(function () { if (!fx) root.classList.remove('theme-switching'); if (window.__perf) window.__perf.end(); });
+        if (animation.playState !== 'finished') return; // 刚好在结束时又点了一下，动画已经倒回去了
+        settle(state);
       });
+    }
+
+    // 墨滴落定：最后是满的就是浅色，缩没了就是深色。
+    // finish 事件要等到下一帧才派发，页面切换调用 finish() 时要当场落定（见 window.__theme.finish），所以单独拿出来
+    function settle(state) {
+      if (fx !== state) return; // 已经落定过
+      var full = state.growing === (state.direction > 0);
+      fx = null;
+      apply(full ? 'light' : 'dark', true);
+      button.setAttribute('data-mode', full ? 'light' : 'dark');
+      stopFollowing(); // 动画结束，按钮重新跟随页面（此刻颜色已与页面一致）
+      state.overlay.remove();
+      nextFrame(function () { if (!fx) root.classList.remove('theme-switching'); if (window.__perf) window.__perf.end(); });
     }
 
     /*
@@ -348,7 +354,12 @@
     window.__theme = {
       finish: function () {
         if (queued) { queued = false; button.setAttribute('data-mode', current()); }
-        if (fx && fx.animation) fx.animation.finish(); // 触发 finish 回调，按当前方向落定主题
+        if (!fx) return;
+        // 当场落定：只调 animation.finish() 的话，finish 事件下一帧才到，这一帧里页面切换量到、复制的是还没换色的页面，
+        // 而盖满全屏的浅色副本（旧页面）还压在最上面，换色和撤副本都晚一帧，切换开头就会错乱
+        var state = fx;
+        state.animation.finish();
+        settle(state);
       }
     };
 
