@@ -62,7 +62,7 @@ _includes/
 assets/
   css/site.css         样式入口（只负责合并，不要直接写样式）
   js/site.js           交互脚本：明暗切换、顶栏、正文增强、进场浮现
-  fonts/               字标字体（只含 u、k、n）
+  fonts/               字标字体（Inter Tight 850，基本拉丁字符子集）
 ```
 
 改颜色只需改 `_includes/css/tokens.css`。RSS 订阅地址是 `/feed.xml`。构建与部署进度可在仓库的 **Actions** 页面查看。
