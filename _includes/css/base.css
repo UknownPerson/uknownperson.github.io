@@ -43,6 +43,8 @@ main { --main-pb: clamp(4rem, 10vw, 8rem); flex: 1; padding-block: clamp(2rem, 5
   transform: translateY(-200%);
 }
 .skip-link:focus { transform: none; }
+/* 正文区只是焦点的落脚点（“跳到正文”、搜索打开文章后焦点放到这里，读屏从正文读起），不是能操作的控件：不画焦点框，否则整块正文会被框一圈 */
+#main:focus { outline: none; }
 
 /* 小号等宽标签：区块标题、年份等 */
 .label { color: var(--muted); font: 400 0.75rem/1.6 var(--mono); letter-spacing: 0.12em; }
