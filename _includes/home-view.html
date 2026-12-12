@@ -1,5 +1,8 @@
 {%- comment -%} 首页的内容。index.html 和 posts/index.html 都会放进来（见 views.html），改首页请改这里 {%- endcomment -%}
-{% assign recent_posts = site.posts | slice: 0, 6 %}
+{%- comment -%} 置顶文章（front matter 写 pinned: true）排在最前面，其余按日期接在后面，一共 6 篇 {%- endcomment -%}
+{% assign pinned_posts = site.posts | where: "pinned", true %}
+{% assign other_posts = site.posts | where_exp: "post", "post.pinned != true" %}
+{% assign recent_posts = pinned_posts | concat: other_posts | slice: 0, 6 %}
 <section class="hero" aria-labelledby="hero-title">
   <h1 id="hero-title" class="hero-name" aria-label="ukn">
     <span class="hero-word" aria-hidden="true"><span class="hero-slot"><span class="hero-letter">u</span></span><span class="hero-slot"><span class="hero-letter">k</span></span><span class="hero-slot"><span class="hero-letter">n</span></span></span><span aria-hidden="true" class="hero-dot"></span>

@@ -1758,7 +1758,7 @@
     // ---------- 两个视图共有的元素：同一篇文章的标题、日期、摘要，区块小标题 ----------
     // 旧位置和新位置各复制一份（替身），沿着同一条进度从旧位置移到新位置并交叉淡化；真元素在过程中先藏起来
     function shared(v) {
-      // 声明式：模板里写 data-shared="title|date|min|dot|desc|label" 的元素就是共享元素，key = 所属文章的路径 + 种类
+      // 声明式：模板里写 data-shared="title|date|min|dot|desc|pin|label" 的元素就是共享元素，key = 所属文章的路径 + 种类
       // （label 每个视图只取第一个）。新增共享元素只要在模板里加这个属性，替身、跨页命名、自动检查都会跟着覆盖
       var list = [], art = v.getAttribute('data-view') === 'article', haveLabel = false, haveTop = false;
       v.querySelectorAll('[data-shared]').forEach(function (el) {
