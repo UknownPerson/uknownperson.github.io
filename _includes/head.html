@@ -80,7 +80,8 @@
         if (kind !== 'label') name(inView(el), 'post-' + kind, reveal);
       });
     }
-    function mark(other, reveal) {
+    // search：从搜索浮层跳到文章（没有页内切换的页面，例如直接打开的文章页）。只让标题飞：旧页面是浮层里那一行的标题，新页面是文章大标题
+    function mark(other, reveal, search) {
       var here = depth(location.pathname), there = depth(other);
       // 首页大字标还在视口里就用它，否则用顶栏的小字标（字母的升起动画只移动字母，不影响 .hero-word 自身的位置）
       heroCut = 0;
@@ -90,7 +91,10 @@
         if (reveal) root.classList.add('vt-hero'); // 新页面：字母不再升起，直接由飞过来的字标接上
       }
       name(hero || document.querySelector('.wordmark'), 'brand', reveal);
-      if (here === 2 && there >= 0 && there < 2) {
+      if (search) {
+        if (!reveal) name(window.__searchSwap && window.__searchSwap(), 'post-title', false);
+        else if (here === 2) name(inView(q('.article-header [data-shared="title"]')), 'post-title', true);
+      } else if (here === 2 && there >= 0 && there < 2) {
         nameShared(q('.article-header'), reveal); // 模板里写了 data-shared 的元素（种类 → post-<种类>）
       } else if (here >= 0 && here < 2 && there === 2) {
         var rows = document.querySelectorAll('.post-row');
@@ -119,8 +123,9 @@
       if (!e.viewTransition) return;
       var entry = e.activation && e.activation.entry;
       var to = entry && entry.url ? pathOf(entry.url) : lastClick;
-      mark(to, false);
-      try { sessionStorage.setItem(KEY, JSON.stringify({ from: location.pathname, to: to, t: Date.now(), cut: heroCut })); } catch (x) {}
+      var search = !!(window.__searchSwap && window.__searchSwap());
+      mark(to, false, search);
+      try { sessionStorage.setItem(KEY, JSON.stringify({ from: location.pathname, to: to, t: Date.now(), cut: heroCut, search: search })); } catch (x) {}
     });
     // 从浏览器缓存恢复（例如 iPhone 上滑动返回，Safari 用自己的动画，不走上面的衔接）：撤掉离开时留下的命名和临时状态
     addEventListener('pageshow', function (e) { if (e.persisted && !revealing) { clear(); lastClick = ''; } });
@@ -134,7 +139,7 @@
       var from = info && (!info.to || info.to === location.pathname) ? info.from : '';
       var back = depth(from) > depth(location.pathname);
       root.classList.add('nav-enter', back ? 'vt-back' : 'vt-fwd');
-      mark(from, true);
+      mark(from, true, !!(info && info.search && from));
       // 过渡伪元素在新页面上，旧页面（首页）大字被盖住的比例经 sessionStorage 带过来：开头裁掉、裁线收到 0；新页面是首页时反过来
       cutFrom(info && info.cut > 0 ? info.cut : 0, heroCut);
       revealing = true;

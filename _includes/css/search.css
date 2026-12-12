@@ -1,0 +1,147 @@
+/* ========== 搜索：居中浮层 ==========
+   顶栏放大镜、/ 或 Ctrl/⌘ K 打开；结果行沿用文章列表的样子（.post-list / .post-row），点开文章时标题由页内切换的替身飞到文章页大标题上（site.js 的 search 和 views）。
+   打开：遮罩 240ms 线性淡入；面板 260ms 淡入，同时从上方 10px、0.98 倍 420ms 缓出落位。
+   关闭：200ms 加速收回原路。打开文章：面板和遮罩跟着旧页面一起淡出（时长取页内切换旧内容淡完的时刻，脚本写进 --search-out），面板同时轻轻上移。
+   全部用 CSS 过渡，途中再打开或关闭都从此刻的样子接着走。 */
+.search-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  margin-right: calc(0.625rem - clamp(1rem, 3.5vw, 2rem)); /* 和明暗按钮之间比导航文字的间距窄，两个圆按钮成一组 */
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 450ms var(--ease-out), border-color 300ms, background-color 400ms;
+}
+.search-toggle::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
+.search-toggle svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.search-toggle:active { transform: scale(var(--press)); background: var(--tap-bg); transition-duration: 220ms, 300ms, 80ms; }
+:root:not([data-theme]) .search-toggle { display: none; } /* 没有脚本时按钮没用 */
+@media (hover: hover) and (pointer: fine) {
+  .search-toggle:hover { border-color: var(--ink); background: var(--tap-bg); }
+}
+
+/* 打开时背景不滚：滚动条位置照留（html 有 scrollbar-gutter: stable），页面不左右挪 */
+html.search-lock { overflow: hidden; }
+
+.search { position: fixed; inset: 0; z-index: 60; }
+.search-scrim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  opacity: 0;
+  touch-action: none;
+  transition: opacity 200ms linear;
+}
+.search-panel {
+  --search-top: max(calc(env(safe-area-inset-top) + 5.5rem), 13vh);
+  position: absolute;
+  inset: var(--search-top) 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: min(40rem, 100% - 2.5rem);
+  max-height: min(36rem, var(--search-vh, 100vh) - var(--search-top) - 2rem);
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 24px 60px -24px color-mix(in srgb, var(--ink) 28%, transparent), 0 2px 8px -4px color-mix(in srgb, var(--ink) 12%, transparent);
+  opacity: 0;
+  transform: translateY(-10px) scale(.98);
+  transform-origin: 50% 0;
+  transition: opacity 200ms cubic-bezier(.4, 0, .9, .6), transform 200ms cubic-bezier(.4, 0, .9, .6);
+}
+/* 深色：阴影用浅色的正文色会变成一圈白光，换成更深的黑 */
+[data-theme="dark"] .search-panel { box-shadow: 0 28px 70px -20px rgba(0, 0, 0, .75), 0 2px 10px -4px rgba(0, 0, 0, .6); }
+.search.is-open .search-scrim { opacity: 1; transition-duration: 240ms; }
+.search.is-open .search-panel { opacity: 1; transform: none; transition: opacity 260ms linear, transform 420ms var(--ease-out); }
+.search.is-leaving .search-scrim { transition: opacity var(--search-out, 170ms) cubic-bezier(.33, 0, .67, 1); }
+.search.is-leaving .search-panel {
+  transform: translateY(-8px) scale(.99);
+  transition: opacity var(--search-out, 170ms) cubic-bezier(.33, 0, .67, 1), transform var(--search-out, 170ms) cubic-bezier(.33, 0, .67, 1);
+}
+/* 打开文章时，飞出去的标题替身要浮在面板上面，等页内切换落定再回到平时的层级（低于顶栏） */
+.search-lift .morph-layer { z-index: 62; }
+
+.search-field { display: flex; flex: none; align-items: center; gap: 0.75rem; height: 3.75rem; padding: 0 0.75rem 0 1.25rem; border-bottom: 1px solid var(--line); }
+.search-field > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 1.0625rem/1 var(--sans); /* 17px：iPhone 上不会因为聚焦输入框而放大页面 */
+  caret-color: var(--accent);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.search-input::placeholder { color: var(--faint); }
+.search-input::-webkit-search-cancel-button { display: none; }
+.search-close {
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 1.6rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  color: var(--faint);
+  font: 0.6875rem/1 var(--mono);
+  cursor: pointer;
+  transition: color 160ms, border-color 160ms, transform 220ms var(--ease-out);
+}
+.search-close::after { content: ""; position: absolute; inset: -0.6rem -0.5rem; }
+.search-close:active { transform: scale(var(--press)); color: var(--ink); }
+.search-close .on-touch { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .search-close:hover { color: var(--ink); border-color: var(--ink); }
+}
+
+.search-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 1.25rem 0.75rem; }
+.search-body .label { display: block; padding: 0.75rem 0 0.4rem; }
+.search .post-list li::before { inset: 0 -0.75rem; }
+.search .post-row { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; padding: 0.85rem 0; scroll-margin-block: 0.5rem; }
+.search .post-title { font-size: 1.0625rem; }
+.search .post-desc { font-size: 0.875rem; overflow-wrap: anywhere; }
+.search mark { background: none; color: var(--accent); }
+/* 选中的一行（方向键或指针）：和列表悬停一样，卡片铺上、底线扫过、标题变强调色、箭头滑入。浮层里只认选中，不另外响应悬停，免得两行同时亮 */
+.search .post-list li.is-sel::before { opacity: 1; transform: none; }
+.search .post-list li.is-sel::after { transform: scaleX(1); }
+.search .post-list li.is-sel .post-title { color: var(--accent); }
+.search .post-list li.is-sel .post-arrow { opacity: 1; transform: none; }
+@media (hover: hover) and (pointer: fine) {
+  .search .post-list li:not(.is-sel):hover::before { opacity: 0; transform: scaleX(.96); }
+  .search .post-list li:not(.is-sel):hover::after { transform: scaleX(0); }
+  .search .post-list li:not(.is-sel) .post-row:hover .post-title { color: inherit; }
+  .search .post-list li:not(.is-sel) .post-row:hover .post-arrow { opacity: 0; transform: translateX(-0.5em); }
+}
+.search-hint { padding: 1.75rem 0 1.5rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.7; }
+.search-foot { display: flex; flex: none; gap: 1.25rem; padding: 0.7rem 1.25rem; border-top: 1px solid var(--line); color: var(--faint); font: 0.6875rem/1.6 var(--mono); letter-spacing: 0.04em; }
+.search-foot span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.search kbd { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; padding: 0 0.35rem; border: 1px solid var(--line); border-radius: 6px; font: 0.6875rem/1 var(--mono); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 手机：面板贴近屏幕顶部（键盘弹起后留给结果的空间多一些），两边各留 0.625rem；没有键盘就不显示快捷键提示，Esc 换成“取消” */
+@media (max-width: 43rem) {
+  .search-panel { --search-top: calc(env(safe-area-inset-top) + 0.625rem); width: calc(100% - 1.25rem); max-height: calc(var(--search-vh, 100vh) - var(--search-top) - 0.625rem); }
+  .search-field { height: 3.5rem; padding: 0 0.5rem 0 1rem; }
+  .search-body { padding-inline: 1rem; }
+  .search .post-list li::before { inset: 0 -0.625rem; }
+}
+@media (pointer: coarse) {
+  .search-foot { display: none; }
+  .search-close { height: 2rem; padding: 0 0.6rem; border-color: transparent; color: var(--muted); font: 0.9375rem/1 var(--sans); }
+  .search-close .on-key { display: none; }
+  .search-close .on-touch { display: inline; }
+}

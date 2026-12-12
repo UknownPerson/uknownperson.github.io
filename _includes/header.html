@@ -6,6 +6,9 @@
     <nav class="site-nav" aria-label="主导航">
       <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>首页<span class="nav-ink" aria-hidden="true"></span></a>
       <a href="{{ '/posts/' | relative_url }}"{% if on_posts %} aria-current="page"{% endif %}>文章<span class="nav-ink" aria-hidden="true"></span></a>
+      <button class="search-toggle" id="search-toggle" type="button" aria-label="搜索文章" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="/ Control+K Meta+K" title="搜索（/ 或 Ctrl K）">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2 20 20"/></svg>
+      </button>
       <span class="theme-slot" aria-hidden="true"></span>
     </nav>
   </div>

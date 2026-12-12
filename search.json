@@ -1,0 +1,13 @@
+---
+layout: null
+permalink: /search.json
+sitemap: false
+---
+{%- comment -%}
+  搜索索引：构建时生成，第一次打开搜索时才下载（site.js 的 search）。
+  t 标题、u 地址、d 日期（和文章页一样写 2026.12.09）、s 摘要、b 正文纯文本、r 阅读分钟数、m 含公式
+{%- endcomment -%}
+[{%- for post in site.posts -%}
+{%- capture minutes -%}{% include read-min.html text=post.content %}{%- endcapture -%}
+{"t":{{ post.title | jsonify }},"u":{{ post.url | relative_url | jsonify }},"d":{{ post.date | date: '%Y.%m.%d' | jsonify }},"s":{{ post.description | strip_html | normalize_whitespace | strip | jsonify }},"b":{{ post.content | strip_html | normalize_whitespace | strip | jsonify }},"r":{{ minutes | strip | plus: 0 }},"m":{% if post.math %}1{% else %}0{% endif %}}{% unless forloop.last %},{% endunless %}
+{%- endfor -%}]

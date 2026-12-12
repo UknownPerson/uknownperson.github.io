@@ -31,6 +31,7 @@ _config.yml            站点名称、简介、插件
 index.html             首页
 posts/index.html       文章列表页
 404.html               找不到页面
+search.json            搜索索引（构建时由全部文章生成，打开搜索时才下载）
 _posts/                文章（Markdown）
 _layouts/
   default.html         页面骨架
@@ -45,6 +46,7 @@ _includes/
     base.css           基础与通用样式
     transitions.css    页面切换、明暗切换动画
     header.css / home.css / post-list.css / article.css / footer.css
+    search.css         搜索浮层
     motion.css         进场浮现、减少动态效果
 assets/
   css/site.css         样式入口（只负责合并，不要直接写样式）
