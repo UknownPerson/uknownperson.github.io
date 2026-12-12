@@ -1334,7 +1334,7 @@
       // 按滚动速度连续缩放：k = 0（慢慢读、进页面）时和原来完全一样；越快 k 越接近 1，时长、模糊、位移、错开一起平滑变小，
       // 快速滑动时一屏里就不会同时挂着一大片半透明发虚的段落。进页面和页内切换的编排（base > 0）不受影响
       var k = base > 0 ? 0 : speedK();
-      var dur = 900 - 600 * k, blurPx = 6 * (1 - k), rise = dir * (1 - .7 * k);
+      var dur = 900 - 540 * k, blurPx = 6 - 4.5 * k, rise = dir * (1 - .7 * k);
       if (k > 0) speedUp(k);
       if (!easeOut) easeOut = getComputedStyle(root).getPropertyValue('--ease-out').trim() || 'cubic-bezier(.2,.8,.2,1)';
       // 错开的顺序按“行”算：文章列表里一行拆成日期、标题、摘要、线几个浮现单元，按单元个数排会很快排满上限，后面的行就同时开始；
@@ -1378,10 +1378,10 @@
     }
     function vEff(t) { return vPeak * Math.exp(-((t || performance.now()) - vAt) / 350); }
     // 有效速度 1px/ms 以下 k = 0（慢读和现在一样），4px/ms 以上 k = 1，中间用 smoothstep 平滑过渡
-    function speedK() { if (/[?&]revealfixed/.test(location.search)) return 0; /* 临时：对比改前 */ var x = (vEff() - 1) / 3; x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+    function speedK() { var x = (vEff() - 1) / 3; x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
     // 已经在淡入的元素按同样的比例加速收尾（只加速不减速，updatePlaybackRate 保持当前进度连续，不会跳）
     function speedUp(k) {
-      var rate = 900 / (900 - 600 * k);
+      var rate = 900 / (900 - 540 * k);
       live.forEach(function (a) { if (a.playState !== 'finished' && (a.playbackRate || 1) < rate && a.updatePlaybackRate) a.updatePlaybackRate(rate); });
     }
     // ?debug 面板：这一批开始后 2 秒内，视口里同时“发虚”（模糊 ≥ 0.5px 且看得见）的段落最多几个，以及 3 个以上同时发虚持续了多久
