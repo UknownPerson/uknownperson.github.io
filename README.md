@@ -22,6 +22,17 @@ description: "一句话摘要"
 
 置顶的顺序由这个数字（权重）决定：**数字小的排在前面**，可以写小数。权重相同时新文章在前；写 `pinned: true` 的排在所有带数字的后面。建议按 10、20、30 隔开取值，以后要在两篇中间插一篇，取中间的数就行（10 和 20 中间写 15，10 和 11 中间写 10.5），别的文章都不用改。
 
+文章末尾的授权声明默认是 `_config.yml` 里的 `license`（CC BY-NC-SA 4.0）。转载别人的文章时，在 front matter 里写 `source`，末尾会改为署原作者、原文链接和原文授权，不再显示本站协议：
+
+```markdown
+source:
+  author: 原作者
+  title: 原文标题
+  url: https://原文地址
+  license: CC BY-NC-SA 4.0   # 原文的授权，先去原文或原站核实；查不到就删掉这一行，末尾显示“版权归原作者所有”
+  modified: true             # 改过内容写 true，末尾写“改编自”；原样转载删掉这一行
+```
+
 提交到 `main` 后，GitHub Pages 会重新部署。发布后的文章会出现在文章页和首页的近期文章列表中。
 
 ## 项目结构
@@ -59,7 +70,7 @@ assets/
 ## 授权
 
 - **代码**（模板、样式、脚本）：[MIT](LICENSE)
-- **文章**（`_posts/` 里的内容）：[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)，转载请署名、不可商用、改编后以相同协议发布
+- **文章**（`_posts/` 里的内容）：[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)，转载请署名、不可商用、改编后以相同协议发布；转载的文章版权归原作者，授权以各篇末尾的标注为准
 - **字体**（`assets/fonts/` 里的 Inter Tight 子集）：[SIL Open Font License 1.1](assets/fonts/inter-tight-OFL.txt)
 
 ## 改动后怎么验证（scripts/）

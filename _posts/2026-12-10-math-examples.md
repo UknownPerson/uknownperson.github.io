@@ -3,7 +3,14 @@ layout: post
 title: "Markdown 数学公式完整示例"
 description: "本文展示博客支持的各种数学公式语法。"
 math: true
-license: CC BY-NC-SA 4.0
+# 转载文章：末尾署原作者、原文链接和原文授权。原文授权核实于 2026-12-12：原文页没有单独声明，
+# 原站“关于”页写明“文章内容如无特别说明，均采用 CC BY-NC-SA 4.0 许可”。本文的授权沿用原文的
+source:
+  author: freopen
+  title: Markdown 数学公式完整示例
+  url: https://freopen.uno/posts/math-examples
+  license: CC BY-NC-SA 4.0
+  modified: true
 ---
 
 本文展示博客支持的各种数学公式语法。
@@ -114,7 +121,3 @@ $$
 注意：在代码块 ```` ``` ```` 内部，`$` 不会被解析为公式。但如果要在正文中显示字面美元符号，可以用 `\$` 转义。
 
 价格是 $100，公式是 $$x = 100$$。
-
----
-
-转载自 freopen 的《[Markdown 数学公式完整示例](https://freopen.uno/posts/math-examples)》，原文采用 CC BY-NC-SA 4.0 许可，本文已作修改。

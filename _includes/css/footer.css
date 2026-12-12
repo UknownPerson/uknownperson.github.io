@@ -40,8 +40,9 @@
   margin-top: calc((1.6em - 0.4375rem) / 2);
   background: var(--accent);
 }
-/* 两个分句各自不换行，窄屏时在逗号后整句折行 */
+/* 两个分句各自不换行，窄屏时在逗号后整句折行；转载文章的出处一句带标题，可能比窄屏还长，允许在句中折行 */
 .article-end-text > span { white-space: nowrap; }
+.article-end-text > .src { white-space: normal; }
 .article-end a {
   color: var(--muted);
   font: 0.75rem/1 var(--mono);
@@ -50,3 +51,5 @@
   text-decoration-color: var(--line);
   text-underline-offset: 0.3em;
 }
+/* 原文标题用正文字体，等宽只给协议名 */
+.article-end a.src-link { font: inherit; letter-spacing: 0; }

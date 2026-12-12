@@ -26,5 +26,8 @@ This license covers the site's source code only (templates, styles, scripts).
 
 - Posts in _posts/ are licensed under CC BY-NC-SA 4.0:
   https://creativecommons.org/licenses/by-nc-sa/4.0/
+  Reposted articles (those with `source` in their front matter) belong to
+  their original authors; the license stated at the end of each such post
+  applies instead.
 - The Inter Tight font subset in assets/fonts/ is licensed under the
   SIL Open Font License 1.1 (see assets/fonts/inter-tight-OFL.txt).

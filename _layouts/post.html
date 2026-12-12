@@ -21,8 +21,43 @@ layout: default
     {{ content }}
   </div>
   {%- if page.math %}<script>window.__math && window.__math(document.currentScript.previousElementSibling);</script>{% endif %}
+  {%- comment -%}
+    末尾授权声明，三种情况：
+    1. 原创：用 _config.yml 里的站点默认 license；单篇写了 license / license_url 就用单篇的。
+    2. 转载且原文授权已核实（source.license）：署原作者和原文链接，写明原文授权；
+       本文的授权默认沿用原文的（相同方式共享类协议要求改编后用同一协议），单篇 license 可覆盖。
+    3. 转载但原文没写授权：只署原作者和原文链接，注明版权归原作者，不套本站协议。
+    协议名和站点默认相同时，链接和完整名称都取站点默认的。
+  {%- endcomment -%}
+  {%- assign src = page.source -%}
+  {%- if src -%}
+    {%- assign lic = page.license | default: src.license -%}
+    {%- assign lic_url = page.license_url | default: src.license_url -%}
+  {%- else -%}
+    {%- assign lic = page.license | default: site.license.name -%}
+    {%- assign lic_url = page.license_url -%}
+  {%- endif -%}
+  {%- assign lic_title = nil -%}
+  {%- if lic == site.license.name -%}{%- assign lic_url = lic_url | default: site.license.url -%}{%- assign lic_title = site.license.title -%}{%- endif -%}
+  {%- capture lic_link -%}{% if lic_url %}<a href="{{ lic_url }}" rel="license"{% if lic_title %} title="{{ lic_title }}"{% endif %}>{{ lic }}</a>{% else %}{{ lic }}{% endif %}{%- endcapture -%}
+  {%- if src -%}
+    {%- capture src_link -%}{% if src.url %}<a class="src-link" href="{{ src.url }}">{{ src.title | escape }}</a>{% else %}{{ src.title | escape }}{% endif %}{%- endcapture -%}
+    {%- if src.license == lic -%}
+      {%- assign src_lic_link = lic_link -%}
+    {%- elsif src.license -%}
+      {%- assign src_url = src.license_url -%}
+      {%- if src.license == site.license.name -%}{%- assign src_url = src_url | default: site.license.url -%}{%- endif -%}
+      {%- capture src_lic_link -%}{% if src_url %}<a href="{{ src_url }}">{{ src.license }}</a>{% else %}{{ src.license }}{% endif %}{%- endcapture -%}
+    {%- endif -%}
+  {%- endif %}
   <p class="article-end" data-reveal>
-    <span class="article-end-text"><span>本文采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license" title="知识共享 署名-非商业性使用-相同方式共享 4.0 国际许可协议">CC BY-NC-SA 4.0</a> 许可协议，</span><span>转载请注明出处</span></span>
+    {%- if src %}
+    <span class="article-end-text"><span class="src">{% if src.modified %}改编{% else %}转载{% endif %}自 {{ src.author | escape }} 的《{{ src_link }}》，</span>
+      {%- if src.license %}<span>原文采用 {{ src_lic_link }} 许可协议，</span><span>{% if src.license == lic %}本文沿用同一协议{% else %}本文采用 {{ lic_link }} 许可协议{% endif %}</span>
+      {%- else %}<span>版权归原作者所有</span>{% endif %}</span>
+    {%- else %}
+    <span class="article-end-text"><span>本文采用 {{ lic_link }} 许可协议，</span><span>转载请注明出处</span></span>
+    {%- endif %}
   </p>
   {% if page.previous or page.next %}
   <nav class="article-pager" aria-label="相邻文章">

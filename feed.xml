@@ -26,7 +26,13 @@ sitemap: false
     <updated>{{ post.last_modified_at | default: post.date | date_to_xmlschema }}</updated>
     <id>{{ post.id | absolute_url | xml_escape }}</id>
     <content type="html" xml:base="{{ post.url | absolute_url | xml_escape }}">{{ post.content | strip | xml_escape }}</content>
+    {%- if post.source %}
+    <author><name>{{ post.source.author | xml_escape }}</name>{% if post.source.url %}<uri>{{ post.source.url | xml_escape }}</uri>{% endif %}</author>
+    <contributor><name>{{ site.author.name | xml_escape }}</name></contributor>
+    <rights>{% if post.source.license %}原文采用 {{ post.source.license | xml_escape }} 许可协议{% else %}版权归原作者所有{% endif %}</rights>
+    {%- else %}
     <author><name>{{ site.author.name | xml_escape }}</name></author>
+    {%- endif %}
     {%- if post.description %}
     <summary type="html">{{ post.description | strip_html | normalize_whitespace | xml_escape }}</summary>
     {%- endif %}

@@ -7,6 +7,12 @@ timezone: Asia/Singapore
 permalink: /posts/:year/:month/:day/:title/
 author:
   name: ukn
+# 原创文章默认的授权，显示在每篇文章末尾。单篇想换协议，在 front matter 里写 license（名称）和 license_url；
+# 转载文章写 source，末尾改为署原作者、原文链接和原文授权（写法见 README“转载文章”）
+license:
+  name: CC BY-NC-SA 4.0
+  url: https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans
+  title: 知识共享 署名-非商业性使用-相同方式共享 4.0 国际许可协议
 logo: /assets/icon-ink-512.png
 
 # RSS 阅读器显示的图标（icon 为方形，logo 为 2:1 横幅）
