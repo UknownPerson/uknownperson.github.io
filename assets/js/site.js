@@ -1873,7 +1873,7 @@
     function matOf(el) { var t = getComputedStyle(el).transform; return t && t !== 'none' ? new DOMMatrix(t) : new DOMMatrix(); }
     function flyerBox(flyer, off) {
       var xs = [], clip = [], chars = [], f = 0, base = 0;
-      off = off || 0; // 切换途中滚动过：整组替身带着一段竖直偏移（见 follow），屏幕位置要加上
+      off = off || 0; // 切换途中滚动过：里层（字母和圆点）带着一段竖直偏移（见 follow），屏幕位置要加上
       Array.prototype.forEach.call(flyer.el.querySelectorAll('.brand-flyer'), function (sp) {
         // 替身按两头较大的字号排版、用 transform 缩放（flyFrames）：此刻真正的字号和可见宽度要乘上缩放 m.a，
         // 否则途中改主意时新替身会从“大字号、错误裁宽”的样子起步（k 压进 n、u 被裁掉一截）
@@ -1884,7 +1884,7 @@
         chars.push(sp.textContent);
         base = m.f + lift * f;
       });
-      return { xs: xs, clip: clip, chars: chars, base: base + off, f: f, cut: Math.max(matOf(flyer.el).f + off, 0) };
+      return { xs: xs, clip: clip, chars: chars, base: base + off, f: f, cut: Math.max(matOf(flyer.el).f, 0) }; // 裁线在外层、不跟着滚（见 follow），不加 off
     }
     // 年份那段的真实宽度（offsetWidth 取整，会差零点几像素，落定时日期微微一跳）；替身可能带缩放，除掉
     function preW(el) { var g = el.closest('.morph-ghost'), k = g ? matOf(g).a || 1 : 1; return el.getBoundingClientRect().width / k; }
@@ -2544,7 +2544,10 @@
         state.ghosts.forEach(function (x) { x.el.style.translate = g ? '0 ' + g.toFixed(1) + 'px' : ''; });
         state.gOff = g;
       }
-      if (state.flyer && Math.abs(f - state.fOff) > .05) { state.flyer.el.style.translate = f ? '0 ' + f.toFixed(1) + 'px' : ''; state.fOff = f; }
+      // 滚动偏移挪的是里面那层（box，字母和圆点都在里面），不是外层：外层的上边是裁线（首页大字被顶栏盖住的那截，见 makeFlyer 的 cut），
+      // 裁线对着的是固定在屏幕上的顶栏底边，不能跟着内容一起滚。原来挪外层，往下滚时裁线跟着往上走，回首页途中滚过头，
+      // 已经滑到顶栏后面的圆点替身（它要留到落定）就露在顶栏上面
+      if (state.flyer && Math.abs(f - state.fOff) > .05) { state.flyer.box.style.translate = f ? '0 ' + f.toFixed(1) + 'px' : ''; state.fOff = f; }
       if (state.flyer && state.flyer.comp) {
         var c = f - g * state.flyer.natural; // 真字标还差多少才和替身挪得一样
         if (Math.abs(c - (state.cOff || 0)) > .05) {
