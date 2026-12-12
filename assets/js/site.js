@@ -1760,11 +1760,13 @@
     function shared(v) {
       // 声明式：模板里写 data-shared="title|date|min|dot|desc|label" 的元素就是共享元素，key = 所属文章的路径 + 种类
       // （label 每个视图只取第一个）。新增共享元素只要在模板里加这个属性，替身、跨页命名、自动检查都会跟着覆盖
-      var list = [], art = v.getAttribute('data-view') === 'article', haveLabel = false, haveTop = false;
+      var list = [], art = v.getAttribute('data-view') === 'article', haveLabel = false, nTop = 0;
       v.querySelectorAll('[data-shared]').forEach(function (el) {
         var kind = el.getAttribute('data-shared');
         if (kind === 'label') { if (!haveLabel) { haveLabel = true; list.push({ key: 'label', el: el }); } return; }
-        if (kind === 'toprule') { if (!haveTop && !art) { haveTop = true; list.push({ key: 'toprule', el: el }); } return; } // 列表最上面那条线：首页 ⇄ 文章列表之间飞，每个视图只取第一条
+        // 每个列表最上面那条线：首页 ⇄ 文章列表之间按出现顺序一一配对（置顶 ⇄ 置顶，最近文章 ⇄ 最新年份；没有置顶时就是最近文章 ⇄ 最新年份）。
+        // key 里不带 |（那是文章行的 key），以 rule 结尾走分隔线分支
+        if (kind === 'toprule') { if (!art) list.push({ key: 'top' + (nTop++) + 'rule', el: el }); return; }
         var row = art ? v : el.closest('.post-row');
         var owner = art ? v.getAttribute('data-path') : row && row.pathname;
         if (owner) list.push({ key: owner + '|' + kind, el: el });
