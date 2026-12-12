@@ -160,8 +160,11 @@
       if (!canAnimate) { withoutTransitions(function () { apply(to, true); }); return; }
 
       var growing = to === 'light';
+      if (window.__perf) window.__perf.begin('明暗→' + (growing ? '浅' : '深'));
+      var lap = window.__perf ? window.__perf.lap : function () {};
       root.classList.add('theme-switching');
       var overlay = makeOverlay(growing);
+      lap('副本');
       // 深 → 浅：墨滴从 0 开始长，开头几十毫秒什么也看不到。这段时间把整个动画层先藏起来，等动画跑起来了再亮出来，
       // 这样不管浏览器第一帧有没有把遮罩套上（iPhone Safari 在页面滚动过之后偶尔会漏），那张整张的浅色副本都不会露出来
       if (growing) overlay.style.visibility = 'hidden';
@@ -174,6 +177,7 @@
       button.setAttribute('data-mode', to); // 图标在点击瞬间就切到目标主题，作为按下的反馈
       followInk(state);
       if (!growing) apply('dark', true); // 浅 → 深：真实页面先切成深色，墨滴从上面收走
+      if (window.__perf) { lap('切色'); window.__perf.started(); }
 
       animation.addEventListener('finish', function () {
         if (fx !== state || animation.playState !== 'finished') return; // 刚好在结束时又点了一下，动画已经倒回去了
@@ -184,7 +188,7 @@
         button.setAttribute('data-mode', full ? 'light' : 'dark');
         stopFollowing(); // 动画结束，按钮重新跟随页面（此刻颜色已与页面一致）
         overlay.remove();
-        nextFrame(function () { if (!fx) root.classList.remove('theme-switching'); });
+        nextFrame(function () { if (!fx) root.classList.remove('theme-switching'); if (window.__perf) window.__perf.end(); });
       });
     }
 
