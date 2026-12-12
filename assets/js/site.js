@@ -195,6 +195,12 @@
         var dy = g.copy.getBoundingClientRect().top - g.real.getBoundingClientRect().top;
         g.gap.style.height = px(Math.max(0, 1 * zoom - dy));
       });
+      if (window.__dbg) { // 临时：核对副本和真实页面对齐（按标题文字配对比较位置）
+        var real = {}, res = [];
+        document.querySelectorAll('main h2, main h1, .site-footer p').forEach(function (h) { if (!overlay.contains(h)) real[h.textContent] = h.getBoundingClientRect().top; });
+        page.querySelectorAll('main h2, main h1, .site-footer p').forEach(function (h) { if (h.textContent in real) res.push((h.getBoundingClientRect().top - real[h.textContent]).toFixed(2)); });
+        window.__dbg('副本节点 ' + page.getElementsByTagName('*').length + '/' + document.body.getElementsByTagName('*').length + ' 空白' + gaps.length + ' 标题错位 ' + res.join(','));
+      }
       mirrors.forEach(function (m) { var w = page.querySelector('.hero-name'); window.__heroMirror(m, w ? getComputedStyle(w).color : ''); });
       overlay.classList.add(growing ? 'is-growing' : 'is-shrinking'); // 量好了再开始动画
       return overlay;
