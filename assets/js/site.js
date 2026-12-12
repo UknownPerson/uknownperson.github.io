@@ -1330,6 +1330,11 @@
       var base = opts.base || 0;
       var hold = window.__revealHold ? window.__revealHold - performance.now() : 0; // 页内切到文章：等页面开始浮现再播（见 views）
       if (hold > base) base = hold;
+      // 按滚动速度连续缩放：k = 0（慢慢读、进页面）时和原来完全一样；越快 k 越接近 1，时长、模糊、位移、错开一起平滑变小，
+      // 快速滑动时一屏里就不会同时挂着一大片半透明发虚的段落。进页面和页内切换的编排（base > 0）不受影响
+      var k = base > 0 ? 0 : speedK();
+      var dur = 900 - 600 * k, blurPx = 6 * (1 - k), rise = dir * (1 - .7 * k);
+      if (k > 0) speedUp(k);
       if (!easeOut) easeOut = getComputedStyle(root).getPropertyValue('--ease-out').trim() || 'cubic-bezier(.2,.8,.2,1)';
       // 错开的顺序按“行”算：文章列表里一行拆成日期、标题、摘要、线几个浮现单元，按单元个数排会很快排满上限，后面的行就同时开始；
       // 所以同一行的单元只错开一点点，每换一行才错开一档
@@ -1340,53 +1345,58 @@
         ord.push({ n: rn, p: rp });
       });
       list.forEach(function (el, i) {
-        var di = Math.min(ord[i].n, 10) * 60 + Math.min(ord[i].p, 3) * 15;
+        var di = (Math.min(ord[i].n, 10) * 60 + Math.min(ord[i].p, 3) * 15) * (1 - k);
         el.style.setProperty('--i', Math.min(ord[i].n, 8));
         if (!el.animate) { settle(el); el.classList.add('in'); return; }
         el.style.transition = 'none';
         el.classList.add('in');
-        var from = { opacity: 0, transform: 'translateY(' + dir + 'px)' }, to = { opacity: 1, transform: 'none' };
+        var from = { opacity: 0, transform: 'translateY(' + rise.toFixed(1) + 'px)' }, to = { opacity: 1, transform: 'none' };
         var thin = el.classList.contains('rule'); // 分隔线只淡入：1px 的线不需要模糊和位移
         if (thin) from = { opacity: 0 };
-        else if (blur) { from.filter = 'blur(6px)'; to.filter = 'none'; }
-        var a = el.animate([from, to], { duration: thin ? 700 : 900, delay: base + di, easing: easeOut, fill: 'backwards' });
+        else if (blur && blurPx >= .3) { from.filter = 'blur(' + blurPx.toFixed(2) + 'px)'; to.filter = 'none'; }
+        var a = el.animate([from, to], { duration: thin ? 700 * dur / 900 : dur, delay: base + di, easing: easeOut, fill: 'backwards' });
+        a.__base = thin ? 700 : 900; // 原始时长：加速时按它和目标时长的比例算播放速率
+        live.push(a);
         el.__rv = a;
-        var end = function () { if (el.__rv !== a) return; el.__rv = null; el.style.transition = ''; el.classList.add('done'); };
+        var end = function () { var j = live.indexOf(a); if (j >= 0) live.splice(j, 1); if (el.__rv !== a) return; el.__rv = null; el.style.transition = ''; el.classList.add('done'); };
         a.onfinish = end; a.oncancel = end;
         // 兜底：动画没按时结束（Safari 没跑完或没画）就强制取消，回到最终样式，不会停在半透明
         setTimeout(function () { if (el.__rv === a) { a.cancel(); } }, base + di + 1500);
       });
       if (window.__dbg) dbgReveal(list);
-      if (window.__dbg && list.length) dbgClear(list);
+      if (window.__dbg && list.length) { window.__dbg('浮现 ' + list.length + '个 速度' + vEff().toFixed(2) + 'px/ms k' + k.toFixed(2) + ' 时长' + Math.round(dur) + 'ms 模糊' + blurPx.toFixed(1) + 'px'); dbgSoft(); }
     }
-    // ?debug 面板：这一批里最后一个元素多久变清晰（模糊 < 0.5px）、多久完全没有滤镜，从这一批开始播算起
-    function dbgClear(list) {
-      var el = list[list.length - 1], t0 = performance.now(), sharp = 0, lab = (performance.now() - (window.__lastScroll || -1e9) < 250 ? '滚动' : '进场');
+
+    // 滚动速度：每个 scroll 事件算瞬时速度（px/ms），按时间常数 50ms 平滑；再做一个“峰值保持、按 350ms 时间常数衰减”的有效速度，
+    // 惯性滚动减速时有效速度跟着慢慢回落，新进来的段落是逐渐恢复完整效果，不会在减速阶段突然又全部带着模糊淡入
+    var sY = scrollY, sT = performance.now(), vS = 0, vPeak = 0, vAt = sT, live = [];
+    function trackSpeed() {
+      var t = performance.now(), dt = Math.max(1, t - sT), v = Math.abs(scrollY - sY) / dt;
+      if (dt > 100) vS = v; else vS += (v - vS) * (1 - Math.exp(-dt / 50));
+      vPeak = Math.max(vS, vEff(t)); vAt = t; sY = scrollY; sT = t;
+    }
+    function vEff(t) { return vPeak * Math.exp(-((t || performance.now()) - vAt) / 350); }
+    // 有效速度 1px/ms 以下 k = 0（慢读和现在一样），4px/ms 以上 k = 1，中间用 smoothstep 平滑过渡
+    function speedK() { if (/[?&]revealfixed/.test(location.search)) return 0; /* 临时：对比改前 */ var x = (vEff() - 1) / 3; x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+    // 已经在淡入的元素按同样的比例加速收尾（只加速不减速，updatePlaybackRate 保持当前进度连续，不会跳）
+    function speedUp(k) {
+      var rate = 900 / (900 - 600 * k);
+      live.forEach(function (a) { if (a.playState !== 'finished' && (a.playbackRate || 1) < rate && a.updatePlaybackRate) a.updatePlaybackRate(rate); });
+    }
+    // ?debug 面板：这一批开始后 2 秒内，视口里同时“发虚”（模糊 ≥ 0.5px 且看得见）的段落最多几个，以及 3 个以上同时发虚持续了多久
+    var softRun = 0;
+    function dbgSoft() {
+      var id = ++softRun, t0 = performance.now(), last = t0, peak = 0, many = 0;
       (function poll() {
-        var f = getComputedStyle(el).filter, m = /blur\(([\d.]+)px\)/.exec(f), b = f === 'none' ? 0 : m ? +m[1] : 0, t = performance.now() - t0;
-        if (!sharp && b < 0.5 && getComputedStyle(el).opacity > 0.5) sharp = t;
-        if (f === 'none' || t > 4000) { window.__dbg('浮现' + lab + ' ' + list.length + '个 最后一个 清晰' + Math.round(sharp) + 'ms 无滤镜' + Math.round(t) + 'ms'); return; }
-        requestAnimationFrame(poll);
-      })();
-    }
-    // ?debug 面板：浮现元素（日期、分钟、标题、摘要）每 150ms 的动画状态和计算样式，共 3 秒
-    function dbgReveal(list) {
-      var rows = list.filter(function (el) { if (!(el.matches && el.matches('li'))) return false; var r = el.getBoundingClientRect(); return r.bottom > innerHeight - 220 && r.top < innerHeight; }).slice(0, 2);
-      if (!rows.length) return;
-      var n = 0;
-      (function tick() {
-        rows.forEach(function (li) {
-          var idx = Array.prototype.indexOf.call(li.parentNode.children, li);
-          var parts = [['time', 'date'], ['.read-min', 'min'], ['.post-title', 'title'], ['.post-desc', 'desc']].map(function (pair) {
-            var sel = pair[0];
-            var e = li.querySelector(sel); if (!e) return '-';
-            var c = getComputedStyle(e);
-            return pair[1] + ' ' + (+c.opacity).toFixed(2) + ' ' + (c.filter === 'none' ? 'nf' : 'F');
-          });
-          var c = getComputedStyle(li), a = li.__rv, bt = Math.round(li.getBoundingClientRect().bottom);
-          window.__dbg('rv' + idx + ' b' + bt + ' li ' + (+c.opacity).toFixed(2) + ' ' + (c.transform === 'none' ? 'T0' : 'T') + ' ' + (c.filter === 'none' ? 'nf' : 'F') + ' ' + (a ? (a.playState ? a.playState + '@' + Math.round(a.currentTime) : 'MANUAL') : 'noanim') + (li.classList.contains('done') ? ' done' : '') + ' | ' + parts.join(' / '));
+        if (id !== softRun) return;
+        var n = 0, t = performance.now();
+        document.querySelectorAll('[data-reveal].in:not(.done)').forEach(function (el) {
+          var r = el.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+          var c = getComputedStyle(el), m = /blur\(([\d.]+)px\)/.exec(c.filter);
+          if (m && +m[1] >= .5 && +c.opacity > .05) n++;
         });
-        if (++n < 12) setTimeout(tick, 150);
+        if (n > peak) peak = n; if (n >= 3) many += t - last; last = t;
+        if (t - t0 < 2000) requestAnimationFrame(poll); else window.__dbg('发虚 最多同时' + peak + '个 3个以上持续' + Math.round(many) + 'ms');
       })();
     }
     function flush() {
@@ -1439,19 +1449,21 @@
     pending.forEach(function (el) { observer.observe(el); });
 
     // 元素从视口下方直接跳到上方时观察器不会回调，滚动时补一次检查
+    // 先把位置全部读完再统一改样式：边读边改，每改一个都会让下一次读位置强制重算布局，快速滑过长文章时会卡在这里
     var checking = false;
     function sweep() {
       checking = false;
+      var jumped = [];
       pending = pending.filter(function (el) {
         if (el.classList.contains('in')) return false;
         if (el.getBoundingClientRect().bottom > 0) return true;
-        observer.unobserve(el);
-        showNow(el);
+        jumped.push(el);
         return false;
       });
+      jumped.forEach(function (el) { observer.unobserve(el); showNow(el); });
       if (!pending.length) removeEventListener('scroll', onScroll);
     }
-    function onScroll() { window.__lastScroll = performance.now(); if (!checking) { checking = true; requestAnimationFrame(sweep); } }
+    function onScroll() { trackSpeed(); if (!checking) { checking = true; requestAnimationFrame(sweep); } }
     addEventListener('scroll', onScroll, { passive: true });
 
     // 页内打开文章时，新放进来的内容也按同样的方式浮现
