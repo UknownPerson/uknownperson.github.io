@@ -236,16 +236,13 @@
     // 再点 N 次明暗按钮（每次等落定再停 0.8 秒），最后深、浅两个方向各记一行中位数
     var tb = /[?&]themebench=(\d+)/.exec(location.search);
     if (tb) addEventListener('load', function () {
-      // 临时：&fxs=,k,c 每组实验开关轮流各测一来一回（window.__fx），交替进行，避免先后顺序带来的偏差
-      var fxs = (/[?&]fxs=([\w,]*)/.exec(location.search) || [0, ''])[1].split(',');
-      var total = Math.min(+tb[1] || 6, 40) * fxs.length, i = -2, med = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; };
+      var total = Math.min(+tb[1] || 6, 40), i = -2, med = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; };
       function next() {
         if (i >= total) {
           Object.keys(bench).forEach(function (k) { var a = bench[k]; push('tbench ' + k + ' ' + a.length + '次 最长帧中位' + med(a.map(function (x) { return x[0]; })).toFixed(1) + 'ms >20ms中位' + med(a.map(function (x) { return x[1]; })) + ' 帧中位' + med(a.map(function (x) { return x[2]; })) + ' 点击后同步中位' + med(a.map(function (x) { return x[3]; })).toFixed(1) + 'ms'); });
           bench = null; return;
         }
         bench = i < 0 ? null : bench || {};
-        window.__fx = i < 0 ? '' : fxs[Math.floor(i / 2) % fxs.length];
         i++;
         document.getElementById('theme-toggle').click();
         setTimeout(function wait() { if (meter) return setTimeout(wait, 100); setTimeout(next, 800); }, 100);

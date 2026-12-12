@@ -127,9 +127,8 @@
       var vh = innerHeight, BAND = 120, gaps = [];
       function copy(el, depth) {
         var r = el.getBoundingClientRect();
-        if ((window.__fx || '').indexOf('t') >= 0) return el.cloneNode(true); // 临时：性能对比实验开关
         if (depth > 6 || r.height < vh * 1.5 || !el.children.length) return el.cloneNode(true);
-        var n, kids = [];
+        var n;
         for (n = el.firstChild; n; n = n.nextSibling) {
           if (n.nodeType === 3 && n.data.trim()) return el.cloneNode(true); // 直接含文字的容器：裁掉子元素会改变行内排版，整个复制
           if (n.nodeType === 1) {
@@ -193,14 +192,8 @@
       // 空白块从外往里逐个补齐：让视口里第一个复制出来的元素和真实页面对上
       gaps.forEach(function (g) {
         var dy = g.copy.getBoundingClientRect().top - g.real.getBoundingClientRect().top;
-        g.gap.style.height = px(Math.max(0, 1 * zoom - dy));
+        g.gap.style.height = px(Math.max(0, zoom - dy));
       });
-      if (window.__dbg) { // 临时：核对副本和真实页面对齐（按标题文字配对比较位置）
-        var real = {}, res = [];
-        document.querySelectorAll('main h2, main h1, .site-footer p').forEach(function (h) { if (!overlay.contains(h)) real[h.textContent] = h.getBoundingClientRect().top; });
-        page.querySelectorAll('main h2, main h1, .site-footer p').forEach(function (h) { if (h.textContent in real) res.push((h.getBoundingClientRect().top - real[h.textContent]).toFixed(2)); });
-        window.__dbg('副本节点 ' + page.getElementsByTagName('*').length + '/' + document.body.getElementsByTagName('*').length + ' 空白' + gaps.length + ' 标题错位 ' + res.join(','));
-      }
       mirrors.forEach(function (m) { var w = page.querySelector('.hero-name'); window.__heroMirror(m, w ? getComputedStyle(w).color : ''); });
       overlay.classList.add(growing ? 'is-growing' : 'is-shrinking'); // 量好了再开始动画
       return overlay;
@@ -211,7 +204,7 @@
       if (!canAnimate) { withoutTransitions(function () { apply(to, true); }); return; }
 
       var growing = to === 'light';
-      if (window.__perf) window.__perf.begin((window.__fx ? '[' + window.__fx + ']' : '') + '明暗→' + (growing ? '浅' : '深'));
+      if (window.__perf) window.__perf.begin('明暗→' + (growing ? '浅' : '深'));
       var lap = window.__perf ? window.__perf.lap : function () {};
       root.classList.add('theme-switching');
       var overlay = makeOverlay(growing);
