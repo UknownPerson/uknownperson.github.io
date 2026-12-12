@@ -5,15 +5,15 @@
     <span class="archive-count">{{ site.posts.size }} 篇</span>
   </div>
   {% if site.posts.size > 0 %}
-    {%- comment -%} 置顶文章（front matter 写 pinned: true）单独一组放在最上面，日期写全；按年份的分组里不再重复列出 {%- endcomment -%}
-    {% assign pinned_posts = site.posts | where: "pinned", true %}
+    {%- comment -%} 置顶文章（front matter 写 pinned: 权重，顺序见 pinned-posts.html）单独一组放在最上面，日期写全；按年份的分组里不再重复列出 {%- endcomment -%}
+    {% include pinned-posts.html %}
     {% if pinned_posts.size > 0 %}
       <section class="year-group pinned-group" aria-labelledby="pinned-title">
         <h2 id="pinned-title" class="label" data-shared="label" data-reveal>置顶文章</h2>
         {% include post-list.html posts=pinned_posts %}
       </section>
     {% endif %}
-    {% assign other_posts = site.posts | where_exp: "post", "post.pinned != true" %}
+    {% assign other_posts = unpinned_posts %}
     {% assign years = other_posts | group_by_exp: "post", "post.date | date: '%Y'" %}
     {% for year in years %}
       <section class="year-group" aria-labelledby="year-{{ year.name }}">

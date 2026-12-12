@@ -1,7 +1,7 @@
 {%- comment -%} 首页的内容。index.html 和 posts/index.html 都会放进来（见 views.html），改首页请改这里 {%- endcomment -%}
-{%- comment -%} 置顶文章（front matter 写 pinned: true）单独一栏放在最近文章上面；最近文章里不再重复列出，取其余的前 6 篇 {%- endcomment -%}
-{% assign pinned_posts = site.posts | where: "pinned", true %}
-{% assign recent_posts = site.posts | where_exp: "post", "post.pinned != true" | slice: 0, 6 %}
+{%- comment -%} 置顶文章（front matter 写 pinned: 权重，顺序见 pinned-posts.html）单独一栏放在最近文章上面；最近文章里不再重复列出，取其余的前 6 篇 {%- endcomment -%}
+{% include pinned-posts.html %}
+{% assign recent_posts = unpinned_posts | slice: 0, 6 %}
 <section class="hero" aria-labelledby="hero-title">
   <h1 id="hero-title" class="hero-name" aria-label="ukn">
     <span class="hero-word" aria-hidden="true"><span class="hero-slot"><span class="hero-letter">u</span></span><span class="hero-slot"><span class="hero-letter">k</span></span><span class="hero-slot"><span class="hero-letter">n</span></span></span><span aria-hidden="true" class="hero-dot"></span>

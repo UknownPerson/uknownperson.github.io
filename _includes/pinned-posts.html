@@ -1,0 +1,30 @@
+{%- comment -%}
+  置顶文章的顺序。front matter 写 pinned: 数字（权重，可以是小数），数字小的排在前面；
+  权重相同时新文章在前；写 pinned: true 的排在所有带数字的后面（同样新文章在前）。没写或 pinned: false 就是不置顶。
+  想把一篇插到两篇中间，取两个权重中间的数就行：10 和 20 中间写 15，10 和 11 中间写 10.5。
+  用法：{% include pinned-posts.html %}，之后可以用 pinned_posts（按上面的顺序）和 unpinned_posts（其余文章，新的在前）
+{%- endcomment -%}
+{%- assign pinned_weights = "" | split: "" -%}
+{%- assign pinned_flag = "" | split: "" -%}
+{%- assign unpinned_posts = "" | split: "" -%}
+{%- for post in site.posts -%}
+  {%- if post.pinned == nil or post.pinned == false -%}
+    {%- assign unpinned_posts = unpinned_posts | push: post -%}
+  {%- elsif post.pinned == true -%}
+    {%- assign pinned_flag = pinned_flag | push: post -%}
+  {%- else -%}
+    {%- assign pinned_weights = pinned_weights | push: post.pinned -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- assign pinned_weights = pinned_weights | sort -%}
+{%- assign pinned_posts = "" | split: "" -%}
+{%- assign last_weight = nil -%}
+{%- for w in pinned_weights -%}
+  {%- comment -%} 同一个权重只取一次（10 和 10.0 算同一个）；site.posts 本来就是新的在前，同权重的保持这个顺序 {%- endcomment -%}
+  {%- if last_weight != nil and w == last_weight -%}{%- continue -%}{%- endif -%}
+  {%- assign last_weight = w -%}
+  {%- for post in site.posts -%}
+    {%- if post.pinned != true and post.pinned == w -%}{%- assign pinned_posts = pinned_posts | push: post -%}{%- endif -%}
+  {%- endfor -%}
+{%- endfor -%}
+{%- assign pinned_posts = pinned_posts | concat: pinned_flag -%}
