@@ -115,6 +115,8 @@ html.search-lock { overflow: hidden; }
 .search .post-title { font-size: 1.0625rem; }
 .search .post-desc { font-size: 0.875rem; overflow-wrap: anywhere; }
 .search mark { background: none; color: var(--accent); }
+/* 选中那行的标题整行是强调色，高亮的字光靠颜色就看不出来了：铺一层浅底。左右各多铺一点，用等量的负外边距抵掉，不挤动文字 */
+.search .post-list li.is-sel mark { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 3px; padding: 0 0.12em; margin: 0 -0.12em; }
 /* 选中的一行（方向键或指针）：和列表悬停一样，卡片铺上、底线扫过、标题变强调色、箭头滑入。浮层里只认选中，不另外响应悬停，免得两行同时亮 */
 .search .post-list li.is-sel::before { opacity: 1; transform: none; }
 .search .post-list li.is-sel::after { transform: scaleX(1); }

@@ -1801,6 +1801,15 @@
       // 列表标题末尾的 → 平时透明，悬停时才出现：点下去那一刻它正露着，替身要从同样的样子出发，落地途中再淡出（见 recolor）
       var sa = el.querySelector('.post-arrow'), ca = c.querySelector('.post-arrow');
       if (sa && ca) { var as = getComputedStyle(sa); ca.style.transition = 'none'; ca.style.opacity = as.opacity; ca.style.transform = as.transform; }
+      // 搜索结果里的高亮 <mark>：它的样子来自 .search 下的规则，替身放在 .morph-layer 里就不归那条规则管了，会掉回浏览器默认的黄底黑字。
+      // 把此刻的样子写进替身，落地途中再退成新元素的样子（见 recolor）
+      var sm = el.querySelectorAll('mark'), cm = c.querySelectorAll('mark');
+      Array.prototype.forEach.call(cm, function (m, i) {
+        var ms = sm[i] && getComputedStyle(sm[i]);
+        if (!ms) return;
+        ['color', 'backgroundColor', 'borderRadius', 'paddingLeft', 'paddingRight', 'marginLeft', 'marginRight'].forEach(function (k) { m.style[k] = ms[k]; });
+        m.style.transition = 'none';
+      });
       ghostLayer().appendChild(c);
       return c;
     }
@@ -1851,6 +1860,11 @@
     function recolor(g, b, opts, anims) {
       var c1 = restColor(b), c0 = g.c || getComputedStyle(g.el).color;
       if (c0 !== c1) anims.push(g.el.animate([{ color: c0 }, { color: c1 }], opts));
+      // 高亮的字（见 ghost）跟着整段一起退成落点的颜色，底色淡掉：落地的元素没有高亮
+      g.el.querySelectorAll('mark').forEach(function (m) {
+        var ms = getComputedStyle(m), bg = ms.backgroundColor, clear = 'rgba(0, 0, 0, 0)';
+        if (ms.color !== c1 || bg !== clear) anims.push(m.animate([{ color: ms.color, backgroundColor: bg }, { color: c1, backgroundColor: clear }], opts));
+      });
       var ca = g.el.querySelector('.post-arrow');
       if (ca) {
         var a0 = g.ao != null ? g.ao : num(getComputedStyle(ca).opacity, 0);
