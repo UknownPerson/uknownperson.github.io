@@ -285,7 +285,7 @@
 <link rel="apple-touch-icon" href="{{ '/assets/icon-ink-180.png' | relative_url }}" sizes="180x180">
 {%- comment -%} Chrome：等 <main> 解析完再画首帧，pagereveal 里才找得到要衔接的元素 {%- endcomment %}
 <link rel="expect" href="#main" blocking="render">
-<link rel="preload" href="{{ '/assets/fonts/inter-tight-ukn-850.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ '/assets/fonts/inter-tight-850-latin.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}?v={{ v }}">
 {%- comment -%} 含公式的文章（front matter: math: true）才加载 KaTeX；同步加载，保证首帧前公式已排好版 {%- endcomment %}
 {%- if page.math %}

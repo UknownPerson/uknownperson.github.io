@@ -1,11 +1,12 @@
 /* ========== 字体与设计变量 ========== */
 @font-face {
   font-family: "Inter Tight";
-  src: url("../fonts/inter-tight-ukn-850.woff2") format("woff2");
+  src: url("../fonts/inter-tight-850-latin.woff2") format("woff2");
   font-style: normal;
   font-weight: 850;
   font-display: swap;
-  unicode-range: U+006B, U+006E, U+0075; /* 只含 u、k、n 三个字母，用于字标 */
+  /* 字标和页脚署名用：850 字重，含全部基本拉丁字母、数字、标点和弯引号 ‘ ’ “ ”，改成别的英文也不会混进回退字体 */
+  unicode-range: U+0020-007E, U+2018-2019, U+201C-201D;
 }
 
 :root,
