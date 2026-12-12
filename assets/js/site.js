@@ -1400,6 +1400,26 @@
         if (t - t0 < 2000) requestAnimationFrame(poll); else window.__dbg('发虚 最多同时' + peak + '个 3个以上持续' + Math.round(many) + 'ms');
       })();
     }
+    // ?debug 面板：浮现元素（日期、分钟、标题、摘要）每 150ms 的动画状态和计算样式，共 3 秒
+    function dbgReveal(list) {
+      var rows = list.filter(function (el) { if (!(el.matches && el.matches('li'))) return false; var r = el.getBoundingClientRect(); return r.bottom > innerHeight - 220 && r.top < innerHeight; }).slice(0, 2);
+      if (!rows.length) return;
+      var n = 0;
+      (function tick() {
+        rows.forEach(function (li) {
+          var idx = Array.prototype.indexOf.call(li.parentNode.children, li);
+          var parts = [['time', 'date'], ['.read-min', 'min'], ['.post-title', 'title'], ['.post-desc', 'desc']].map(function (pair) {
+            var sel = pair[0];
+            var e = li.querySelector(sel); if (!e) return '-';
+            var c = getComputedStyle(e);
+            return pair[1] + ' ' + (+c.opacity).toFixed(2) + ' ' + (c.filter === 'none' ? 'nf' : 'F');
+          });
+          var c = getComputedStyle(li), a = li.__rv, bt = Math.round(li.getBoundingClientRect().bottom);
+          window.__dbg('rv' + idx + ' b' + bt + ' li ' + (+c.opacity).toFixed(2) + ' ' + (c.transform === 'none' ? 'T0' : 'T') + ' ' + (c.filter === 'none' ? 'nf' : 'F') + ' ' + (a ? (a.playState ? a.playState + '@' + Math.round(a.currentTime) : 'MANUAL') : 'noanim') + (li.classList.contains('done') ? ' done' : '') + ' | ' + parts.join(' / '));
+        });
+        if (++n < 12) setTimeout(tick, 150);
+      })();
+    }
     function flush() {
       var vt = window.__vt, list = batch.filter(function (el) { return !el.classList.contains('in'); }); // 已被切换动画直接标为已显示的（共享的标题、摘要、日期）不再浮现
       batch = [];
