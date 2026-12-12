@@ -2733,6 +2733,10 @@
   run('search', function () {
     var btn = document.getElementById('search-toggle');
     if (!btn) return;
+    // 苹果设备（Mac、iPhone、接了键盘的 iPad，iPad 的桌面模式也报 MacIntel）：提示写 ⌘ K、回车键写 ↩，和系统菜单里的写法一致；其他系统写 Ctrl K、↵
+    var uad = navigator.userAgentData, apple = /mac|iphone|ipad|ipod|ios/i.test((uad && uad.platform) || navigator.platform || navigator.userAgent || '');
+    btn.title = '搜索（/ 或 ' + (apple ? '⌘ K' : 'Ctrl K') + '）';
+    btn.setAttribute('aria-keyshortcuts', apple ? '/ Meta+K Control+K' : '/ Control+K Meta+K');
     var ui = null, posts = null, loading = null, failed = false;
     var isOpen = false, sel = -1, results = [], lastFocus = null, closeTimer = 0, swapEl = null, query = '';
     var outside = function () { return document.querySelectorAll('.skip-link, .site-header, main, .site-footer, .theme-dock'); };
@@ -2823,7 +2827,7 @@
             '<button class="search-close" type="button" aria-label="关闭搜索"><span class="on-key">Esc</span><span class="on-touch">取消</span></button>' +
           '</div>' +
           '<div class="search-body"></div>' +
-          '<div class="search-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd>选择</span><span><kbd>↵</kbd>打开</span><span><kbd>Esc</kbd>关闭</span></div>' +
+          '<div class="search-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd>选择</span><span><kbd>' + (apple ? '↩' : '↵') + '</kbd>打开</span><span><kbd>Esc</kbd>关闭</span></div>' +
           '<p class="sr-only" role="status" aria-live="polite"></p>' +
         '</div>';
       document.body.appendChild(el);
@@ -3012,7 +3016,10 @@
       if (e.defaultPrevented || e.isComposing) return;
       var k = e.key && e.key.toLowerCase();
       if (k === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
-        e.preventDefault();
+        // Mac 上 Control+K 在输入框里是系统的“删到行尾”：打字时把它留给系统，不拿来开关浮层（⌘ K 照常）
+        var tt = e.target, typing = tt && (tt.tagName === 'INPUT' || tt.tagName === 'TEXTAREA' || tt.isContentEditable);
+        if (apple && e.ctrlKey && !e.metaKey && typing) return;
+        e.preventDefault(); // 浏览器自己的 Ctrl/⌘ K（有的浏览器拿来在地址栏里搜索）不再触发
         if (isOpen) close(true); else open();
         return;
       }
