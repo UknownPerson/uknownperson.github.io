@@ -1528,6 +1528,7 @@
         if (window.__cjk) window.__cjk(v);
         if (window.__prose) v.querySelectorAll('.prose').forEach(window.__prose);
         if (window.__revealWatch) window.__revealWatch(v);
+        adoptBar(v);
         container.appendChild(v);
         views.push(v);
         setTimeout(function () { void v.offsetHeight; }, 0); // 第一次排版（整篇文章）放在这里做，不留到切换开始那一下
@@ -1535,15 +1536,27 @@
       });
     }
 
-    // 阅读进度条：本页打开的文章用这里的（页面直接打开的文章由 progress 模块负责）
-    var barQueued = false;
+    // 阅读进度条：本页打开的文章用这里的（页面直接打开的文章由 progress 模块负责）。
+    // 整页只留一根，挂在 body 上，不放在视图里：视图切换时带着 transform，fixed 的进度条会改成相对视图定位；
+    // Safari 里切换途中滚动过、视图的 transform 撤掉以后，它还停在按旧位置算的地方（进度条错位）。放在视图外面就没有这层关系
+    var pbar = null, barQueued = false;
+    function adoptBar(v) {
+      Array.prototype.forEach.call(v.querySelectorAll('.read-progress'), function (b) {
+        if (pbar) { b.parentNode.removeChild(b); return; }
+        pbar = b; document.body.appendChild(b);
+      });
+    }
+    views.forEach(adoptBar);
     function bar() {
       barQueued = false;
-      var b = current && current.querySelector('.read-progress');
-      if (!b) return;
+      if (!pbar) return;
+      var show = !fx && !!current && current.getAttribute('data-view') === 'article'; // 切换途中和不在文章上时藏起来，落定后按此刻的滚动位置重画
+      if (pbar.hidden === show) pbar.hidden = !show;
+      if (!show) return;
       var max = root.scrollHeight - innerHeight;
-      b.style.transform = 'scaleX(' + (max > 0 ? Math.min(Math.max(scrollY / max, 0), 1) : 0).toFixed(3) + ')';
+      pbar.style.transform = 'scaleX(' + (max > 0 ? Math.min(Math.max(scrollY / max, 0), 1) : 0).toFixed(3) + ')';
     }
+    bar();
     addEventListener('scroll', function () { if (!barQueued) { barQueued = true; requestAnimationFrame(bar); } }, { passive: true });
 
     // 标题、导航高亮、body 上的 home 类（顶栏小字标的显隐靠它）跟着“要去的”视图走，倒回时立刻改回来
@@ -1763,7 +1776,15 @@
     // 首页 → 文章页（往前走）：视口上沿、下沿外各一屏内也算“近”，两页同一篇文章只要有一头在视口里、另一头在附近，就从/向真实位置飞。
     // 文章页 → 首页（往回走）：起点必须在文章页画面里（目标在首页附近即可，飞到画面外的位置）；文章页画面外的，首页里原位淡入
     function near(r) { return r.width > 0 && r.bottom > headerBottom() + 2 - innerHeight && r.top < (window.__fold ? __fold() : innerHeight) + innerHeight; }
-    function ghost(el, r) {
+    // 元素此刻被祖先的 transform 缩放了多少。点开文章的那一下，整行正按着（.post-row:active 缩到 0.985，松开后 220ms 才回到 1），
+    // 量到的框是缩小后的，字号却还是原来的。替身要按没缩放时的宽度排版，再用同样的缩放摆上去，否则同样的字放进窄了一截的框里，换行就变了
+    function visScale(el) {
+      var k = 1;
+      for (var n = el; n && n.nodeType === 1; n = n.parentElement) { var t = getComputedStyle(n).transform; if (t && t !== 'none') k *= new DOMMatrix(t).a || 1; }
+      return k;
+    }
+    // r 是屏幕上的框，k 是此刻的缩放（见 visScale）：替身按 r.width / k 排版，和真元素没缩放时一样宽
+    function ghost(el, r, k) {
       var c = el.cloneNode(true), cs = getComputedStyle(el);
       c.removeAttribute('id');
       c.removeAttribute('data-reveal');
@@ -1772,7 +1793,7 @@
         // 换行方式也要一样：文章大标题、摘要用 text-wrap: balance，替身不带它会按满宽换行（“……开源协 / 议”），落地后又突然变成均衡的两行
         'textWrap', 'textWrapMode', 'textWrapStyle', 'wordBreak', 'overflowWrap', 'lineBreak', 'hyphens', 'textIndent', 'fontFeatureSettings', 'fontKerning', 'textRendering', 'wordSpacing'].forEach(function (k) { if (cs[k]) c.style[k] = cs[k]; });
       c.style.boxSizing = 'border-box'; ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].forEach(function (k) { c.style[k] = cs[k]; });
-      c.style.width = r.width + 'px';
+      c.style.width = r.width / (k || 1) + 'px';
       // 列表标题末尾的 → 平时透明，悬停时才出现：点下去那一刻它正露着，替身要从同样的样子出发，落地途中再淡出（见 recolor）
       var sa = el.querySelector('.post-arrow'), ca = c.querySelector('.post-arrow');
       if (sa && ca) { var as = getComputedStyle(sa); ca.style.transition = 'none'; ca.style.opacity = as.opacity; ca.style.transform = as.transform; }
@@ -1879,8 +1900,8 @@
     // 日期替身：照长的那份（2026.12.09）复制一个，左边沿对齐两头的日期。整串字在框里横移：
     // 短的那头整串左移一个“2026.”的宽度，年份被框的左边沿裁掉并淡出，只露出 12.09，正好盖住列表里的日期；
     // 长的那头不移、全部露出，就是文章页的日期。两头的样子和真元素逐像素一致，落地不跳；中途没有两段字叠在一起
-    function dateGhost(longEl, r, part) {
-      var g = ghost(longEl, r);
+    function dateGhost(longEl, r, part, k) {
+      var g = ghost(longEl, r, k);
       g.textContent = '';
       g.style.whiteSpace = 'nowrap';
       g.style.clipPath = 'inset(-.5em -.5em -.5em 0)'; // 只裁左边
@@ -1921,9 +1942,17 @@
               { offset: .3, transform: tf(g.x, g.y + rise * m, g.k), opacity: 0 },
               { offset: 1, transform: tf(g.x, g.y + rise * m, g.k), opacity: 0 }
             ], opts));
+            // 日期替身里年份的收展（整串横移、年份淡入淡出）是单独的动画，上一次的动画撤掉后它会弹回完整的“2026.12.09”。
+            // 停在此刻的样子，跟着替身一起淡出
+            if (g.date) {
+              var rx = 'translateX(' + g.rowX.toFixed(2) + 'px)';
+              anims.push(g.date.row.animate([{ transform: rx }, { transform: rx }], opts), g.date.pre.animate([{ opacity: g.preOp }, { opacity: g.preOp }], opts));
+            }
             ghosts.push(g);
             hidden.push(g.src); // 真元素等替身淡出后随旧视图一起收起，不重复出现
           });
+          // 替身代表的是它在旧视图里的那个真元素（比如关文章途中，正往列表里那一行飞）：真元素继续藏着，只让替身淡出，不叠出两份
+          if (olds.length && s.at) hidden.push(s.at);
           return;
         }
         plan.push(key);
@@ -1936,13 +1965,14 @@
         var fb = num(getComputedStyle(b).fontSize, 16);
         // 起点：替身里最显眼的那个，或者旧视图的真元素
         var lead = olds.slice().sort(function (p, q) { return q.op - p.op; })[0];
-        var ra = lead ? { left: lead.x, top: lead.y } : s.rect, fa = lead ? lead.f * lead.k : num(getComputedStyle(s.el).fontSize, 16);
+        var sk = s.k || 1; // 起点真元素此刻的缩放（按着的那一行）
+        var ra = lead ? { left: lead.x, top: lead.y } : s.rect, fa = lead ? lead.f * lead.k : num(getComputedStyle(s.el).fontSize, 16) * sk;
         if (/rule$/.test(key)) {
           // 分隔线：列表里每行下面的线 ⇄ 文章页头部下面的线。两头都是一条 1px 的线，只有位置和宽度不同：
           // 一个替身用 translate + scaleX（只动 transform 和 opacity）从旧位置和宽度移到新的，落地就是真元素
           var tr = function (x, y, sx) { return 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + sx.toFixed(5) + ',1)'; };
           var rl = olds.slice();
-          if (!rl.length) { rl.push({ el: ghost(s.el, s.rect), src: s.el, x: s.rect.left, y: s.rect.top, k: 1, op: s.op, f: 16 }); hidden.push(s.el); }
+          if (!rl.length) { rl.push({ el: ghost(s.el, s.rect, sk), src: s.el, x: s.rect.left, y: s.rect.top, k: sk, op: s.op, f: 16 }); hidden.push(s.el); }
           var clear = function (e) { return getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)'; }, endOp = clear(b) ? 0 : 1; // 最后一条的线是透明的（页脚线收尾）：替身从无到有 / 从有到无
           if (!olds.length && clear(s.el)) rl[0].op = 0;
           var rlead = rl.slice().sort(function (p, q) { return q.op - p.op; })[0];
@@ -1972,18 +2002,18 @@
           var coreOf = function (el) { var c = el.querySelector('.rm-core'); return c ? c.getBoundingClientRect().left - el.getBoundingClientRect().left : 0; };
           var cb = coreOf(b), mlist = olds.slice(), mLanded = false;
           if (!olds.length) {
-            mlist.push({ el: noDot(ghost(s.el, s.rect)), src: s.el, x: s.rect.left, y: s.rect.top, k: 1, op: s.op, f: fa });
+            mlist.push({ el: noDot(ghost(s.el, s.rect, sk)), src: s.el, x: s.rect.left, y: s.rect.top, k: sk, op: s.op, f: fa / sk });
             hidden.push(s.el);
           }
           var mlead = mlist.slice().sort(function (p, q) { return q.op - p.op; })[0], clead = coreOf(mlead.el);
           mlist.forEach(function (g) {
             var cg = coreOf(g.el), mine = words(g.el) === wb;
             anims.push(g.el.animate(mine ? [
-              { offset: 0, transform: tf(g.x, g.y, 1), opacity: g.op },
+              { offset: 0, transform: tf(g.x, g.y, g.k || 1), opacity: g.op },
               { offset: .3 * (1 - g.op), opacity: g.op },
               { offset: 1, transform: tf(rb.left, rb.top, 1), opacity: 1 }
             ] : [
-              { offset: 0, transform: tf(g.x, g.y, 1), opacity: g.op },
+              { offset: 0, transform: tf(g.x, g.y, g.k || 1), opacity: g.op },
               { offset: .55, opacity: 0 },
               { offset: 1, transform: tf(rb.left + cb - cg, rb.top, 1), opacity: 0 }
             ], opts));
@@ -2010,7 +2040,7 @@
           var longEl = dg ? dg.src : wa.length > wb.length ? ref : b;
           var d = dg;
           if (!d) {
-            var made = dateGhost(longEl, longEl === b ? rb : s.rect || longEl.getBoundingClientRect(), part);
+            var made = dateGhost(longEl, longEl === b ? rb : s.rect || longEl.getBoundingClientRect(), part, longEl === b ? 1 : sk);
             var srcLong = longEl === ref, fl = num(getComputedStyle(longEl).fontSize, 16);
             d = { el: made.el, src: longEl, date: made, x: ra.left, y: ra.top, k: fa / fl, op: lead ? lead.op : s.op,
               f: fl, rowX: srcLong ? 0 : -preW(made.pre), preOp: srcLong ? 1 : 0 };
@@ -2040,8 +2070,8 @@
         }
         var list = olds.slice();
         if (!olds.length) {
-          var ga = ghost(s.el, s.rect);
-          list.push({ el: ga, src: s.el, x: s.rect.left, y: s.rect.top, k: 1, op: s.op, f: fa });
+          var ga = ghost(s.el, s.rect, sk);
+          list.push({ el: ga, src: s.el, x: s.rect.left, y: s.rect.top, k: sk, op: s.op, f: fa / sk });
           hidden.push(s.el);
         }
         var landed = false;
@@ -2112,6 +2142,8 @@
         probe.cancel();
       }
       var dv0 = V[0], easing = sp.css || 'linear';
+      var canAdd = typeof KeyframeEffect !== 'undefined' && 'composite' in KeyframeEffect.prototype, comp = [];
+      flyer.comp = comp; flyer.natural = homeDst ? 1 : 0; // 真字标自己跟着滚动的比例
       real.forEach(function (r) {
         if (!r || !r.animate) return;
         var rc = r.getBoundingClientRect(), Ox = rc.left, Oy = rc.top - dv0; // 变换原点：元素自己的左上角在没有视图位移时的位置
@@ -2127,6 +2159,13 @@
         // 原点设成左上角；飞行中真字标被 .brand-flying 藏着，这里让它算作可见（淡入之前 opacity 为 0，看不见）。落定或途中改主意时撤掉
         r.classList.add('hand-in');
         out.push(r.animate(kf, { duration: T, easing: easing, fill: 'both' }));
+        // 途中滚动时的补偿（叠加在上面那条之上，平时是 0）：替身按 follow() 的比例跟着滚动挪，真字标却按自己的位置挪
+        // （首页大字在页面里，滚多少挪多少；顶栏小字标固定，不挪）。两者不一致，交接时真字和替身错开、圆点替身离开字母，落定还会跳。
+        // follow() 逐帧把差值写进这条，让真字标和替身挪得一样
+        if (canAdd) {
+          var ca = r.animate([{ translate: '0px 0px' }, { translate: '0px 0px' }], { duration: T, fill: 'both', composite: 'add' });
+          out.push(ca); comp.push(ca);
+        }
         out.push(r.animate([{ opacity: 0 }, { opacity: 1 }],
           { delay: T * HAND.inA, duration: T * (HAND.inB - HAND.inA), easing: 'linear', fill: 'both' }));
       });
@@ -2139,7 +2178,8 @@
 
     function start(to, sTo) {
       if (window.__theme) window.__theme.finish(); // 墨滴进行中：先让它直接落定，再切换页面
-      root.classList.add('views-moving'); // 切换中：藏起阅读进度条（见 article.css），粒子画布不重建（见 inFlight）
+      root.classList.add('views-moving'); // 切换中：粒子画布不重建（见 inFlight）
+      if (pbar) pbar.hidden = true; // 阅读进度条途中藏起来，落定时 bar() 再按此刻的滚动位置画出来
       var old = fx;
       var from = old ? old.to : current; // 从哪儿出发：静止时是当前视图，途中是上一次要去的地方（和等它播完再点一样）
       var forward = depth(to) > depth(from); // 往深处走（首页 → 文章列表 → 文章）算“前进”：旧内容往上走、新内容从下面上来
@@ -2176,9 +2216,9 @@
       // 没有替身的 key：从上一次要去的视图（静止时就是当前视图）里的真元素出发，和播完再点时飞的是同一批元素。
       // 途中刚出发时那个视图还几乎透明，替身就从透明淡入；更早那个视图里露着的元素跟着它的视图淡出
       shared(from).forEach(function (it) {
-        if (srcs[it.key]) return;
+        if (srcs[it.key]) { srcs[it.key].at = it.el; return; } // 途中：替身正代表着它（飞向它或从它飞走），这次不飞时它要继续藏着，见 morphs
         var r = it.el.getBoundingClientRect();
-        if (forward ? near(r) : onScreen(r)) { srcs[it.key] = { el: it.el, rect: r, op: fromOp, ghosts: [] }; if (r.top < headerBottom()) fromAbove = true; }
+        if (forward ? near(r) : onScreen(r)) { srcs[it.key] = { el: it.el, rect: r, op: fromOp, k: visScale(it.el), ghosts: [] }; if (r.top < headerBottom()) fromAbove = true; }
       });
 
       lap('量');
@@ -2500,6 +2540,14 @@
         state.gOff = g;
       }
       if (state.flyer && Math.abs(f - state.fOff) > .05) { state.flyer.el.style.translate = f ? '0 ' + f.toFixed(1) + 'px' : ''; state.fOff = f; }
+      if (state.flyer && state.flyer.comp) {
+        var c = f - g * state.flyer.natural; // 真字标还差多少才和替身挪得一样
+        if (Math.abs(c - (state.cOff || 0)) > .05) {
+          var tc = '0px ' + c.toFixed(1) + 'px';
+          state.flyer.comp.forEach(function (a) { a.effect.setKeyframes([{ translate: tc }, { translate: tc }]); });
+          state.cOff = c;
+        }
+      }
       state.fW = w;
       if (g && state.flyer && !following) { following = true; requestAnimationFrame(follow); } // 字标的比例随进度变，滚过之后逐帧跟到落定
     }
@@ -2594,6 +2642,15 @@
       if (have && (have.parentNode || fx)) return; // 切换途中不动排版
       load(a.pathname).catch(function () {});
     }, { passive: true, capture: true });
+    // 含公式的文章（链接上标了 data-math）：第一次打开要先取 KaTeX 的脚本、样式和字体（字体最多等 1.5 秒）才能排版，点下去会停一会儿。
+    // 指针移上去、获得焦点时就先取；页面上有这样的链接时，空闲时也先取好（省流量模式除外）
+    function warmMath(a) { if (a && a.hasAttribute('data-math') && !(window.katex && window.__math)) loadMath().catch(function () {}); }
+    ['pointerover', 'focusin', 'pointerdown'].forEach(function (t) {
+      document.addEventListener(t, function (e) { warmMath(e.target.closest && e.target.closest('a[data-math]')); }, { passive: true, capture: true });
+    });
+    if (!(navigator.connection && navigator.connection.saveData)) {
+      (window.requestIdleCallback || function (fn) { return setTimeout(fn, 1500); })(function () { warmMath(document.querySelector('a[data-math]')); }, { timeout: 4000 });
+    }
 
     addEventListener('popstate', function (e) {
       var path = location.pathname;

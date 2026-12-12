@@ -7,7 +7,7 @@
   <ul class="post-list{% if include.short %} is-short{% endif %}">
     {% for post in include.posts %}
       <li>
-        <a class="post-row" href="{{ post.url | relative_url }}">
+        <a class="post-row" href="{{ post.url | relative_url }}"{% if post.math %} data-math{% endif %}>
           <span class="post-meta" data-reveal><time data-shared="date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: date_format }}</time><span class="read-min" data-shared="min"><span class="rm-dot" data-shared="dot" aria-hidden="true">·</span> <span class="rm-core">{% include read-min.html text=post.content %} 分钟</span></span></span>
           <span class="post-main">
             <span class="post-title" data-shared="title" data-reveal>{{ post.title | escape }}<span class="post-arrow" aria-hidden="true">→</span></span>

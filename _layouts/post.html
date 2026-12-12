@@ -27,12 +27,12 @@ layout: default
   {% if page.previous or page.next %}
   <nav class="article-pager" aria-label="相邻文章">
     {% if page.previous %}
-      <a class="pager-prev" href="{{ page.previous.url | relative_url }}">
+      <a class="pager-prev" href="{{ page.previous.url | relative_url }}"{% if page.previous.math %} data-math{% endif %}>
         <span>← 上一篇</span>{{ page.previous.title | escape }}
       </a>
     {% else %}<span></span>{% endif %}
     {% if page.next %}
-      <a class="pager-next" href="{{ page.next.url | relative_url }}">
+      <a class="pager-next" href="{{ page.next.url | relative_url }}"{% if page.next.math %} data-math{% endif %}>
         <span>下一篇 →</span>{{ page.next.title | escape }}
       </a>
     {% endif %}
