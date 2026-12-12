@@ -235,12 +235,15 @@
     // 明暗切换测量：?debug&themebench=N。加载完 3 秒后点 N 次明暗按钮（每次等落定再停 0.8 秒），最后深、浅两个方向各记一行中位数
     var tb = /[?&]themebench=(\d+)/.exec(location.search);
     if (tb) addEventListener('load', function () {
-      var left = Math.min(+tb[1] || 6, 20), med = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; };
+      // 临时：&fxs=,c,s 依次用每组实验开关各测一轮（window.__fx）
+      var fxs = (/[?&]fxs=([\w,]*)/.exec(location.search) || [0, ''])[1].split(','), per = Math.min(+tb[1] || 6, 20), left = per * fxs.length;
+      var med = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; };
       function next() {
         if (!left--) {
           Object.keys(bench).forEach(function (k) { var a = bench[k]; push('tbench ' + k + ' ' + a.length + '次 最长帧中位' + med(a.map(function (x) { return x[0]; })).toFixed(1) + 'ms >20ms中位' + med(a.map(function (x) { return x[1]; })) + ' 帧中位' + med(a.map(function (x) { return x[2]; })) + ' 点击后同步中位' + med(a.map(function (x) { return x[3]; })).toFixed(1) + 'ms'); });
           bench = null; return;
         }
+        window.__fx = fxs[Math.floor((per * fxs.length - left - 1) / per)] || '';
         document.getElementById('theme-toggle').click();
         setTimeout(function wait() { if (meter) return setTimeout(wait, 100); setTimeout(next, 800); }, 100);
       }
