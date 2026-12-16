@@ -1262,35 +1262,35 @@
 
       if (FX.fluid) fluidStep(dk, speed);
       // 2. 液体：离原位越远拉力越弱，能拉出长长的墨丝；离开字形的墨略往下坠；靠近后很快收回
-      var n = 0, next = [], damp = Math.pow(.9, dk), dampC = Math.pow(.915, dk);
+      var n = 0, next = [], damp = Math.pow(.9, dk), dampC = Math.pow(.915, dk), dampH = damp, dampT = Math.pow(.88, dk), dampN = Math.pow(.85, dk);
       var FU = fu, FV = fv, fw = FW, fh = FH, ifc = 1 / FC, fk = 1 - Math.pow(.86, dk); // 流体网格取成局部变量，逐粒子插值时少走闭包
       for (i = 0; i < list.length; i++) {
         k = list[i];
         disp(hx[k], hy[k]); // 原位随液面一起晃，入场时还随字母一起升起
         var ox = hx[k] + dsp[0] - x[k], oy = hy[k] + dsp[1] + offs[li[k]] - y[k], od = Math.sqrt(ox * ox + oy * oy);
-        var pull = .021 / (1 + od / 60), dmp = damp, tgx = 0, tgy = 0;
+        var pull = .021 / (1 + od / 60), dmp = damp;
         // 松手 2 秒后还没回去的，拉力逐渐加大，在 3.5 秒的兜底之前自己流回原位，不会最后一下“跳”回去
         if (wait[k] > 240) pull *= 1 + (wait[k] - 240) / 60;
-        // 4：回位编排。松手后先在空中悬停一下（拉力很弱），再按离字的远近依次出发：近的先落、远的后到；
-        // 出发后拉力不再随距离变弱，沿一条弧线飞回（切向的力，每个字母一个方向），最后欠阻尼地冲过一点再停住
-        if (FX.choreo && wait[k] > 18) {
-          var dl = 16 + Math.min(1, od / fontPx) * 26 + seed[k] * 10; // 出发时刻按离字的远近（相对字号）错开，最晚约 0.4 秒
-          if (wait[k] < dl) pull *= .25;
-          else {
-            // 出发后拉力从悬停时的弱拉力平滑升到“远处不衰减、近处不弱于原来”，最后一段和原来一样快地落回去
-            var rr = Math.min(1, (wait[k] - dl) / 28); rr = rr * rr * (3 - 2 * rr);
-            pull = pull * .25 + (Math.max(pull, .011) - pull * .25) * rr;
-            var tg = rr * .0042 * (li[k] === 1 ? -1 : 1) * Math.min(1, od / 24);
-            tgx = -oy * tg; tgy = ox * tg;
-            dmp = dampC;
-          }
+        // 4：回位编排。松手后拉力先减弱，粒子顺着甩出去的势头自然减速到最高点，
+        // 再按离字的远近错开出发：近的先落、远的后到。拉力和阻力都连续变化，不会“停住—再被拽走”。
+        // 横向（绕着原位转的方向）的速度另外多减一些：弱拉力下粒子会像行星一样绕着原位兜圈子，
+        // 这样只留下甩出去时自带的一点弧度，落回的路线像被抛起又落下，而不是绕原位打转
+        var tdmp = 1;
+        if (FX.choreo && wait[k] > 1) {
+          var dl = Math.min(1, od / fontPx) * 28 + seed[k] * 12; // 出发时刻按离字的远近（相对字号）错开，最晚约 0.33 秒
+          var rr = Math.min(1, Math.max(0, (wait[k] - dl) / 30)); rr = rr * rr * (3 - 2 * rr);
+          pull = pull * .45 + (Math.max(pull, .011) - pull * .45) * rr;
+          // 落回原位附近时阻尼加大：只冲过一点点就停稳，不会整颗穿过字形、从另一边再弹回来
+          var nr = 1 - Math.min(1, od / 30);
+          dmp = dampH + (dampC - dampH) * rr + (dampN - dampC) * rr * nr;
+          if (od > .5) tdmp = dampT / dmp; // 横向总阻尼 = dampT
         }
         // 离开原位的粒子一直在缓慢翻涌（随位置和时间变化的细小流动），不会停在某处一动不动；
         // 快回到原位时这股流动逐渐消失，保证能干净地落回去
         var live = Math.min(1, od / 20) * (.03 + seed[k] * .04) * Math.max(0, Math.min(1, 2 - wait[k] / 90)); // 被搅动时一直翻涌，松开后 0.75 秒内平息
         if (live) flow(x[k], y[k], t); else fl[0] = fl[1] = 0;
-        if (fE && od > 2) { // 6：离开原位的粒子跟着流体走（松手后约 0.15 秒开始放开，半秒内完全交还给回位的拉力）
-          var fb = fk * Math.min(1, od / 14) * Math.max(0, Math.min(1, 1.3 - wait[k] / 50));
+        if (fE && od > 2) { // 6：离开原位的粒子跟着流体走（松手后 0.25 秒内逐渐放开，交还给回位的拉力；放得慢了，粒子停在半空时会被残余的流动又带远一截）
+          var fb = fk * Math.min(1, od / 14) * Math.max(0, Math.min(1, 1 - wait[k] / 30));
           if (fb > 0) {
             var gx = Math.min(Math.max(x[k] * ifc + 1, 0), fw - 1.001), gy = Math.min(Math.max(y[k] * ifc + 1, 0), fh - 1.001);
             var gi = gx | 0, gj = gy | 0, tx = gx - gi, ty = gy - gj, gc = gj * fw + gi;
@@ -1300,8 +1300,12 @@
             vx[k] += (su - vx[k]) * fb; vy[k] += (sv - vy[k]) * fb;
           }
         }
-        vx[k] = (vx[k] + (ox * pull + tgx + fl[0] * live) * dk) * dmp;
-        vy[k] = (vy[k] + (oy * pull + tgy + fl[1] * live + Math.min(od / 40, 1) * .06) * dk) * dmp;
+        vx[k] = (vx[k] + (ox * pull + fl[0] * live) * dk) * dmp;
+        vy[k] = (vy[k] + (oy * pull + fl[1] * live + Math.min(od / 40, 1) * .06) * dk) * dmp;
+        if (tdmp !== 1) { // 只衰减垂直于回家方向的那部分速度
+          var ux = ox / od, uy = oy / od, vt = (vx[k] * -uy + vy[k] * ux) * (1 - tdmp);
+          vx[k] += uy * vt; vy[k] -= ux * vt;
+        }
         x[k] += vx[k] * dk; y[k] += vy[k] * dk;
         wait[k] += dk;
         if (stir[k]) stir[k]--;
