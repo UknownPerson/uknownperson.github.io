@@ -542,7 +542,9 @@
     var letters = word.querySelectorAll('.hero-letter');
     if (!letters.length) return;
 
-    var PAD = 120; // 画布比字框大出的范围，飘散的粒子不会被裁掉
+    // 画布比字框大出的范围（CSS 像素），按字号算：搅动范围、甩出去的距离都跟字号走，固定的 120 在桌面大字上不够。
+    // 手指按着墨一直拖到画布外时仍会到边上，所以边上一圈（EF）粒子、柔光、拖尾都淡出，边界还带一点起伏，看不到直边
+    var PAD = 120, EF = 36;
     var cv = document.createElement('canvas');
     cv.className = 'hero-liquid';
     cv.setAttribute('aria-hidden', 'true');
@@ -592,6 +594,9 @@
     // 动起来的圆点沿速度方向拉长成椭圆（st 倍），同一滴墨被拉长、摊薄，快划时是一道道顺着流向的细丝，而不是一片均匀的噪点。
     // 圆点的抗锯齿只留 1 个物理像素，手机上的小圆点不会糊成中间深、外圈浅的“空心圈”。
     // 属性位置写死（layout），粒子和缺口两套顶点数组不依赖各自程序的查询结果
+    // 画布边缘：粒子、柔光、拖尾在离画布边 VP.z 个物理像素内淡出，万一有粒子贴到边上也不会出现一条笔直的硬边（VP.xy 是当前画到的那张图的尺寸）
+    // 离画布边越近越淡；淡出带的宽度沿着边起伏（按淡出宽度取的尺度，主画布和半分辨率的拖尾一致），不是一条笔直的线
+    var EDGE = 'float fadeEdge(vec2 f){ vec2 d = min(f, VP.xy - f), g = f / VP.z; float w = VP.z * (.72 + .28 * sin(g.x * 1.1 + g.y * .7) * sin(g.y * 1.3 - g.x * .45)); return smoothstep(0., w, min(d.x, d.y)); }';
     var dotProg = program(
       '#version 300 es\nlayout(location=0) in vec2 pos; layout(location=1) in vec2 sa; layout(location=2) in float round; layout(location=3) in vec2 vel;' +
       'uniform vec2 S; uniform float D, MS; out float alpha; out float px; out float rd; out vec2 dir; out float st;' +
@@ -599,13 +604,13 @@
       ' float sp = length(vel); st = 1. + round * min(1.6, sp * .16); dir = sp > 1e-4 ? vel / sp : vec2(1., 0.);' +
       ' float g = MS > 0. ? smoothstep(MS, MS * 2.5, sp) : 1.;' +
       ' px = sa.x * D; gl_PointSize = g > 0. ? px * st : 0.; alpha = sa.y * g; rd = round; }',
-      '#version 300 es\nprecision highp float; in float alpha; in float px; in float rd; in vec2 dir; in float st; uniform vec3 C; out vec4 o;' +
+      '#version 300 es\nprecision highp float; in float alpha; in float px; in float rd; in vec2 dir; in float st; uniform vec3 C; uniform vec3 VP; out vec4 o;' + EDGE +
       'void main(){ vec2 q = (gl_PointCoord - .5) * 2. * st;' +
       ' vec2 e = vec2(dot(q, dir) / st, dot(q, vec2(-dir.y, dir.x)));' +
       ' float r = mix(max(abs(q.x), abs(q.y)), length(e), rd);' +
       ' float aa = rd * min(.5, 1.6 / px);' +
       ' float edge = aa > 0. ? 1. - smoothstep(1. - aa, 1., r) : 1.;' +
-      ' float a = alpha * edge / mix(1., st, .3); o = vec4(C * a, a); }');
+      ' float a = alpha * edge / mix(1., st, .3) * fadeEdge(gl_FragCoord.xy); o = vec4(C * a, a); }');
     // 缺口：每颗粒子一团高斯形的墨量，画在半分辨率的缺口图上（叠加），由字形着色器取等值线。
     // 峰值 HP 按格距算好：一整片粒子都离开时，等值线正好落在最外一圈格子的外沿（挖掉的面积和离开的粒子一样多）；
     // 单独一颗粒子的峰值不到 0.5，不会挖出孤立的小洞
@@ -620,15 +625,16 @@
       'uniform vec2 S; uniform float D; out float alpha;' +
       'void main(){ gl_Position = vec4(pos / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y;' +
       ' float sp = length(vel), g = smoothstep(1.2, 7., sp) * round; gl_PointSize = g > .01 ? sa.x * D * (4. + g * 3.) : 0.; alpha = sa.y * g; }',
-      '#version 300 es\nprecision highp float; in float alpha; uniform vec3 C; uniform float K; out vec4 o;' +
-      'void main(){ vec2 q = (gl_PointCoord - .5) * 2.; float a = alpha * K * exp(-dot(q, q) * 4.5); o = vec4(C * a, a); }');
+      '#version 300 es\nprecision highp float; in float alpha; uniform vec3 C; uniform float K; uniform vec3 VP; out vec4 o;' + EDGE +
+      'void main(){ vec2 q = (gl_PointCoord - .5) * 2.; float a = alpha * K * exp(-dot(q, q) * 4.5) * fadeEdge(gl_FragCoord.xy); o = vec4(C * a, a); }');
     // 3：拖尾。粒子按速度画进一张半分辨率的“残影”图，每帧整体衰减，再盖到字上
     var fadeProg = program(
       '#version 300 es\nlayout(location=0) in vec2 p; out vec2 uv; void main(){ uv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }',
       '#version 300 es\nprecision highp float; uniform float K; out vec4 o; void main(){ o = vec4(K); }');
     var trailProg = program(
       '#version 300 es\nlayout(location=0) in vec2 p; out vec2 uv; void main(){ uv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }',
-      '#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D T; uniform vec3 C; uniform float A; out vec4 o; void main(){ float a = texture(T, uv).a * A; o = vec4(C * a, a); }');
+      '#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D T; uniform vec3 C; uniform float A; uniform vec3 VP; out vec4 o;' + EDGE +
+      'void main(){ float a = texture(T, uv).a * A * fadeEdge(gl_FragCoord.xy); o = vec4(C * a, a); }');
     if (!maskProg || !dotProg || !holeProg || !glowProg || !fadeProg || !trailProg) return;
     var fsBuf = gl.createBuffer(), fsVao = gl.createVertexArray();
     gl.bindVertexArray(fsVao); gl.bindBuffer(gl.ARRAY_BUFFER, fsBuf);
@@ -714,6 +720,7 @@
       var steps = [function () {
         built = layoutKey();
         if (window.__dbg) window.__dbg('setup key=' + built);
+        PAD = Math.max(120, Math.round((parseFloat(getComputedStyle(letters[0]).fontSize) || 300) * .4)); EF = Math.round(PAD * .3);
         W = Math.ceil(r.width + PAD * 2); H = Math.ceil(r.height + PAD * 2);
         // 画布左上角对齐到整数个物理像素，否则字的边缘会和真实文字错开半个像素
         var sx = Math.round((r.left - PAD) * dpr) / dpr, sy = Math.round((r.top - PAD) * dpr) / dpr;
@@ -1022,11 +1029,12 @@
         if (n) {
           gl.useProgram(dotProg);
           gl.uniform2f(uloc(dotProg, 'S'), W, H); gl.uniform1f(uloc(dotProg, 'D'), dpr / 2); gl.uniform1f(uloc(dotProg, 'MS'), 1.5);
-          gl.uniform3f(uloc(dotProg, 'C'), 1, 1, 1);
+          gl.uniform3f(uloc(dotProg, 'C'), 1, 1, 1); gl.uniform3f(uloc(dotProg, 'VP'), hw, hh, EF * dpr / 2);
           gl.bindVertexArray(dotVao); gl.drawArrays(gl.POINTS, 0, n);
         }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
         gl.useProgram(trailProg); gl.bindVertexArray(fsVao);
+        gl.uniform3f(uloc(trailProg, 'VP'), cv.width, cv.height, EF * dpr);
         gl.uniform1i(uloc(trailProg, 'T'), 5); gl.uniform3f(uloc(trailProg, 'C'), ink[0], ink[1], ink[2]); gl.uniform1f(uloc(trailProg, 'A'), darkInk ? .6 : .45);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
@@ -1034,6 +1042,7 @@
       if (n && FX.glow) {
         gl.useProgram(glowProg);
         gl.uniform2f(uloc(glowProg, 'S'), W, H); gl.uniform1f(uloc(glowProg, 'D'), dpr);
+        gl.uniform3f(uloc(glowProg, 'VP'), cv.width, cv.height, EF * dpr);
         gl.uniform3f(uloc(glowProg, 'C'), ink[0], ink[1], ink[2]); gl.uniform1f(uloc(glowProg, 'K'), darkInk ? .3 : .12);
         gl.bindVertexArray(dotVao); gl.drawArrays(gl.POINTS, 0, n);
       }
@@ -1042,7 +1051,7 @@
         gl.useProgram(dotProg);
         gl.uniform2f(uloc(dotProg, 'S'), W, H);
         gl.uniform1f(uloc(dotProg, 'D'), dpr); gl.uniform1f(uloc(dotProg, 'MS'), 0);
-        gl.uniform3f(uloc(dotProg, 'C'), ink[0], ink[1], ink[2]);
+        gl.uniform3f(uloc(dotProg, 'C'), ink[0], ink[1], ink[2]); gl.uniform3f(uloc(dotProg, 'VP'), cv.width, cv.height, EF * dpr);
         gl.bindVertexArray(dotVao);
         gl.drawArrays(gl.POINTS, 0, n);
       }
@@ -1134,7 +1143,9 @@
       var i, j, c, m = w_ * h_;
       if (ptr.on && speed > .3) {
         var rad = Math.max(1.5, Math.max(18, fontPx * .15) / FC), r2 = rad * rad, gx = ptr.x / FC + 1, gy = ptr.y / FC + 1;
-        var ux = ptr.vx / dk, uy = ptr.vy / dk;
+        // 抹进流场的速度和直接推粒子一样有上限（见 cap）：鼠标甩得再快，流场也只按约每秒 1700 像素的快划来算，
+        // 否则跟着流场走的粒子会被甩出画布、在画布的边上被一刀切掉
+        var fcap = speed > 14 ? 14 / speed : 1, ux = ptr.vx / dk * fcap, uy = ptr.vy / dk * fcap;
         for (j = Math.max(1, (gy - rad * 2) | 0); j < Math.min(h_ - 1, gy + rad * 2); j++) for (i = Math.max(1, (gx - rad * 2) | 0); i < Math.min(w_ - 1, gx + rad * 2); i++) {
           var d2 = (i - gx) * (i - gx) + (j - gy) * (j - gy), w = Math.exp(-d2 / r2) * .55;
           c = j * w_ + i; U[c] += (ux - U[c]) * w; V[c] += (uy - V[c]) * w;
