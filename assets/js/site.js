@@ -557,11 +557,15 @@
     // 每个字母可以单独上下错开（入场时从下往上升起），并且只在自己的槽里显示，和页面上的入场动画一模一样。
     // 缺口不是一格一格的方块：每颗离开的粒子在缺口图上留一团柔和的“墨量”，叠起来再按 0.5 取等值线，
     // 被搅开的地方是圆润、抗锯齿的边（像墨被化开），单独一颗刚离开的粒子不够一团，字上不会出现针眼似的白点。
-    // 等值线的抗锯齿按屏幕上的变化率算（fwidth），各种倍率下都是一个物理像素左右
+    // 等值线的抗锯齿按屏幕上的变化率算（fwidth），各种倍率下都是一个物理像素左右。
+    // 取等值线用的不是缺口图本身，而是“离开的墨 ÷ 这里原有的墨”（Full：所有粒子都离开时的缺口图，建好后画一次）。
+    // 直接用缺口图时，字的外沿只有一侧有粒子，墨量在字边上只有一半左右，正好卡在 0.5 上下，
+    // 一整片被搅开后字的竖边会残留一条笔直的淡线；按比例算，字边和字里面一样，全部离开就是 1，挖得干干净净
     var maskProg = program(
       '#version 300 es\nin vec2 p; in vec2 tex; uniform vec2 S; out vec2 uv; void main(){ uv = tex; gl_Position = vec4(p / S * 2. - 1., 0., 1.); gl_Position.y = -gl_Position.y; }',
-      '#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D M0, M1, M2, Hole; uniform vec4 SL[3]; uniform vec3 OF; uniform vec3 C; out vec4 o;' +
-      'float E(float off){ float h = texture(Hole, vec2(uv.x, 1. - uv.y + off)).a; float w = max(fwidth(h) * .75, .004); return 1. - smoothstep(.5 - w, .5 + w, h); }' +
+      '#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D M0, M1, M2, Hole, Full; uniform vec4 SL[3]; uniform vec3 OF; uniform vec3 C; out vec4 o;' +
+      'float E(float off){ vec2 t = vec2(uv.x, 1. - uv.y + off); float h = min(1., texture(Hole, t).a / max(texture(Full, t).a, .004));' +
+      ' float w = max(fwidth(h) * .75, .004); return 1. - smoothstep(.5 - w, .5 + w, h); }' +
       'float L(sampler2D m, vec4 sl, float off, float e){ if (uv.x < sl.x || uv.x > sl.z || uv.y < sl.y || uv.y > sl.w) return 0.;' +
       ' return texture(m, vec2(uv.x, uv.y - off)).a * e; }' +
       // 三个字母的偏移平时相同（都是 0），缺口只取一次；偏移是 uniform，分支对所有像素一致，fwidth 照常可用
@@ -605,6 +609,7 @@
       return t;
     }
     var texMasks = [texture(0), texture(2), texture(3)], texHole = texture(1, gl.LINEAR), fbo = gl.createFramebuffer();
+    var texFull = texture(4, gl.LINEAR), fboFull = gl.createFramebuffer();
     var slots = new Float32Array(12), offs = [0, 0, 0], li; // 每个字母的槽（纹理坐标）、当前的上下偏移（CSS 像素）、每颗粒子属于哪个字母
     // 字形贴在一张细网格上：网格点可以晃动，字跟着整体起伏
     var meshBuf = gl.createBuffer(), uvBuf = gl.createBuffer(), idxBuf = gl.createBuffer(), quadVao = gl.createVertexArray();
@@ -777,7 +782,22 @@
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, hw, hh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texHole, 0);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        // 原有的墨量（所有粒子都离开时的缺口图），字形不变就不用重画
+        gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, texFull);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, hw, hh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboFull);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texFull, 0);
+        for (var kf = 0; kf < N; kf++) { holeData[kf * HS] = cx[kf]; holeData[kf * HS + 1] = cy[kf]; holeData[kf * HS + 2] = cell * 3; holeData[kf * HS + 3] = 1; }
+        gl.viewport(0, 0, hw, hh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        if (N) {
+          gl.useProgram(holeProg);
+          gl.uniform2f(uloc(holeProg, 'S'), W, H); gl.uniform1f(uloc(holeProg, 'D'), dpr / 2);
+          gl.blendFunc(gl.ONE, gl.ONE);
+          gl.bindVertexArray(holeVao); gl.bindBuffer(gl.ARRAY_BUFFER, holeBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, holeData, 0, N * HS);
+          gl.drawArrays(gl.POINTS, 0, N);
+          gl.bindVertexArray(null); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
         // 网格
         gw = Math.ceil(W / G) + 1; gh = Math.ceil(H / G) + 1;
         var nv = gw * gh;
@@ -928,6 +948,7 @@
       gl.uniform4fv(uloc(maskProg, 'SL'), slots);
       gl.uniform3f(uloc(maskProg, 'OF'), offs[0] / H, offs[1] / H, offs[2] / H);
       gl.uniform1i(uloc(maskProg, 'Hole'), 1);
+      gl.uniform1i(uloc(maskProg, 'Full'), 4);
       gl.uniform3f(uloc(maskProg, 'C'), ink[0], ink[1], ink[2]);
       gl.uniform2f(uloc(maskProg, 'S'), W, H);
       gl.bindVertexArray(quadVao);
@@ -974,7 +995,7 @@
     // 权重是连续的，相邻粒子的平均速度平滑过渡，不会按格子分成一块块整体移动
     var VC = 16, avx, avy, an, VW, VH;
     function viscosity(dk) {
-      var vb = 1 - Math.pow(.75, dk); // 每帧（60Hz）向邻居的平均速度靠拢 25%，高刷屏上按实际间隔折算
+      var vb = 1 - Math.pow(.75, dk); // 每 1/120 秒向邻居的平均速度靠拢 25%，按实际间隔折算
       VW = Math.ceil(W / VC) + 2; VH = Math.ceil(H / VC) + 2;
       if (!avx || avx.length !== VW * VH) { avx = new Float32Array(VW * VH); avy = new Float32Array(VW * VH); an = new Float32Array(VW * VH); }
       avx.fill(0); avy.fill(0); an.fill(0);
@@ -1016,18 +1037,20 @@
       fl[0] = ux * 2.2; fl[1] = uy * 2.2;
     }
 
-    // 计算按真实时间走：60Hz 屏上每帧 dk = 1，120Hz 屏上 0.5，流动、回弹的快慢在各种刷新率下一样
-    // （以前按帧计算，ProMotion 的 iPhone、Mac 上整个效果快一倍，显得急躁）。速度的单位仍是“每 1/60 秒多少像素”
+    // 计算按真实时间走，各种刷新率下快慢一样。基准是 120Hz 屏上的手感：dk 以 1/120 秒为一步，
+    // 120Hz 屏上每帧 dk = 1，60Hz 屏上 2，144Hz 屏上约 0.83。
+    // （最早按帧计算，同一套参数在 iPhone、Mac 的 120Hz 屏上正好是现在的速度，60Hz 屏上只有一半；
+    // 曾按 60Hz 统一过，结果在 120Hz 屏上整体慢了一倍，显得拖沓）。速度的单位是“每 1/120 秒多少像素”
     var intro = false, lastStep = 0;
     function step(now) {
       var p0 = window.__perf ? performance.now() : 0;
       now = now || performance.now();
-      var dk = lastStep ? Math.min(Math.max((now - lastStep) / (1000 / 60), .25), 2) : 1;
+      var dk = lastStep ? Math.min(Math.max((now - lastStep) / (1000 / 120), .25), 4) : 1;
       lastStep = now;
       t += dk / 60;
       if (ptr.on && word.closest('[inert]')) ptr.on = false; // 首页已经切走（藏起来了）：鼠标还停在原处也不再搅，否则会一直逐帧空转
       if (intro) { intro = readOffsets() || entering(); } else if (offs[0] || offs[1] || offs[2]) { offs[0] = offs[1] = offs[2] = 0; }
-      var speed = Math.hypot(ptr.vx, ptr.vy) / dk; // 换算成每 1/60 秒划过的像素，高刷屏上快慢的判断不变
+      var speed = Math.hypot(ptr.vx, ptr.vy) / dk; // 换算成每 1/120 秒划过的像素，各种刷新率下快慢的判断不变
       // 速度不同，影响不同：慢慢划，范围宽、力道柔，墨被整片带着走；快速划过，范围收窄、像刀一样只切开一道细痕
       var fast = Math.min(1, speed / 36);
       var R = Math.max(18, fontPx * .15) * (1 - fast * .5), R2 = R * R, k, i;
@@ -1084,11 +1107,11 @@
         disp(hx[k], hy[k]); // 原位随液面一起晃，入场时还随字母一起升起
         var ox = hx[k] + dsp[0] - x[k], oy = hy[k] + dsp[1] + offs[li[k]] - y[k], od = Math.sqrt(ox * ox + oy * oy);
         var pull = .021 / (1 + od / 60);
-        // 松手 4 秒后还没回去的，拉力逐渐加大，在 7 秒的兜底之前自己流回原位，不会最后一下“跳”回去
+        // 松手 2 秒后还没回去的，拉力逐渐加大，在 3.5 秒的兜底之前自己流回原位，不会最后一下“跳”回去
         if (wait[k] > 240) pull *= 1 + (wait[k] - 240) / 60;
         // 离开原位的粒子一直在缓慢翻涌（随位置和时间变化的细小流动），不会停在某处一动不动；
         // 快回到原位时这股流动逐渐消失，保证能干净地落回去
-        var live = Math.min(1, od / 20) * (.03 + seed[k] * .04) * Math.max(0, Math.min(1, 2 - wait[k] / 90)); // 被搅动时一直翻涌，松开后 1.5 秒内平息
+        var live = Math.min(1, od / 20) * (.03 + seed[k] * .04) * Math.max(0, Math.min(1, 2 - wait[k] / 90)); // 被搅动时一直翻涌，松开后 0.75 秒内平息
         if (live) flow(x[k], y[k], t); else fl[0] = fl[1] = 0;
         vx[k] = (vx[k] + (ox * pull + fl[0] * live) * dk) * damp;
         vy[k] = (vy[k] + (oy * pull + fl[1] * live + Math.min(od / 40, 1) * .06) * dk) * damp;
@@ -1103,7 +1126,7 @@
         // 离开得越远，字上的缺口越实、粒子越清楚。这样交界处是字慢慢“化开”成细粉，而不是一圈粗大的圆点
         var sp = Math.sqrt(vx[k] * vx[k] + vy[k] * vy[k]);
         // 缺口的墨量随离开的距离连续增加：字上的缺口是一条平滑推进的等值线，像墨被慢慢化开
-        // 松手 1 秒后，停在原位附近、只差几个像素的粒子逐渐“化回”字里：缺口的起算距离慢慢放宽，
+        // 松手半秒后，停在原位附近、只差几个像素的粒子逐渐“化回”字里：缺口的起算距离慢慢放宽，
         // 疤痕从细处开始平滑地合拢，不会留下一串小坑等到最后才一起消失
         var g0 = .6 + Math.min(3, Math.max(0, wait[k] - 60) / 50);
         var gone = Math.min(1, Math.max(0, (od - g0) / 3.9)); gone = gone * gone * (3 - 2 * gone);
