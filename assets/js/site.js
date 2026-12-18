@@ -438,6 +438,10 @@
       var base = probe.getBoundingClientRect().top, box = el.getBoundingClientRect();
       el.removeChild(probe);
       var dpr = window.devicePixelRatio || 1, rem = parseFloat(getComputedStyle(root).fontSize);
+      // 元素本身可能正带着变换（字标切页飞行时整体位移 + 缩放，首页顶栏字标上滑出现时的位移）：探针和元素框量到的都是变换后的屏幕位置，
+      // 相减得到的屏幕距离要除以此刻的缩放才是元素自己坐标里的距离，否则飞行途中指针停在字标上，胶囊按放大后的距离往下偏，落定后还留着
+      var ky = el.offsetHeight > 0 && box.height > 0 ? box.height / el.offsetHeight : 1;
+      if (Math.abs(ky - 1) > .002) { base = box.top + (base - box.top) / ky; box = { top: box.top, height: el.offsetHeight }; }
       var mid = Math.round(base * dpr) - (up - down) / 2 * dpr; // 墨迹中心，屏幕像素
       var want = (1.2 * size + 0.6 * rem) * dpr, best = null;
       [Math.floor(want), Math.ceil(want)].forEach(function (h) {
@@ -455,6 +459,7 @@
       run('inkCenter', function () { tune(el); });
     }
     ['pointerover', 'pointerdown', 'focusin'].forEach(function (t) { document.addEventListener(t, on, true); });
+    window.__inkTune = function (el) { if (el) tune(el); }; // 字标落定时重量一次：飞行途中量的是动着的位置
   });
 
   /* ============================== 文章正文 ============================== */
@@ -2975,6 +2980,7 @@
       }
       views.forEach(function (v) { v.classList.remove('is-leaving'); });
       root.classList.remove('brand-flying', 'views-moving');
+      if (state && state.flyer && wordmark && wordmark.matches(':hover') && window.__inkTune) window.__inkTune(wordmark); // 指针停在字标上：按落定后的位置重量胶囊
       views.forEach(function (v) {
         if (v === keep) { v.removeAttribute('inert'); return; }
         v.setAttribute('inert', '');
