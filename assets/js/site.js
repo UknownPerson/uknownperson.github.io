@@ -2586,7 +2586,7 @@
     // 同样的变换动画——起点把它的第一个字母摆到替身第一个字母的起点位置并按字号比缩放，终点是 none，用同一条弹簧曲线播放。
     // 替身每个字母的位置/字号本来就是起点到终点的线性插值，真字标整体的“位移+缩放”线性插值和它逐字重合。
     // 换层放在弹簧走完约 90%–98% 的时候（约 32%–52% 的时间），此时新视图已经基本不透明，又还在明显运动；全程只改 opacity 和 transform（合成线程）
-    function handIn() { document.querySelectorAll('.hand-in').forEach(function (r) { r.classList.remove('hand-in'); }); }
+    function handIn() { document.querySelectorAll('.hand-in').forEach(function (r) { r.classList.remove('hand-in'); r.style.translate = ''; }); }
     var HAND = { inA: .32, inB: .42, outA: .42, outB: .52 }; // 占整段飞行时间的比例：真字标 inA→inB 淡入，替身 outA→outB 淡出
     function handoff(flyer, to, sp, viewAnim) {
       var T = sp.T, out = [], from = flyer.from, dst = flyer.to;
@@ -2607,7 +2607,7 @@
         probe.cancel();
       }
       var dv0 = V[0], easing = sp.css || 'linear';
-      var canAdd = typeof KeyframeEffect !== 'undefined' && 'composite' in KeyframeEffect.prototype, comp = [];
+      var comp = [];
       flyer.comp = comp; flyer.natural = homeDst ? 1 : 0; // 真字标自己跟着滚动的比例
       real.forEach(function (r) {
         if (!r || !r.animate) return;
@@ -2616,21 +2616,22 @@
         for (var i = 0; i <= N; i++) {
           var o = i / N, k = k0 + (1 - k0) * o;
           var fx = Fx + (Lx - Fx) * o, fy = Fy + (Ly - Fy) * o; // 替身第一个字母此刻的位置（线性，和 flyFrames 一致）
-          var tx = fx - Ox - k * (Lx - Ox), ty = fy - Oy - k * (Ly - Oy) - V[i];
-          // 用独立的 translate / scale 属性而不是 transform：顶栏字标在飞行期间被 CSS 的 transform: none !important 锁住（为了量静止位置），!important 会压过动画
-          kf.push({ offset: o, translate: i === N ? 'none' : tx.toFixed(2) + 'px ' + ty.toFixed(2) + 'px', scale: i === N ? 'none' : k.toFixed(5) });
+          var tx = i === N ? 0 : fx - Ox - k * (Lx - Ox), ty = i === N ? 0 : fy - Oy - k * (Ly - Oy) - V[i];
+          // 用 transform，每一帧都是同样的 translate() scale() 两个函数（终点也写成 0 和 1，不写 none）。
+          // 以前用独立的 translate / scale 属性，外加一条 composite: 'add' 的 translate 做滚动补偿：iPhone 的 Safari 上这条位移+缩放
+          // 整个没生效，真字标停在静止位置、只跟着视图动，淡入那一段和飞行中的替身错开成两个 ukn（桌面 WebKit 不出这个问题）。
+          // transform 动画和替身、视图用的是同一种，iPhone 上一直正常。顶栏字标飞行期间的 transform: none !important 已经让开 .hand-in
+          kf.push({ offset: o, transform: 'translate(' + tx.toFixed(2) + 'px, ' + ty.toFixed(2) + 'px) scale(' + k.toFixed(5) + ')' });
         }
         // 变换原点和 visibility 不写进关键帧（它们不能在合成线程播，写进去整条动画都会回到主线程逐帧算），改用 .hand-in：
         // 原点设成左上角；飞行中真字标被 .brand-flying 藏着，这里让它算作可见（淡入之前 opacity 为 0，看不见）。落定或途中改主意时撤掉
         r.classList.add('hand-in');
         out.push(r.animate(kf, { duration: T, easing: easing, fill: 'both' }));
-        // 途中滚动时的补偿（叠加在上面那条之上，平时是 0）：替身按 follow() 的比例跟着滚动挪，真字标却按自己的位置挪
+        // 途中滚动时的补偿（平时是 0）：替身按 follow() 的比例跟着滚动挪，真字标却按自己的位置挪
         // （首页大字在页面里，滚多少挪多少；顶栏小字标固定，不挪）。两者不一致，交接时真字和替身错开、圆点替身离开字母，落定还会跳。
-        // follow() 逐帧把差值写进这条，让真字标和替身挪得一样
-        if (canAdd) {
-          var ca = r.animate([{ translate: '0px 0px' }, { translate: '0px 0px' }], { duration: T, fill: 'both', composite: 'add' });
-          out.push(ca); comp.push(ca);
-        }
+        // follow() 把差值写进真字标的 style.translate（独立属性，先于 transform 作用，就是一段屏幕上的平移），和替身外框的做法一样
+        r.style.translate = '';
+        comp.push(r);
         out.push(r.animate([{ opacity: 0 }, { opacity: 1 }],
           { delay: T * HAND.inA, duration: T * (HAND.inB - HAND.inA), easing: 'linear', fill: 'both' }));
       });
@@ -3025,7 +3026,7 @@
         var c = f - g * state.flyer.natural; // 真字标还差多少才和替身挪得一样
         if (Math.abs(c - (state.cOff || 0)) > .05) {
           var tc = '0px ' + c.toFixed(1) + 'px';
-          state.flyer.comp.forEach(function (a) { a.effect.setKeyframes([{ translate: tc }, { translate: tc }]); });
+          state.flyer.comp.forEach(function (el) { el.style.translate = c ? tc : ''; });
           state.cOff = c;
         }
       }

@@ -150,7 +150,8 @@
   will-change: transform, opacity;
 }
 .morph-src { visibility: hidden; }
-.brand-flying .wordmark { visibility: hidden; transform: none !important; transition: none !important; }
+.brand-flying .wordmark { visibility: hidden; transition: none !important; }
+.brand-flying .wordmark:not(.hand-in) { transform: none !important; } /* 量静止位置时去掉位移；交接时让开，真字标的 transform 动画要能生效 */
 .brand-flying .view .hero-word,
 .brand-flying .view .hero-liquid { visibility: hidden; }
 /* 交接中的真字标（site.js handoff）：飞行中算作可见（淡入前 opacity 为 0），按左上角缩放。不写进动画关键帧，动画才能整条在合成线程播 */
