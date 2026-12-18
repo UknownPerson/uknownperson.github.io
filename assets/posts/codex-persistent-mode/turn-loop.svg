@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" width="760" height="440" role="img" aria-labelledby="title desc">
   <title id="title">persistent 下一个 turn 的流程</title>
-  <desc id="desc">用户发消息后，Codex 把基础指令、模式指令、截止时间、用户消息和当前时间拼成请求交给模型。模型调用工具、用 send_message_to_user_async 发进展、用 clock.sleep 等待时，turn 继续，Codex 带上结果和新的当前时间再请求一次；模型给出 final 回答时，turn 结束。</desc>
+  <desc id="desc">用户发消息后，Codex 把基础指令、模式指令、截止时间、用户消息和当前时间组装成请求交给模型。模型调用工具、通过 send_message_to_user_async 发送进展或通过 clock.sleep 等待时，turn 继续，Codex 附上结果和新的当前时间再次请求模型；模型给出 final 回答时，turn 结束。</desc>
   <style>
     .card { fill: #ebe8dd; }
     .box { fill: #f7f5ef; stroke: #d6d2c4; }
@@ -44,7 +44,7 @@
 
   <!-- codex assembles the request -->
   <rect class="box" x="120" y="88" width="520" height="80" rx="7"/>
-  <text class="b" x="380" y="113" text-anchor="middle">Codex 拼请求</text>
+  <text class="b" x="380" y="113" text-anchor="middle">Codex 组装请求</text>
   <rect class="chip" x="174" y="128" width="76" height="26" rx="5"/>
   <text class="c" x="212" y="146" text-anchor="middle">基础指令</text>
   <rect class="new" x="258" y="128" width="76" height="26" rx="5"/>
@@ -71,15 +71,15 @@
   <!-- branches -->
   <rect class="box" x="19" y="282" width="176" height="62" rx="7"/>
   <text class="b" x="107" y="306" text-anchor="middle">调用工具</text>
-  <text class="s" x="107" y="328" text-anchor="middle">执行完，结果进下一次请求</text>
+  <text class="s" x="107" y="328" text-anchor="middle">执行后结果进入下一次请求</text>
 
   <rect class="box" x="201" y="282" width="176" height="62" rx="7"/>
-  <text class="b" x="289" y="306" text-anchor="middle">中途发进展</text>
+  <text class="b" x="289" y="306" text-anchor="middle">发送中途进展</text>
   <text class="s m xs" x="289" y="328" text-anchor="middle">send_message_to_user_async</text>
 
   <rect class="box" x="383" y="282" width="176" height="62" rx="7"/>
   <text class="b" x="471" y="306" text-anchor="middle">等待</text>
-  <text class="s" x="471" y="328" text-anchor="middle"><tspan class="m">clock.sleep</tspan>，醒来接着干</text>
+  <text class="s" x="471" y="328" text-anchor="middle"><tspan class="m">clock.sleep</tspan>，稍后恢复</text>
 
   <rect class="end" x="565" y="282" width="176" height="62" rx="7"/>
   <text class="b" x="653" y="306" text-anchor="middle">final 回答</text>
@@ -87,7 +87,7 @@
 
   <!-- loop back to Codex -->
   <path class="ln" d="M107 344 V372 M289 344 V372 M471 344 V372 M471 372 H10 V128 H116" marker-end="url(#ah)"/>
-  <text class="s" x="290" y="393" text-anchor="middle">turn 继续：Codex 带上结果和新的当前时间，再请求一次模型</text>
+  <text class="s" x="290" y="393" text-anchor="middle">turn 继续：Codex 附上结果和新的当前时间，再次请求模型</text>
 
   <!-- legend -->
   <rect class="new" x="19" y="410" width="14" height="14" rx="3"/>
