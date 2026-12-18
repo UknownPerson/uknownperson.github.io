@@ -8,8 +8,8 @@
     {%- comment -%} 置顶文章（front matter 写 pinned: 权重，顺序见 pinned-posts.html）单独一组放在最上面，日期写全；按年份的分组里不再重复列出 {%- endcomment -%}
     {% include pinned-posts.html %}
     {% if pinned_posts.size > 0 %}
-      <section class="year-group pinned-group" aria-labelledby="pinned-title">
-        <h2 id="pinned-title" class="label" data-shared="label" data-reveal>置顶文章</h2>
+      <section class="year-group pinned-group" aria-labelledby="pinned-title-all">
+        <h2 id="pinned-title-all" class="label" data-shared="label" data-reveal>置顶文章</h2>
         {% include post-list.html posts=pinned_posts %}
       </section>
     {% endif %}

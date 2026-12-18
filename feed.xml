@@ -25,7 +25,20 @@ sitemap: false
     <published>{{ post.date | date_to_xmlschema }}</published>
     <updated>{{ post.last_modified_at | default: post.date | date_to_xmlschema }}</updated>
     <id>{{ post.id | absolute_url | xml_escape }}</id>
-    <content type="html" xml:base="{{ post.url | absolute_url | xml_escape }}">{{ post.content | strip | xml_escape }}</content>
+    {%- comment -%}
+      配图分浅色、深色两张（a.figure-light / a.figure-dark，网页上按主题只显示一张）；阅读器不认样式，会两张都显示，
+      所以订阅源里去掉 figure-dark 那个链接，只留浅色图。末尾加一个记号再拆，避免 split 丢掉结尾的 </a>
+    {%- endcomment -%}
+    {%- assign pieces = post.content | split: '<a class="figure-dark"' -%}
+    {%- capture body -%}
+      {%- for piece in pieces -%}
+        {%- if forloop.first -%}{{ piece }}{%- else -%}
+          {%- assign rest = piece | append: '@@feed-end@@' | split: '</a>' -%}
+          {%- for r in rest offset: 1 -%}{{ r | remove: '@@feed-end@@' }}{%- unless forloop.last -%}</a>{%- endunless -%}{%- endfor -%}
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endcapture %}
+    <content type="html" xml:base="{{ post.url | absolute_url | xml_escape }}">{{ body | strip | xml_escape }}</content>
     {%- if post.source %}
     <author><name>{{ post.source.author | xml_escape }}</name>{% if post.source.url %}<uri>{{ post.source.url | xml_escape }}</uri>{% endif %}</author>
     <contributor><name>{{ site.author.name | xml_escape }}</name></contributor>

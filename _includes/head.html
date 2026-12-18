@@ -13,6 +13,8 @@
       theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
     root.setAttribute('data-theme', theme);
+    // 浏览器顶栏颜色：上面的 meta 写的是浅色，深色主题在这里先换掉，免得 iPhone 状态栏在脚本跑起来前先亮一下（值同 tokens.css 深色 --bg，脚本加载后 syncBrowserBar 会按 CSS 再同步一次）
+    if (theme === 'dark') { var bar = document.querySelector('meta[name="theme-color"]'); if (bar) bar.setAttribute('content', '#121211'); }
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       root.classList.add('motion');
       setTimeout(function () { if (!window.__site) root.classList.remove('motion'); }, 1500);
