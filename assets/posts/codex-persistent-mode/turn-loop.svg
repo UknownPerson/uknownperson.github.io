@@ -1,95 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" width="760" height="440" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 560" width="680" height="560" role="img" aria-labelledby="title desc">
   <title id="title">persistent 下一个 turn 的流程</title>
-  <desc id="desc">用户发消息后，Codex 把基础指令、模式指令、截止时间、用户消息和当前时间组装成请求交给模型。模型调用工具、通过 send_message_to_user_async 发送进展或通过 clock.sleep 等待时，turn 继续，Codex 附上结果和新的当前时间再次请求模型；模型给出 final 回答时，turn 结束。</desc>
+  <desc id="desc">用户发消息后，Codex 把基础指令、模式指令、截止时间、用户消息和时间提醒组装成请求交给模型。模型调用工具、通过 send_message_to_user_async 发送进展或通过 clock.sleep 等待时，turn 继续，Codex 再次请求模型；模型给出 final 回答时，turn 结束。</desc>
   <style>
     .card { fill: #ebe8dd; }
     .box { fill: #f7f5ef; stroke: #d6d2c4; }
     .new { fill: #fbe3da; stroke: #d9381e; stroke-width: 1.5; }
+    .ghost { fill: none; stroke: #c4bfb0; stroke-dasharray: 5 4; }
     .chip { fill: #ebe8dd; stroke: #d6d2c4; }
     .end { fill: #e1ddd0; stroke: #8f8b7e; stroke-width: 1.5; }
     .ln { stroke: #8f8b7e; stroke-width: 1.5; fill: none; }
     .ah { fill: #8f8b7e; }
+    .base { stroke: #cfcabb; stroke-width: 1; }
+    .tick { stroke: #d9381e; stroke-width: 2; }
+    .num { fill: #e1ddd0; }
     text { font-family: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; font-size: 13.5px; fill: #151513; }
-    .m { font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; }
+    .m { font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; font-size: 13px; }
+    .cm { font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; font-size: 12px; }
+    .role { font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; font-size: 12px; fill: #6b6960; }
+    .c { font-size: 13px; }
     .b { font-size: 14px; font-weight: 600; }
-    .c { font-size: 12.5px; }
-    .s { font-size: 12px; fill: #6b6960; }
-    .xs { font-size: 10.5px; }
+    .h { font-size: 15px; font-weight: 600; }
+    .s { font-size: 12.5px; fill: #6b6960; }
+    .nt { font-size: 12px; font-weight: 600; fill: #6b6960; }
+    .mt { fill: #6b6960; }
     .hl { fill: #b8301a; }
-    @media (prefers-color-scheme: dark) {
-      .card { fill: #1a1a18; }
-      .box { fill: #121211; stroke: #34332f; }
-      .new { fill: #3b2119; stroke: #ff7a50; }
-      .chip { fill: #1f1f1c; stroke: #34332f; }
-      .end { fill: #262623; stroke: #77746b; }
-      .ln { stroke: #77746b; }
-      .ah { fill: #77746b; }
-      text { fill: #edebe3; }
-      .s { fill: #a19f96; }
-      .hl { fill: #ff8a63; }
-    }
   </style>
   <defs>
     <marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto">
       <path class="ah" d="M0 0 L10 5 L0 10 z"/>
     </marker>
   </defs>
-
-  <rect class="card" x="0" y="0" width="760" height="440" rx="12"/>
-
-  <!-- user -->
-  <rect class="box" x="290" y="22" width="180" height="40" rx="7"/>
-  <text x="380" y="47" text-anchor="middle">用户发消息</text>
-  <line class="ln" x1="380" y1="62" x2="380" y2="86" marker-end="url(#ah)"/>
-
-  <!-- codex assembles the request -->
-  <rect class="box" x="120" y="88" width="520" height="80" rx="7"/>
-  <text class="b" x="380" y="113" text-anchor="middle">Codex 组装请求</text>
-  <rect class="chip" x="174" y="128" width="76" height="26" rx="5"/>
-  <text class="c" x="212" y="146" text-anchor="middle">基础指令</text>
-  <rect class="new" x="258" y="128" width="76" height="26" rx="5"/>
-  <text class="c hl" x="296" y="146" text-anchor="middle">模式指令</text>
-  <rect class="new" x="342" y="128" width="76" height="26" rx="5"/>
-  <text class="c hl" x="380" y="146" text-anchor="middle">截止时间</text>
-  <rect class="chip" x="426" y="128" width="76" height="26" rx="5"/>
-  <text class="c" x="464" y="146" text-anchor="middle">用户消息</text>
-  <rect class="new" x="510" y="128" width="76" height="26" rx="5"/>
-  <text class="c hl" x="548" y="146" text-anchor="middle">当前时间</text>
-  <line class="ln" x1="380" y1="168" x2="380" y2="194" marker-end="url(#ah)"/>
-
-  <!-- model -->
-  <rect class="box" x="300" y="196" width="160" height="42" rx="7"/>
-  <text class="b" x="380" y="222" text-anchor="middle">模型</text>
-
-  <!-- fan out -->
-  <path class="ln" d="M380 238 V258 M107 258 H653"/>
-  <line class="ln" x1="107" y1="258" x2="107" y2="280" marker-end="url(#ah)"/>
-  <line class="ln" x1="289" y1="258" x2="289" y2="280" marker-end="url(#ah)"/>
-  <line class="ln" x1="471" y1="258" x2="471" y2="280" marker-end="url(#ah)"/>
-  <line class="ln" x1="653" y1="258" x2="653" y2="280" marker-end="url(#ah)"/>
-
-  <!-- branches -->
-  <rect class="box" x="19" y="282" width="176" height="62" rx="7"/>
-  <text class="b" x="107" y="306" text-anchor="middle">调用工具</text>
-  <text class="s" x="107" y="328" text-anchor="middle">执行后结果进入下一次请求</text>
-
-  <rect class="box" x="201" y="282" width="176" height="62" rx="7"/>
-  <text class="b" x="289" y="306" text-anchor="middle">发送中途进展</text>
-  <text class="s m xs" x="289" y="328" text-anchor="middle">send_message_to_user_async</text>
-
-  <rect class="box" x="383" y="282" width="176" height="62" rx="7"/>
-  <text class="b" x="471" y="306" text-anchor="middle">等待</text>
-  <text class="s" x="471" y="328" text-anchor="middle"><tspan class="m">clock.sleep</tspan>，稍后恢复</text>
-
-  <rect class="end" x="565" y="282" width="176" height="62" rx="7"/>
-  <text class="b" x="653" y="306" text-anchor="middle">final 回答</text>
-  <text class="s" x="653" y="328" text-anchor="middle">turn 结束</text>
-
-  <!-- loop back to Codex -->
-  <path class="ln" d="M107 344 V372 M289 344 V372 M471 344 V372 M471 372 H10 V128 H116" marker-end="url(#ah)"/>
-  <text class="s" x="290" y="393" text-anchor="middle">turn 继续：Codex 附上结果和新的当前时间，再次请求模型</text>
-
-  <!-- legend -->
-  <rect class="new" x="19" y="410" width="14" height="14" rx="3"/>
-  <text class="s" x="41" y="422">persistent 加进请求的内容</text>
+  <rect class="card" x="0" y="0" width="680" height="560" rx="12"/>
+  <rect class="box" x="260" y="18" width="160" height="40" rx="7"/>
+  <text x="340" y="43" text-anchor="middle">用户发消息</text>
+  <line class="ln" x1="340" y1="58" x2="340" y2="80" marker-end="url(#ah)"/>
+  <rect class="box" x="40" y="82" width="600" height="80" rx="7"/>
+  <text class="b" x="340" y="107" text-anchor="middle">Codex 组装请求</text>
+  <rect class="chip" x="114" y="120" width="84" height="28" rx="5"/>
+  <text class="c" x="156" y="139" text-anchor="middle">基础指令</text>
+  <rect class="new" x="206" y="120" width="84" height="28" rx="5"/>
+  <text class="c hl" x="248" y="139" text-anchor="middle">模式指令</text>
+  <rect class="new" x="298" y="120" width="84" height="28" rx="5"/>
+  <text class="c hl" x="340" y="139" text-anchor="middle">截止时间</text>
+  <rect class="chip" x="390" y="120" width="84" height="28" rx="5"/>
+  <text class="c" x="432" y="139" text-anchor="middle">用户消息</text>
+  <rect class="new" x="482" y="120" width="84" height="28" rx="5"/>
+  <text class="c hl" x="524" y="139" text-anchor="middle">时间提醒</text>
+  <line class="ln" x1="340" y1="162" x2="340" y2="184" marker-end="url(#ah)"/>
+  <rect class="box" x="270" y="186" width="140" height="42" rx="7"/>
+  <text class="b" x="340" y="212" text-anchor="middle">模型</text>
+  <path class="ln" d="M340 228 V244 H80 V478"/>
+  <line class="ln" x1="80" y1="286" x2="102" y2="286" marker-end="url(#ah)"/>
+  <rect class="box" x="104" y="258" width="456" height="56" rx="7"/>
+  <text class="b" x="122" y="281">调用工具</text>
+  <text class="s" x="122" y="301">Codex 执行工具，把结果和新的时间提醒放入下一次请求</text>
+  <line class="ln" x1="80" y1="350" x2="102" y2="350" marker-end="url(#ah)"/>
+  <rect class="box" x="104" y="322" width="456" height="56" rx="7"/>
+  <text class="b" x="122" y="345">发送中途进展</text>
+  <text class="cm mt" x="218" y="345">send_message_to_user_async</text>
+  <text class="s" x="122" y="365">用户先看到这部分进展，turn 继续</text>
+  <line class="ln" x1="80" y1="414" x2="102" y2="414" marker-end="url(#ah)"/>
+  <rect class="box" x="104" y="386" width="456" height="56" rx="7"/>
+  <text class="b" x="122" y="409">等待</text>
+  <text class="cm mt" x="162" y="409">clock.sleep</text>
+  <text class="s" x="122" y="429">一段时间后恢复，turn 继续</text>
+  <line class="ln" x1="80" y1="478" x2="102" y2="478" marker-end="url(#ah)"/>
+  <rect class="end" x="104" y="450" width="456" height="56" rx="7"/>
+  <text class="b" x="122" y="473">final 回答</text>
+  <text class="s" x="122" y="493">turn 结束</text>
+  <path class="ln" d="M560 286 H600 M560 350 H600 M560 414 H600 V166" marker-end="url(#ah)"/>
+  <text class="s" x="594" y="179" text-anchor="end">再次请求模型</text>
+  <rect class="new" x="40" y="526" width="14" height="14" rx="3"/>
+  <text class="s" x="62" y="538">persistent 新增的内容</text>
 </svg>

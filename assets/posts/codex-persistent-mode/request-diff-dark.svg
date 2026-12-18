@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 676" width="680" height="676" role="img" aria-labelledby="title desc">
+  <title id="title">xhigh 和 persistent 两次请求的结构对比</title>
+  <desc id="desc">同一句话分别用 xhigh 和 persistent 发送。persistent 的 reasoning.effort 是 disabled；input 中第 3 条多了 persistent_mode 一段，并多出第 5 条时间预算和截止时间、第 7 条时间提醒；请求头 turn metadata 中的 reasoning_effort 是 persistent。</desc>
+  <style>
+    .card { fill: #1a1a18; }
+    .box { fill: #121211; stroke: #34332f; }
+    .new { fill: #3b2119; stroke: #ff7a50; stroke-width: 1.5; }
+    .ghost { fill: none; stroke: #3d3c37; stroke-dasharray: 5 4; }
+    .chip { fill: #1f1f1c; stroke: #34332f; }
+    .end { fill: #262623; stroke: #77746b; stroke-width: 1.5; }
+    .ln { stroke: #77746b; stroke-width: 1.5; fill: none; }
+    .ah { fill: #77746b; }
+    .base { stroke: #34332f; stroke-width: 1; }
+    .tick { stroke: #ff7a50; stroke-width: 2; }
+    .num { fill: #2a2a27; }
+    text { font-family: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; font-size: 13.5px; fill: #edebe3; }
+    .m { font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; font-size: 13px; }
+    .cm { font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; font-size: 12px; }
+    .role { font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; font-size: 12px; fill: #a19f96; }
+    .c { font-size: 13px; }
+    .b { font-size: 14px; font-weight: 600; }
+    .h { font-size: 15px; font-weight: 600; }
+    .s { font-size: 12.5px; fill: #a19f96; }
+    .nt { font-size: 12px; font-weight: 600; fill: #a19f96; }
+    .mt { fill: #a19f96; }
+    .hl { fill: #ff8a63; }
+  </style>
+  <rect class="card" x="0" y="0" width="680" height="676" rx="12"/>
+  <text class="h" x="16" y="34">xhigh 的请求</text>
+  <text class="h" x="348" y="34">persistent 的请求</text>
+  <rect class="box" x="16" y="48" width="316" height="40" rx="7"/>
+  <text class="m" x="30" y="73">reasoning.effort</text>
+  <text class="m" x="318" y="73" text-anchor="end">"xhigh"</text>
+  <rect class="new" x="348" y="48" width="316" height="40" rx="7"/>
+  <text class="m" x="362" y="73">reasoning.effort</text>
+  <text class="m hl" x="650" y="73" text-anchor="end">"disabled"</text>
+  <text class="s" x="16" y="114">input，按发送顺序排列，编号是各自的序号</text>
+  <rect class="box" x="16" y="124" width="316" height="40" rx="7"/>
+  <circle class="num" cx="32" cy="144" r="9"/>
+  <text class="nt" x="32" y="148" text-anchor="middle">1</text>
+  <text class="role" x="50" y="149">developer</text>
+  <text x="128" y="149">工具列表 <tspan class="cm mt">additional_tools</tspan></text>
+  <rect class="box" x="16" y="172" width="316" height="40" rx="7"/>
+  <circle class="num" cx="32" cy="192" r="9"/>
+  <text class="nt" x="32" y="196" text-anchor="middle">2</text>
+  <text class="role" x="50" y="197">developer</text>
+  <text x="128" y="197">基础指令，18141 字符</text>
+  <rect class="box" x="16" y="220" width="316" height="70" rx="7"/>
+  <circle class="num" cx="32" cy="240" r="9"/>
+  <text class="nt" x="32" y="244" text-anchor="middle">3</text>
+  <text class="role" x="50" y="245">developer</text>
+  <text x="128" y="245">多段说明合为一条</text>
+  <rect class="chip" x="28" y="258" width="58" height="24" rx="5"/>
+  <text class="cm" x="57" y="275" text-anchor="middle">skills</text>
+  <rect class="chip" x="92" y="258" width="44" height="24" rx="5"/>
+  <text class="c" x="114" y="275" text-anchor="middle">权限</text>
+  <rect class="chip" x="142" y="258" width="52" height="24" rx="5"/>
+  <text class="cm" x="168" y="275" text-anchor="middle">tools</text>
+  <rect class="box" x="16" y="298" width="316" height="40" rx="7"/>
+  <circle class="num" cx="32" cy="318" r="9"/>
+  <text class="nt" x="32" y="322" text-anchor="middle">4</text>
+  <text class="role" x="50" y="323">user</text>
+  <text x="128" y="323">环境信息：目录、shell、日期</text>
+  <rect class="box" x="16" y="428" width="316" height="40" rx="7"/>
+  <circle class="num" cx="32" cy="448" r="9"/>
+  <text class="nt" x="32" y="452" text-anchor="middle">5</text>
+  <text class="role" x="50" y="453">user</text>
+  <text x="128" y="453"><tspan class="m">Reply with just OK.</tspan></text>
+  <rect class="box" x="348" y="124" width="316" height="40" rx="7"/>
+  <circle class="num" cx="364" cy="144" r="9"/>
+  <text class="nt" x="364" y="148" text-anchor="middle">1</text>
+  <text class="role" x="382" y="149">developer</text>
+  <text x="460" y="149">工具列表 <tspan class="cm mt">additional_tools</tspan></text>
+  <rect class="box" x="348" y="172" width="316" height="40" rx="7"/>
+  <circle class="num" cx="364" cy="192" r="9"/>
+  <text class="nt" x="364" y="196" text-anchor="middle">2</text>
+  <text class="role" x="382" y="197">developer</text>
+  <text x="460" y="197">基础指令，18141 字符</text>
+  <rect class="box" x="348" y="220" width="316" height="70" rx="7"/>
+  <circle class="num" cx="364" cy="240" r="9"/>
+  <text class="nt" x="364" y="244" text-anchor="middle">3</text>
+  <text class="role" x="382" y="245">developer</text>
+  <text x="460" y="245">多段说明合为一条</text>
+  <rect class="chip" x="360" y="258" width="58" height="24" rx="5"/>
+  <text class="cm" x="389" y="275" text-anchor="middle">skills</text>
+  <rect class="chip" x="424" y="258" width="44" height="24" rx="5"/>
+  <text class="c" x="446" y="275" text-anchor="middle">权限</text>
+  <rect class="new" x="474" y="258" width="124" height="24" rx="5"/>
+  <text class="cm hl" x="536" y="275" text-anchor="middle">persistent_mode</text>
+  <rect class="chip" x="604" y="258" width="52" height="24" rx="5"/>
+  <text class="cm" x="630" y="275" text-anchor="middle">tools</text>
+  <rect class="box" x="348" y="298" width="316" height="40" rx="7"/>
+  <circle class="num" cx="364" cy="318" r="9"/>
+  <text class="nt" x="364" y="322" text-anchor="middle">4</text>
+  <text class="role" x="382" y="323">user</text>
+  <text x="460" y="323">环境信息：目录、shell、日期</text>
+  <rect class="box" x="348" y="428" width="316" height="40" rx="7"/>
+  <circle class="num" cx="364" cy="448" r="9"/>
+  <text class="nt" x="364" y="452" text-anchor="middle">6</text>
+  <text class="role" x="382" y="453">user</text>
+  <text x="460" y="453"><tspan class="m">Reply with just OK.</tspan></text>
+  <rect class="ghost" x="16" y="346" width="316" height="74" rx="7"/>
+  <text class="s" x="174" y="387" text-anchor="middle">（无）</text>
+  <rect class="ghost" x="16" y="476" width="316" height="74" rx="7"/>
+  <text class="s" x="174" y="517" text-anchor="middle">（无）</text>
+  <rect class="new" x="348" y="346" width="316" height="74" rx="7"/>
+  <circle class="num" cx="364" cy="366" r="9"/>
+  <text class="nt" x="364" y="370" text-anchor="middle">5</text>
+  <text class="role" x="382" y="371">developer</text>
+  <text x="460" y="371">时间预算和截止时间</text>
+  <text class="cm" x="382" y="392">The task deadline is</text>
+  <text class="cm" x="382" y="410">2026-12-19 06:15:48 UTC.</text>
+  <rect class="new" x="348" y="476" width="316" height="74" rx="7"/>
+  <circle class="num" cx="364" cy="496" r="9"/>
+  <text class="nt" x="364" y="500" text-anchor="middle">7</text>
+  <text class="role" x="382" y="501">developer</text>
+  <text x="460" y="501">时间提醒</text>
+  <text class="cm" x="382" y="522">&lt;current_time_reminder&gt;</text>
+  <text class="cm" x="382" y="540">It is 2026-12-18 06:15:48 UTC.</text>
+  <text class="s" x="16" y="580">请求头 x-codex-turn-metadata，节选</text>
+  <rect class="box" x="16" y="590" width="316" height="40" rx="7"/>
+  <text class="m" x="30" y="615">reasoning_effort</text>
+  <text class="m" x="318" y="615" text-anchor="end">"xhigh"</text>
+  <rect class="new" x="348" y="590" width="316" height="40" rx="7"/>
+  <text class="m" x="362" y="615">reasoning_effort</text>
+  <text class="m hl" x="650" y="615" text-anchor="end">"persistent"</text>
+  <rect class="new" x="16" y="644" width="14" height="14" rx="3"/>
+  <text class="s" x="38" y="656">高亮：persistent 新增或不同的内容</text>
+</svg>

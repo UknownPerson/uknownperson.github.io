@@ -59,6 +59,16 @@
 }
 .prose :is(img, video) { display: block; max-width: 100%; height: auto; margin-inline: auto; border-radius: 6px; }
 .prose figcaption { margin-top: 0.6rem; color: var(--muted); font-size: 0.875rem; text-align: center; }
+/* 配图分浅色、深色两张（链接 class 为 figure-light / figure-dark），按所在区域的主题只显示一张；
+   用变量而不是后代选择器，明暗切换动画里换了主题的页面副本也能显示对应的那张 */
+[data-theme="light"] { --figure-light: block; --figure-dark: none; }
+[data-theme="dark"] { --figure-light: none; --figure-dark: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) { --figure-light: none; --figure-dark: block; }
+}
+.prose .figure-light { display: var(--figure-light, block); }
+.prose .figure-dark { display: var(--figure-dark, none); }
+.prose a:is(.figure-light, .figure-dark) { padding: 0; margin: 0; background: none; }
 .prose hr { width: 3rem; margin: 3rem auto; border: 0; border-top: 1px solid var(--line); }
 .prose blockquote { padding-left: 1.2rem; border-left: 2px solid var(--accent); color: var(--muted); }
 .prose table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.9375rem; }
