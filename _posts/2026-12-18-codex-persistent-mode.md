@@ -1,12 +1,12 @@
 ---
 layout: post
 title: "拆解 Codex 的 persistent 模式"
-description: "persistent 档位到了请求里只剩 effort=disabled，模型能一直干下去，靠的是 Codex 往上下文里塞的指令和时间信息。"
+description: "persistent 档位在请求里变成 reasoning.effort=disabled，模型能一直干下去，靠的是 Codex 往上下文里塞的指令和时间信息。"
 ---
 
 Codex 给 gpt-6.3-astra 加了一个叫 persistent 的推理档位，排在 ultra 后面。开了它，模型做完一版不会急着交差，会自己找后续的活，碰到要等的事，比如等实验跑完、等部署结束，也会一直守着。
 
-我想弄清楚这是模型那边多了个参数，还是 Codex 在外面做了什么。拆下来看，请求里一个字段都没多，推理档位换成了 disabled，其余全是 Codex 塞进上下文的东西。
+我想弄清楚这是模型那边多了个参数，还是 Codex 在外面做了什么。拆下来看，请求里一个字段都没多，推理参数换成了 disabled，其余全是 Codex 塞进上下文的东西。
 
 ## 几个概念
 
@@ -29,9 +29,11 @@ Codex 自己加的指令，大多以 developer 消息的身份放进请求。用
 
 请求体的字段名一个没变，都是 `model`、`input`、`reasoning` 这些。变了的是 `reasoning` 里的档位值，`input` 里多了三段内容，请求头的 turn metadata 里也有一个值跟着变了。下面照着图从上往下说。
 
-## effort 变成了 disabled
+## 两个 effort
 
-图里第一行就是这个区别：
+图里第一行和最后一行名字里都有 effort，但它们是两个不同的字段。
+
+`reasoning.effort` 在请求体里，是 Responses API 的推理参数，告诉模型推理时花多大力气。xhigh 时它就是 `xhigh`，persistent 时 Codex 把它写成了 `disabled`：
 
 ```js
 // xhigh
@@ -41,9 +43,7 @@ Codex 自己加的指令，大多以 developer 消息的身份放进请求。用
 "reasoning": { "effort": "disabled", "context": "all_turns" }
 ```
 
-persistent 没有原样发给模型，档位值写的是 `disabled`，`context` 不变，所以它并没有占一个更高的思考档位。模型在这个模式下照样推理，我看了几个 persistent 会话，推理 token 都在一两千。
-
-persistent 作为档位名，只出现在 turn metadata 里，也就是图里最下面那一行。turn metadata 是 Codex 每次请求都会带上的一段 JSON，放在请求头 `x-codex-turn-metadata` 和请求体的 `client_metadata` 里，节选一部分是这样：
+`reasoning_effort` 在 turn metadata 里。turn metadata 是 Codex 每次请求都会附带的一段描述信息，放在请求头 `x-codex-turn-metadata` 和请求体的 `client_metadata` 里，记着模型名、沙箱模式、线程来源这些，`reasoning_effort` 记的是界面上选的档位。节选一部分：
 
 ```json
 {
@@ -56,11 +56,18 @@ persistent 作为档位名，只出现在 turn metadata 里，也就是图里最
 }
 ```
 
-桌面版的会话记录里，档位还会单独记成一条，值同样是 `disabled`：
+两种档位下，这两个字段的值是这样的：
 
-```json
-{ "type": "configuration_update", "reasoning": { "effort": "disabled" } }
-```
+| 界面上选的档位 | `reasoning.effort` | `reasoning_effort` |
+| --- | --- | --- |
+| xhigh | `xhigh` | `xhigh` |
+| persistent | `disabled` | `persistent` |
+
+也就是说，persistent 作为档位值只写在描述信息里，交给模型的推理参数是 `disabled`。我翻了自己的会话记录，low、medium、high 的 `reasoning.effort` 都是原样的值，被换掉的只有 persistent。桌面版切档时，会话记录里还会单独记一条 `configuration_update`，记的也是 `reasoning.effort` 的新值。
+
+`disabled` 也不等于不推理。我看了几个 persistent 会话，推理 token 都在一两千。
+
+persistent 这个档位本身是模型目录给的。Codex 会把服务端下发的模型目录缓存到 `~/.codex/models_cache.json`，gpt-6.3-astra 这一项支持的档位是 low、medium、high、xhigh、max、ultra，最后加一个 persistent。后面要说的模式指令和时间预算也都写在这份目录里，Codex 的代码只管什么时候把它们加进请求。
 
 ## 模式指令放在哪，写了什么
 
@@ -81,7 +88,7 @@ persistent 作为档位名，只出现在 turn metadata 里，也就是图里最
 
 如果是会话中途切过来的，这段内容会单独成为一条 developer 消息，放在切换后那个 turn 的开头。
 
-这一段五千多个字符，讲模型在这个模式下该怎么干活。
+这一段五千多个字符，原文就是模型目录里的 `persistent_instructions` 字段，讲模型在这个模式下该怎么干活。
 
 它要模型把第一个能交差的结果当成起点，接着找问题、换思路、做验证。每次想收尾，先设想用户只回了一句“继续”，自己下一步会做什么，那一步有价值就现在去做，一直做到再往下也改进不了多少为止。
 
@@ -112,7 +119,7 @@ persistent 作为档位名，只出现在 turn metadata 里，也就是图里最
 
 这次请求发出的时间是 2026-12-18 06:15:48 UTC，截止时间正好往后推了 24 小时。前面那段 `<developer_instructions>` 的意思是这 24 小时尽管用，多改几轮，多验证几遍，想了很久之后可以看一眼时钟。
 
-这些数来自单独的一块配置：
+这些数来自模型目录里的 `persistent_turn_budget`：
 
 {% raw %}
 ```json
@@ -125,9 +132,9 @@ persistent 作为档位名，只出现在 turn metadata 里，也就是图里最
 ```
 {% endraw %}
 
-每个 turn 开始，Codex 用开始时间加上 `budget_seconds` 算出截止时间，填进模板。`refresh_interval_seconds` 是 12 小时，模式指令里也跟模型说了，截止时间每 12 小时会刷新一次，不用因为快到点就草草收场。
+每个 turn 开始，Codex 用开始时间加上 `budget_seconds` 算出截止时间，填进模板。`refresh_interval_seconds` 是 12 小时，模式指令里也跟模型说了，截止时间每 12 小时会刷新一次，不用因为快到点就草草收场。截止时间是 0.178 之后的 Codex 才有的，0.174 只加模式指令和报时。
 
-截止时间只给用户直接对话的那条线程。从 persistent 会话里派生出去的子代理会带上模式指令和 `disabled`，但没有截止时间。
+截止时间只给用户直接对话的那条线程。从 persistent 会话里派生出去的子代理也有模式指令，`reasoning.effort` 也是 `disabled`，但没有截止时间。
 
 ## 报时
 
@@ -143,7 +150,7 @@ persistent 作为档位名，只出现在 turn metadata 里，也就是图里最
 }
 ```
 
-模型不知道现在几点，只给它一个截止时间，它也算不出还剩多少，所以要不停地报时。这些报时会留在历史里。我用 persistent 真实跑过一个小任务，写一个文件再读回来，模型一共被请求了两次，会话记录里是这个顺序：
+模型不知道现在几点，只给它一个截止时间，它也算不出还剩多少，所以要不停地报时。这些报时会留在历史里。我用 persistent 真实跑过一个小任务，写一个文件再读回来，模型一共被请求了两次，会话记录（`~/.codex/sessions` 下的 rollout 文件）里是这个顺序：
 
 ```text
 用户消息
@@ -176,7 +183,7 @@ Codex 不会替模型决定继续。抓包时假 API 直接回了一条 final，
   <figcaption>一个会话里先用 high，切到 persistent 跑两个 turn，再切回 high</figcaption>
 </figure>
 
-档位可以在会话中途改。切进 persistent 时，Codex 加上模式指令和截止时间，effort 改成 `disabled`，之后每个新 turn 只补一个新的截止时间。切出去时，它发一条作废声明，告诉模型之前那套 persistent 指令不再适用，清掉截止时间的记录，effort 改成新选的档位。再切回来，整段模式指令重新加一遍。
+档位可以在会话中途改。切进 persistent 时，Codex 加上模式指令和截止时间，`reasoning.effort` 改成 `disabled`，之后每个新 turn 只补一个新的截止时间。切出去时，它发一条作废声明，告诉模型之前那套 persistent 指令不再适用，清掉截止时间的记录，`reasoning.effort` 改成新选的档位。再切回来，整段模式指令重新加一遍。
 
 这些都记在 world state 里。切进去的时候，会话记录里的 world state 是这样的，指令和截止时间都存成哈希：
 
@@ -197,13 +204,3 @@ Codex 不会替模型决定继续。抓包时假 API 直接回了一条 final，
 ```
 
 后来再切回 persistent，`persistent_mode` 的哈希还是 `7af842dc…`，加进去的是同一份指令。world state 还存了快照，会话恢复时按快照还原。
-
-## 配置从哪来
-
-指令全文和这几个数字都来自模型目录，也就是 Codex 缓存在 `~/.codex/models_cache.json` 里、由服务端下发的那份模型列表。gpt-6.3-astra 这一项的档位列表里有 persistent，`model_messages` 下面有 `persistent_instructions` 和 `persistent_turn_budget` 两个字段，对应上面的模式指令和时间预算。Codex 的代码只管什么时候把它们加进去。
-
-目录里的 gpt-6 和 gpt-6.1 系列其实已经带了模式指令，只是没开放这个档位。客户端这边，0.174 已经会加模式指令和报时，截止时间要到 0.178 之后才有。
-
-## 怎么看到的
-
-前面的东西来自几个地方：`models_cache.json` 里 gpt-6.3-astra 的条目，Codex 程序文件里能搜到的字符串，比如 `<persistent_mode>` 标签和 `PersistentTurnBudget` 结构体，上面那次抓包，还有 `~/.codex/sessions` 下的 rollout 记录。rollout 里既有我以前的会话，也有用 AutoSwarm 起一个 Codex 子代理专门跑的一次 persistent 任务。

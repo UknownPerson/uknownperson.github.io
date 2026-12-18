@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 372" width="760" height="372" role="img" aria-labelledby="title desc">
   <title id="title">中途切换档位时 Codex 加进对话的内容</title>
-  <desc id="desc">turn 1 用 high，没有 persistent 内容。turn 2 切到 persistent，加入完整的 persistent_mode 指令和截止时间，effort 改成 disabled，world state 记下哈希。turn 3 只加新的截止时间，模式指令还在上下文里。turn 4 切回 high，加一句作废声明，清掉截止时间记录，effort 改回 high，world state 置空。报时只出现在 persistent 期间。</desc>
+  <desc id="desc">turn 1 用 high，没有 persistent 内容。turn 2 切到 persistent，加入完整的 persistent_mode 指令和截止时间，reasoning.effort 改成 disabled，world state 记下哈希。turn 3 只加新的截止时间，模式指令还在上下文里。turn 4 切回 high，加一句作废声明，清掉截止时间记录，reasoning.effort 改成 high，world state 置空。报时只出现在 persistent 期间。</desc>
   <style>
     .card { fill: #ebe8dd; }
     .box { fill: #f7f5ef; stroke: #d6d2c4; }
@@ -68,9 +68,10 @@
   <rect class="new" x="209" y="158" width="160" height="46" rx="6"/>
   <text x="289" y="177" text-anchor="middle">截止时间</text>
   <text class="s" x="289" y="195" text-anchor="middle">turn 开始时间 + 24h</text>
-  <rect class="new" x="209" y="212" width="160" height="32" rx="6"/>
-  <text class="m" x="289" y="233" text-anchor="middle">effort → disabled</text>
-  <text class="s" x="289" y="266" text-anchor="middle">world state 记下哈希</text>
+  <rect class="new" x="209" y="212" width="160" height="46" rx="6"/>
+  <text class="m" x="289" y="231" text-anchor="middle">reasoning.effort</text>
+  <text class="s" x="289" y="249" text-anchor="middle">改成 disabled</text>
+  <text class="s" x="289" y="280" text-anchor="middle">world state 记下哈希</text>
 
   <!-- turn 3 -->
   <rect class="new" x="391" y="104" width="160" height="46" rx="6"/>
@@ -86,9 +87,10 @@
   <text class="s" x="653" y="141" text-anchor="middle">一句作废声明</text>
   <rect class="box" x="573" y="158" width="160" height="32" rx="6"/>
   <text x="653" y="179" text-anchor="middle">清掉截止时间记录</text>
-  <rect class="box" x="573" y="198" width="160" height="32" rx="6"/>
-  <text class="m" x="653" y="219" text-anchor="middle">effort → high</text>
-  <text class="s" x="653" y="252" text-anchor="middle">world state 置空</text>
+  <rect class="box" x="573" y="198" width="160" height="46" rx="6"/>
+  <text class="m" x="653" y="217" text-anchor="middle">reasoning.effort</text>
+  <text class="s" x="653" y="235" text-anchor="middle">改成 high</text>
+  <text class="s" x="653" y="266" text-anchor="middle">world state 置空</text>
 
   <!-- time reminders -->
   <text class="s" x="19" y="302">报时</text>
