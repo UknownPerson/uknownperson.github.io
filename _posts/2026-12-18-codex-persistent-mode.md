@@ -22,7 +22,7 @@ Codex 自行添加的指令，大多以 developer 消息的形式放入请求。
 
 ## 两次请求的对比
 
-为了查看 Codex 实际发送的内容，我在 `config.toml` 中添加了一个自定义 model provider，指向本地一个简单的模拟 API。它会记录收到的请求，然后返回一句 OK。用同一句话分别在 xhigh 和 persistent 下各发送一次，两次请求按顺序对照如下：
+为了查看 Codex 实际发送的内容，我在 `config.toml` 中添加了一个自定义 model provider，指向本地一个简单的模拟 API。它会记录收到的请求，然后返回一句 OK。抓包使用的 Codex 版本为 0.179。用同一句话分别在 xhigh 和 persistent 下各发送一次，两次请求按顺序对照如下：
 
 <figure>
   <a class="figure-light" href="/assets/posts/codex-persistent-mode/request-diff.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/request-diff.svg" alt="xhigh 和 persistent 两次请求的结构对比" width="680" height="676" loading="lazy"></a>
@@ -135,7 +135,7 @@ Codex 自行添加的指令，大多以 developer 消息的形式放入请求。
 
 每个新 turn 开始时，Codex 用开始时间加上 `budget_seconds` 计算截止时间并填入模板，因此每个新 turn 都会得到一个新的截止时间，这是会话记录中可以直接看到的行为。`refresh_interval_seconds` 是刷新间隔，值为 12 小时，模式指令也向模型说明了这一点：截止时间每 12 小时刷新一次，模型可以在当前截止时间之后继续工作，不必因为临近截止而仓促结束。按照指令的说法，这个刷新针对的是同一个 turn 持续运行很久的情况。
 
-0.174 版的 Codex 还没有截止时间，只添加模式指令和时间提醒；0.178 版已经加入了截止时间。截止时间只提供给用户直接对话的线程。从 persistent 会话派生的子代理同样带有模式指令，`reasoning.effort` 也是 `disabled`，但不会收到截止时间。
+截止时间只提供给用户直接对话的线程。从 persistent 会话派生的子代理同样带有模式指令，`reasoning.effort` 也是 `disabled`，但不会收到截止时间。
 
 ## 时间提醒
 
