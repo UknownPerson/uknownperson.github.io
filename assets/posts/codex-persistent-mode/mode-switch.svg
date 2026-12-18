@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 372" width="760" height="372" role="img" aria-labelledby="title desc">
+  <title id="title">中途切换档位时 Codex 加进对话的内容</title>
+  <desc id="desc">turn 1 用 high，没有 persistent 内容。turn 2 切到 persistent，加入完整的 persistent_mode 指令和截止时间，effort 改成 disabled，world state 记下哈希。turn 3 只加新的截止时间，模式指令还在上下文里。turn 4 切回 high，加一句作废声明，清掉截止时间记录，effort 改回 high，world state 置空。报时只出现在 persistent 期间。</desc>
+  <style>
+    .card { fill: #ebe8dd; }
+    .box { fill: #f7f5ef; stroke: #d6d2c4; }
+    .new { fill: #fbe3da; stroke: #d9381e; stroke-width: 1.5; }
+    .ghost { fill: none; stroke: #c4bfb0; stroke-dasharray: 5 4; }
+    .ln { stroke: #8f8b7e; stroke-width: 1.5; fill: none; }
+    .ah { fill: #8f8b7e; }
+    .base { stroke: #cfcabb; stroke-width: 1; }
+    .tick { stroke: #d9381e; stroke-width: 2; }
+    text { font-family: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; font-size: 13px; fill: #151513; }
+    .m { font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; font-size: 12px; }
+    .b { font-size: 14px; font-weight: 600; }
+    .s { font-size: 12px; fill: #6b6960; }
+    .hl { fill: #b8301a; }
+    @media (prefers-color-scheme: dark) {
+      .card { fill: #1a1a18; }
+      .box { fill: #121211; stroke: #34332f; }
+      .new { fill: #3b2119; stroke: #ff7a50; }
+      .ghost { stroke: #3d3c37; }
+      .ln { stroke: #77746b; }
+      .ah { fill: #77746b; }
+      .base { stroke: #34332f; }
+      .tick { stroke: #ff7a50; }
+      text { fill: #edebe3; }
+      .s { fill: #a19f96; }
+      .hl { fill: #ff8a63; }
+    }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path class="ah" d="M0 0 L10 5 L0 10 z"/>
+    </marker>
+  </defs>
+
+  <rect class="card" x="0" y="0" width="760" height="372" rx="12"/>
+
+  <!-- turn headers -->
+  <rect class="box" x="19" y="20" width="176" height="50" rx="7"/>
+  <text class="b" x="107" y="41" text-anchor="middle">turn 1</text>
+  <text class="s" x="107" y="60" text-anchor="middle">high</text>
+
+  <rect class="new" x="201" y="20" width="176" height="50" rx="7"/>
+  <text class="b" x="289" y="41" text-anchor="middle">turn 2</text>
+  <text class="s hl" x="289" y="60" text-anchor="middle">切到 persistent</text>
+
+  <rect class="new" x="383" y="20" width="176" height="50" rx="7"/>
+  <text class="b" x="471" y="41" text-anchor="middle">turn 3</text>
+  <text class="s hl" x="471" y="60" text-anchor="middle">persistent</text>
+
+  <rect class="box" x="565" y="20" width="176" height="50" rx="7"/>
+  <text class="b" x="653" y="41" text-anchor="middle">turn 4</text>
+  <text class="s" x="653" y="60" text-anchor="middle">切回 high</text>
+
+  <!-- time axis -->
+  <line class="ln" x1="19" y1="86" x2="736" y2="86" marker-end="url(#ah)"/>
+
+  <!-- turn 1 -->
+  <rect class="ghost" x="27" y="104" width="160" height="40" rx="6"/>
+  <text class="s" x="107" y="129" text-anchor="middle">没有 persistent 内容</text>
+
+  <!-- turn 2 -->
+  <rect class="new" x="209" y="104" width="160" height="46" rx="6"/>
+  <text class="m" x="289" y="123" text-anchor="middle">&lt;persistent_mode&gt;</text>
+  <text class="s" x="289" y="141" text-anchor="middle">完整指令，5472 字符</text>
+  <rect class="new" x="209" y="158" width="160" height="46" rx="6"/>
+  <text x="289" y="177" text-anchor="middle">截止时间</text>
+  <text class="s" x="289" y="195" text-anchor="middle">turn 开始时间 + 24h</text>
+  <rect class="new" x="209" y="212" width="160" height="32" rx="6"/>
+  <text class="m" x="289" y="233" text-anchor="middle">effort → disabled</text>
+  <text class="s" x="289" y="266" text-anchor="middle">world state 记下哈希</text>
+
+  <!-- turn 3 -->
+  <rect class="new" x="391" y="104" width="160" height="46" rx="6"/>
+  <text x="471" y="123" text-anchor="middle">截止时间</text>
+  <text class="s" x="471" y="141" text-anchor="middle">turn 开始时间 + 24h</text>
+  <rect class="ghost" x="391" y="158" width="160" height="46" rx="6"/>
+  <text class="s" x="471" y="177" text-anchor="middle">模式指令还在上下文里</text>
+  <text class="s" x="471" y="195" text-anchor="middle">不再重复加</text>
+
+  <!-- turn 4 -->
+  <rect class="box" x="573" y="104" width="160" height="46" rx="6"/>
+  <text class="m" x="653" y="123" text-anchor="middle">&lt;persistent_mode&gt;</text>
+  <text class="s" x="653" y="141" text-anchor="middle">一句作废声明</text>
+  <rect class="box" x="573" y="158" width="160" height="32" rx="6"/>
+  <text x="653" y="179" text-anchor="middle">清掉截止时间记录</text>
+  <rect class="box" x="573" y="198" width="160" height="32" rx="6"/>
+  <text class="m" x="653" y="219" text-anchor="middle">effort → high</text>
+  <text class="s" x="653" y="252" text-anchor="middle">world state 置空</text>
+
+  <!-- time reminders -->
+  <text class="s" x="19" y="302">报时</text>
+  <line class="base" x1="19" y1="318" x2="741" y2="318"/>
+  <path class="tick" d="M211 310 V326 M223 310 V326 M235 310 V326 M247 310 V326 M259 310 V326 M271 310 V326 M283 310 V326 M295 310 V326 M307 310 V326 M319 310 V326 M331 310 V326 M343 310 V326 M355 310 V326 M367 310 V326 M379 310 V326 M391 310 V326 M403 310 V326 M415 310 V326 M427 310 V326 M439 310 V326 M451 310 V326 M463 310 V326 M475 310 V326 M487 310 V326 M499 310 V326 M511 310 V326 M523 310 V326 M535 310 V326 M547 310 V326"/>
+  <text class="s" x="380" y="350" text-anchor="middle">每次请求模型前插一条，只出现在 persistent 期间</text>
+</svg>
