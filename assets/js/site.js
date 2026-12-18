@@ -2062,8 +2062,21 @@
     function measureInk(sp) {
       var c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(sp);
       c.font = cs.fontStyle + ' ' + cs.fontWeight + ' 1000px ' + cs.fontFamily;
+      // 不用 measureText 的 actualBoundingBoxLeft：Safari（WebKit）只报超出字宽的那部分墨迹，字母墨迹在起笔点右边时一律给 0，
+      // 替身就按下一个字母的框左缘裁，u、k 的右边比真字少一截（电脑上约 4px、手机上 1～2px），交接淡入淡出时字边会跳一下。
+      // 改成把字画出来，直接找第一列有墨的像素，各浏览器结果一致
       return function (ch) {
-        if (!(ch in inkLeft)) inkLeft[ch] = -c.measureText(ch).actualBoundingBoxLeft / 1000;
+        if (!(ch in inkLeft)) {
+          var S = 200, cv = document.createElement('canvas'); cv.width = S * 2; cv.height = S * 2;
+          var g = cv.getContext('2d', { willReadFrequently: true });
+          g.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + S + 'px ' + cs.fontFamily; g.textBaseline = 'alphabetic';
+          var ox = S / 2; g.fillText(ch, ox, S * 1.5);
+          var d = g.getImageData(0, 0, cv.width, cv.height).data, first = -1;
+          for (var x = 0; x < cv.width && first < 0; x++) for (var y = 0; y < cv.height; y++) if (d[(y * cv.width + x) * 4 + 3] > 0) { first = x; break; }
+          var v = first < 0 ? -c.measureText(ch).actualBoundingBoxLeft / 1000 : (first - ox) / S;
+          if (document.fonts && document.fonts.status !== 'loaded') return v; // 字体还没到：先用着，不缓存
+          inkLeft[ch] = v;
+        }
         return inkLeft[ch];
       };
     }
