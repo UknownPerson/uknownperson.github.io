@@ -25,8 +25,8 @@ Codex 自行添加的指令，大多以 developer 消息的形式放入请求。
 为了查看 Codex 实际发送的内容，我在 `config.toml` 中添加了一个自定义 model provider，指向本地一个简单的模拟 API。它会记录收到的请求，然后返回一句 OK。用同一句话分别在 xhigh 和 persistent 下各发送一次，两次请求按顺序对照如下：
 
 <figure>
-  <a class="figure-light" href="/assets/posts/codex-persistent-mode/request-diff.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/request-diff.svg" alt="xhigh 和 persistent 两次请求的结构对比" loading="lazy"></a>
-  <a class="figure-dark" href="/assets/posts/codex-persistent-mode/request-diff-dark.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/request-diff-dark.svg" alt="xhigh 和 persistent 两次请求的结构对比" loading="lazy"></a>
+  <a class="figure-light" href="/assets/posts/codex-persistent-mode/request-diff.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/request-diff.svg" alt="xhigh 和 persistent 两次请求的结构对比" width="680" height="676" loading="lazy"></a>
+  <a class="figure-dark" href="/assets/posts/codex-persistent-mode/request-diff-dark.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/request-diff-dark.svg" alt="xhigh 和 persistent 两次请求的结构对比" width="680" height="676" loading="lazy"></a>
   <figcaption>同一句话分别在 xhigh 和 persistent 下发送，高亮部分为 persistent 新增或不同的内容。点击图片可查看原图</figcaption>
 </figure>
 
@@ -167,8 +167,8 @@ exec 的结果
 ## 一个 turn 的运行过程
 
 <figure>
-  <a class="figure-light" href="/assets/posts/codex-persistent-mode/turn-loop.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/turn-loop.svg" alt="persistent 下一个 turn 的流程" loading="lazy"></a>
-  <a class="figure-dark" href="/assets/posts/codex-persistent-mode/turn-loop-dark.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/turn-loop-dark.svg" alt="persistent 下一个 turn 的流程" loading="lazy"></a>
+  <a class="figure-light" href="/assets/posts/codex-persistent-mode/turn-loop.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/turn-loop.svg" alt="persistent 下一个 turn 的流程" width="680" height="560" loading="lazy"></a>
+  <a class="figure-dark" href="/assets/posts/codex-persistent-mode/turn-loop-dark.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/turn-loop-dark.svg" alt="persistent 下一个 turn 的流程" width="680" height="560" loading="lazy"></a>
   <figcaption>只有 final 回答会结束 turn，其余三种情况都会让 Codex 再次请求模型</figcaption>
 </figure>
 
@@ -181,8 +181,8 @@ Codex 不会替模型决定是否继续。在抓包测试中，模拟 API 直接
 ## 中途切换档位
 
 <figure>
-  <a class="figure-light" href="/assets/posts/codex-persistent-mode/mode-switch.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/mode-switch.svg" alt="中途切换档位时 Codex 加进对话的内容" loading="lazy"></a>
-  <a class="figure-dark" href="/assets/posts/codex-persistent-mode/mode-switch-dark.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/mode-switch-dark.svg" alt="中途切换档位时 Codex 加进对话的内容" loading="lazy"></a>
+  <a class="figure-light" href="/assets/posts/codex-persistent-mode/mode-switch.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/mode-switch.svg" alt="中途切换档位时 Codex 加进对话的内容" width="680" height="366" loading="lazy"></a>
+  <a class="figure-dark" href="/assets/posts/codex-persistent-mode/mode-switch-dark.svg" target="_blank"><img src="/assets/posts/codex-persistent-mode/mode-switch-dark.svg" alt="中途切换档位时 Codex 加进对话的内容" width="680" height="366" loading="lazy"></a>
   <figcaption>同一会话中先使用 high，切换到 persistent 运行两个 turn，再切回 high</figcaption>
 </figure>
 

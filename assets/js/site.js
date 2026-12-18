@@ -162,6 +162,9 @@
         page.appendChild(copy(el, 0));
       });
       page.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
+      // 副本里的图（复制出来就带着 loading="lazy"）要等懒加载的观察器下一轮才去取，哪怕原图早已在缓存里，墨滴开头那几帧图会是空的。
+      // 副本只有视口附近这一小段，直接改成立即加载
+      page.querySelectorAll('img[loading="lazy"]').forEach(function (img) { img.setAttribute('loading', 'eager'); });
       // 公式页：KaTeX 每个公式都有一份看得见的 HTML 和一份只给读屏软件的 MathML（隐藏在 1px 的裁剪框里），
       // MathML 的节点数和 HTML 差不多。副本只用来看、整个 aria-hidden，留着 MathML 只会让切换开头那几帧的样式计算和排版多算将近一倍，
       // 所以从副本里拿掉；真实页面里的 MathML 不动
@@ -457,10 +460,42 @@
   /* ============================== 文章正文 ============================== */
   run('prose', function () {
     window.__prose = enhance; // 页内打开文章时，新放进来的正文也要处理
+
+    /*
+     * 配图分深浅两张（article.css 的 .figure-light / .figure-dark），只显示当前主题那张。
+     * 另一张是 display:none，又带 loading="lazy"：懒加载的图不显示就永远不会被取，
+     * 要等切换主题、它显示出来那一刻才开始下载和解码，这段时间图是空的（取过一次就进了缓存，所以只在第一次打开时出现）。
+     * 所以当前那张快进视口时（提前量和浏览器自己的懒加载差不多），把同一张图的两个版本一起取下来、解码好。
+     * 不在页面一打开就取：长文章往下的图仍然按需加载
+     */
+    function warm(imgs) {
+      imgs.forEach(function (img) {
+        if (img.getAttribute('loading') === 'lazy') img.setAttribute('loading', 'eager'); // 改成 eager，不显示的图也会立即开始取
+        if (img.decode) img.decode().catch(function () {});
+      });
+    }
+    var twinWatch = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        twinWatch.unobserve(e.target);
+        warm(e.target.__twins);
+      });
+    }, { rootMargin: '1500px 0px' }) : null;
+    function watchTwins(prose) {
+      prose.querySelectorAll('figure').forEach(function (fig) {
+        var imgs = fig.querySelectorAll('a.figure-light img, a.figure-dark img');
+        if (imgs.length < 2 || fig.__twins) return;
+        fig.__twins = imgs;
+        if (twinWatch) twinWatch.observe(fig); else warm(imgs);
+      });
+    }
+
     var first = document.querySelector('.prose');
     if (first) enhance(first);
 
     function enhance(prose) {
+    watchTwins(prose);
+
     prose.querySelectorAll('h2[id], h3[id]').forEach(function (heading) {
       var anchor = document.createElement('a');
       anchor.className = 'heading-anchor';
