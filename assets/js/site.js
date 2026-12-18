@@ -1604,10 +1604,15 @@
 
     var pending = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
 
-    // 触屏上（iPhone Safari）悬浮底栏盖住页面底部，观察器的根和 innerHeight 都不含底栏那一截，
-    // 整段落在底栏后面的内容会一直不触发：触屏把判定线放到视口下沿之外 96px，让底栏后面的内容一起浮现；非触屏仍是视口下沿内收 4%
+    // 判定线放在视口下沿之外，元素一露头就开始浮现：
+    // 1. 未浮现的元素带着 translateY(14px)（motion.css），观察器量到的位置比排版位置低 14px，判定线外推 14px 正好抵消；
+    //    原来非触屏是视口下沿内收 4% 再加这 14px，靠近底部那一条里已经露出来的段落、标题一直是空白，要再往下滚才出现，
+    //    滚到某处停下时底部那一截就空着（桌面 Edge 上看到的）
+    // 2. 触屏上（iPhone Safari）悬浮底栏盖住页面底部，观察器的根和 innerHeight 都不含底栏那一截，
+    //    整段落在底栏后面的内容会一直不触发：触屏再多外推 96px，让底栏后面的内容一起浮现
     var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-    function revealEdge() { return coarse ? innerHeight + 96 : innerHeight * .96; }
+    var edgePad = 14 + (coarse ? 96 : 0);
+    function revealEdge() { return innerHeight + edgePad; }
 
     // 动画结束后撤掉图层提升（.done），文字恢复清晰渲染
     function settle(el) {
@@ -1767,7 +1772,7 @@
         if (above) showNow(entry.target); // 跳转越过的元素直接显示，往回看不会是空白
         else if (batch.push(entry.target) === 1) requestAnimationFrame(flush);
       });
-    }, { rootMargin: coarse ? '0px 0px 96px 0px' : '0px 0px -4% 0px', threshold: 0.01 });
+    }, { rootMargin: '0px 0px ' + edgePad + 'px 0px', threshold: 0 }); // threshold 0：很高的元素（大图、长代码块）露头就算，不用先露出自身高度的 1%
     pending.forEach(function (el) { observer.observe(el); });
 
     // 元素从视口下方直接跳到上方时观察器不会回调，滚动时补一次检查
@@ -1795,7 +1800,7 @@
       addEventListener('scroll', onScroll, { passive: true });
     };
     // visible 为真时（页内切换途中掉头回到这篇文章），重置后浮现观察器马上就会判为“已进入视口”的那些直接恢复原样：
-    // 屏幕上已经看得见的部分不重置，否则会一闪；判断和观察器一致（按未浮现时的位置加上切换起始帧的位移 dy、视口底部留 4%），落定后和播完再进来一样
+    // 屏幕上已经看得见的部分不重置，否则会一闪；判断和观察器一致（按未浮现时的位置加上切换起始帧的位移 dy、判定线同 revealEdge），落定后和播完再进来一样
     window.__revealReset = function (scope, visible, dy) {
       var els = Array.prototype.slice.call(scope.querySelectorAll('[data-reveal].in'));
       if (!els.length) return;
